@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { queryClient } from '../app/queryClient';
 import { AppShell } from '../layout/AppShell';
 import { FleetPage } from '../pages/FleetPage';
+import { projectSelection } from '../projects/selection';
 import { ME } from '../test/fixtures';
 import { FetchStub, renderRoutes } from '../test/render';
 
@@ -41,6 +43,20 @@ describe('TourOverlay', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('stays open when the page chooses the first project of a new user', async () => {
+    window.localStorage.clear();
+    queryClient.clear();
+    projectSelection.current = null;
+    const api = stub(false);
+    api.install();
+    renderRoutes(routes, '/fleet', queryClient);
+    await screen.findByRole('dialog', { name: 'Menu' });
+    await waitFor(() => expect(projectSelection.current).not.toBeNull());
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeInTheDocument();
+    expect(api.requests.filter((request) => request.url.endsWith('/api/v1/me')).length).toBe(1);
   });
 
   it('does not open again, but the ? menu shows it', async () => {

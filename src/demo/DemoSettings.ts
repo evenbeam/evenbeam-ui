@@ -98,6 +98,7 @@ export class DemoSettings {
     ['GET', /^\/api\/v1\/archive$/, () => this.archived],
     ['PUT', /^\/api\/v1\/archive$/, (_, body) => this.archive(body)],
     ['PUT', /^\/api\/v1\/descriptions$/, (_, body) => this.describe(body)],
+    ['PUT', /^\/api\/v1\/asset-names$/, (_, body) => this.rename(body)],
     ['GET', /^\/api\/v1\/admin\/operation$/, () => this.operation],
     ['PUT', /^\/api\/v1\/admin\/operation$/, (_, { reason, ...body }) => {
         DemoData.log('operation.settings', 'installation', String(reason ?? ''));
@@ -188,6 +189,12 @@ export class DemoSettings {
     const lists: Record<string, { id: number; description: string }[]> = { asset: DemoData.assets, prompt: DemoData.prompts, workflow: DemoData.workflows() };
     const item = lists[String(body.kind)]?.find((entry) => String(entry.id) === String(body.key));
     if (item) item.description = String(body.description);
+    return body;
+  }
+
+  private rename(body: Body): Body {
+    const item = DemoData.assets.find((entry) => String(entry.id) === String(body.key));
+    if (item) item.name = String(body.name);
     return body;
   }
 

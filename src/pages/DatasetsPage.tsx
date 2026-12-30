@@ -10,7 +10,7 @@ import { UploadForm } from '../assets/UploadForm';
 import { UseInAgent } from '../assets/UseInAgent';
 import { TraceImports } from '../imports/TraceImports';
 import { ArchiveButton } from '../archive/ArchiveButton';
-import { EditDescription } from '../edit/details';
+import { EditAsset } from '../edit/details';
 import { useCanWrite, useSelectedProject } from '../projects/ProjectContext';
 import { useAccess } from '../auth/session';
 import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Button, Card, CardHeader, Chips, EmptyState, ErrorState, Mono, PageHeader, Spinner, StateChip, Table, Td, Th, useToast } from '../components/ui';
@@ -231,7 +231,7 @@ function Versions({ asset, selected, onSelect }: { asset: AssetDetail; selected:
       <CardHeader title={t('Versions of {0}', asset.name)} actions={
           canArchive && (
             <span className="flex">
-              <EditDescription kind="asset" id={asset.id} name={asset.name} description={asset.description} />
+              <EditAsset id={asset.id} name={asset.name} description={asset.description} />
               <ArchiveButton small thing={{ kind: 'asset', key: String(asset.id) }} name={asset.name} />
             </span>
           )

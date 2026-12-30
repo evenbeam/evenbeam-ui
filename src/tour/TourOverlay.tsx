@@ -32,19 +32,15 @@ export function TourOverlay() {
     mutationFn: async () => void (await api.POST('/api/v1/me/tour-seen')),
     onSuccess: () => queryClient.setQueryData<Me | null>(ME_KEY, (me) => me && { ...me, tour_seen: true }),
   });
-  const asked = useRef(false);
   useEffect(() => {
-    if (!isNew || asked.current) return;
-    asked.current = true;
-    seen();
-    MenuTour.set(true);
-  }, [isNew, seen]);
+    if (isNew) MenuTour.set(true);
+  }, [isNew]);
   useEffect(() => () => MenuTour.set(false), []);
-  return open ? <Light /> : null;
+  return open ? <Light onShown={() => isNew && seen()} /> : null;
 }
 
 /** The dark page with one lit element, its line and the way on. */
-function Light() {
+function Light({ onShown }: { onShown: () => void }) {
   const [stops, setStops] = useState<TourStop[]>([]);
   const [target, setTarget] = useState<string | null>(null);
   const [box, setBox] = useState<DOMRect | null>(null);
@@ -71,6 +67,13 @@ function Light() {
       window.removeEventListener('resize', look);
     };
   }, [target]);
+  // Only a tour that is on the screen counts as seen.
+  const shown = Boolean(stop && box);
+  const tell = useRef(onShown);
+  tell.current = onShown;
+  useEffect(() => {
+    if (shown) tell.current();
+  }, [shown]);
   useEffect(() => next.current?.focus(), [stop]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {

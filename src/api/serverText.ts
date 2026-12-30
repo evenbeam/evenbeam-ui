@@ -36,6 +36,8 @@ export class ServerText {
     [/^The model answer is not a review in the expected JSON shape.*$/s, 'The model did not answer in the form of a code review. Try another model.'],
     [/^(?:NotAskedError: )?(\d+) of (\d+) calls have an answer, then the provider stopped: (.*)$/s, '{0} of {1} questions have an answer. Then the provider stopped: {2}'],
     [/^the worker stopped during this run, again and again$/, 'The worker stopped during this run, again and again. Tell your admin.'],
+    [/^the name '(.+)' is in use$/, 'The name {0} is in use. An archived one counts too.'],
+    [/^(.+) reads '(.+)' by its name$/, '{0} reads {1} by its name, and a version never changes. Upload the documents with a new name.'],
     [/^the version has no gate result$/, 'The version has no gate result.'],
     [/^the questions or the gate of the agent changed after the last result.*$/, 'The questions or the gate changed after the last result. Run the gate again.'],
     [/^no gate compares it with the live version v(\d+)$/, 'No gate compares it with the live version v{0}. Run the gate again.'],

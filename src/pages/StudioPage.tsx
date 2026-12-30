@@ -44,6 +44,7 @@ import { StartFrom, TEMPLATES, type Template } from '../studio/StartFrom';
 import { FlowDraft } from '../flow/FlowDraft';
 import { StudioTabs } from '../flow/StudioTabs';
 import { StudioHeader, StudioStateBar, type StudioState } from '../studio/StudioHeader';
+import { StudioStart } from '../studio/StudioStart';
 import { SchemaDefaults } from '../studio/SchemaDefaults';
 import { useSavedValues } from '../studio/useSavedValues';
 import { WorkflowPlan, type MissingStep } from '../studio/WorkflowPlan';
@@ -516,11 +517,12 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   /** The page of an agent opened Studio: Undo brings back the workflow of the last visit. */
   const leaveDraft = useCallback(() => {
     loaded.current = true;
+    if (agentParam) StudioStart.took(agentParam, Number(params.get('v')));
     const last = window.localStorage.getItem(DRAFT_KEY);
     const draft = last ? (JSON.parse(last) as Draft) : null;
     if (draft?.workflow.nodes.length) history.current.push(JSON.stringify({ name: draft.name, workflow: draft.workflow, positions: draft.positions }));
     setParams({}, { replace: true });
-  }, [DRAFT_KEY, setParams]);
+  }, [DRAFT_KEY, agentParam, params, setParams]);
   /** Opens the start that the user chose, with its values. */
   const begin = (started: Draft['workflow'], from: string, agent?: string) => {
     load(started.name, started);
@@ -590,7 +592,7 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   };
 
   const clear = () => {
-    setParams({});
+    setParams(StudioStart.last(chosenProject) ?? {});
     setRunId(null);
     setNodes([]);
     setEdges([]);

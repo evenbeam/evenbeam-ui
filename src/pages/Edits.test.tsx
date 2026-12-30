@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Me, NoteRecord } from '../api/types';
-import { EditDescription } from '../edit/details';
+import { EditAsset, EditDescription } from '../edit/details';
 import { ME } from '../test/fixtures';
 import { FetchStub, renderRoutes } from '../test/render';
 import { NotesCard } from './NotesCard';
@@ -60,4 +60,16 @@ it('changes a description', async () => {
   await userEvent.type(screen.getByLabelText('Description'), 'New');
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await body(fetch, 'PUT')).toEqual({ kind: 'prompt', key: '3', description: 'New' });
+});
+
+it('changes only the name of a dataset', async () => {
+  const fetch = stub().on('PUT', '/api/v1/asset-names', 200, {});
+  fetch.install();
+  renderRoutes([{ path: '/', element: <EditAsset id={3} name="golden" description="Old" /> }], '/');
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit golden' }));
+  await userEvent.clear(screen.getByLabelText('Name'));
+  await userEvent.type(screen.getByLabelText('Name'), 'refunds');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await body(fetch, 'PUT')).toEqual({ key: '3', name: 'refunds' });
+  expect(fetch.requests.filter((request) => request.method === 'PUT')).toHaveLength(1);
 });

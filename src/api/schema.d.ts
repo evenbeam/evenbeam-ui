@@ -595,6 +595,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename
+         * @description A new name for a dataset or a corpus. 409: the name is in use, or a
+         *     version of an agent reads the corpus by its name.
+         */
+        put: operations["rename_api_v1_asset_names_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets": {
         parameters: {
             query?: never;
@@ -612,7 +633,8 @@ export interface paths {
          * Create
          * @description Upload a JSONL dataset or a PDF/DOCX/TXT corpus as version 1 into
          *     ``?project=`` (default: the user's personal project). With ``suite``,
-         *     every row must have the fields of that suite.
+         *     every row must have the fields of that suite. ``fields`` names them
+         *     directly, for the questions of one agent.
          */
         post: operations["create_api_v1_assets_post"];
         delete?: never;
@@ -3259,6 +3281,8 @@ export interface components {
              * @default
              */
             description: string;
+            /** Fields */
+            fields?: string[] | null;
             /** File */
             file: string;
             kind: components["schemas"]["AssetKind"];
@@ -4446,6 +4470,26 @@ export interface components {
              * @default
              */
             provider: string;
+        };
+        /**
+         * NameChange
+         * @description A new name for a dataset or a corpus.
+         */
+        NameChange: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * Named
+         * @description What is saved now.
+         */
+        Named: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
         };
         /** NightReport */
         NightReport: {
@@ -6076,6 +6120,8 @@ export interface components {
         };
         /** SuiteDataset */
         SuiteDataset: {
+            /** Asks */
+            asks?: string[] | null;
             /** Expected Field */
             expected_field?: string | null;
             /** Fields */
@@ -8006,6 +8052,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArchivedThing"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_api_v1_asset_names_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Named"];
                 };
             };
             /** @description Validation Error */

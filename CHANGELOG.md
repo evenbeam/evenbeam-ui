@@ -5,6 +5,9 @@
 Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 
 ### Added
+- A picture that moves explains the gate. You can close it; the Gates tab of the agent brings it back.
+- The pencil of a dataset changes its name too.
+- The tab "Test workflow" starts from the agent version of the flow page.
 - **Agent flow** in the Studio (`/studio/flow`): the steps of an agent from the question to the answer. A step searches documents or asks a model, and uses the output of an earlier step with its name in braces. One question shows what each step gave and how long it took.
 - **Save as a version**: the flow becomes the next version of an agent, or the first one of a new agent. The page shows what changes.
 - The gate of an agent with steps shows the errors, the time and the wrong answers of each step, and a wrong question step by step.

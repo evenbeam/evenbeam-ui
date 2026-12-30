@@ -4397,6 +4397,50 @@
         "title": "ModelUsage",
         "type": "object"
       },
+      "NameChange": {
+        "description": "A new name for a dataset or a corpus.",
+        "properties": {
+          "key": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "NameChange",
+        "type": "object"
+      },
+      "Named": {
+        "description": "What is saved now.",
+        "properties": {
+          "key": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "Named",
+        "type": "object"
+      },
       "NightReport": {
         "properties": {
           "entries": {
@@ -12047,6 +12091,48 @@
           }
         },
         "summary": "Change",
+        "tags": [
+          "archive"
+        ]
+      }
+    },
+    "/api/v1/asset-names": {
+      "put": {
+        "description": "A new name for a dataset or a corpus. 409: the name is in use, or a\nversion of an agent reads the corpus by its name.",
+        "operationId": "rename_api_v1_asset_names_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Named"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename",
         "tags": [
           "archive"
         ]

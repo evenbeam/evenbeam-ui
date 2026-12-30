@@ -2754,4 +2754,9 @@ export const TR: Record<string, string> = {
   "Write a question to try.": "Denemek için bir soru yazın.",
   "{question} is the question, {context} is a text to read. {context} is optional.": "{question} sorudur, {context} okunacak metindir. {context} zorunlu değil.",
   "{0} turns marked wrong.": "{0} tur yanlış işaretlendi.",
+  "The name {0} is in use. An archived one counts too.": "{0} adı kullanılıyor. Arşivdekiler de sayılır.",
+  "{0} reads {1} by its name, and a version never changes. Upload the documents with a new name.": "{0}, {1} belgesini adıyla okuyor ve sürümler değişmez. Belgeyi yeni bir adla yükleyin.",
+  "Your questions go to the agent.": "Sorularınız ajana sorulur.",
+  "PASS: the version goes live.": "PASS: sürüm canlıya çıkar.",
+  "FAIL: users keep the old version.": "FAIL: kullanıcılar eski sürümde kalır.",
 };

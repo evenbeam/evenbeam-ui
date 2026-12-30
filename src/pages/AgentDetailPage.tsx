@@ -24,7 +24,7 @@ import { Page } from '../layout/AppShell';
 import { formatDate } from '../lib/format';
 import { t } from '../i18n';
 import { AgentDatasetsCard } from './AgentDatasetsCard';
-import { FirstGate } from '../agent/FirstGate';
+import { FirstGate, ShowGateIntro } from '../agent/FirstGate';
 import { OwnQuestions } from '../agent/OwnQuestions';
 import { NewVersion } from './AgentForms';
 import { LiveCards } from '../flow/LiveAddress';
@@ -198,6 +198,7 @@ export function AgentDetailPage() {
           <>
             {canGate && <RunGateForm key={selected.number} agent={data} version={selected} production={production} versions={list} />}
             <GateHistory agent={data} number={selected.number} />
+            <ShowGateIntro />
           </>
         )}
         {tab === 'datasets' && <AgentDatasetsCard agent={data} />}

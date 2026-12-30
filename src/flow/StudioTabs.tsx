@@ -1,9 +1,12 @@
 import { useLocation } from 'react-router';
 import { LinkTabs } from '../components/ui';
 import { t } from '../i18n';
+import { StudioStart } from '../studio/StudioStart';
 
-/** The two boards of the Studio: the agent itself, and tests built from nodes. */
-export function StudioTabs() {
+/** The two boards of the Studio: the agent itself, and tests built from nodes.
+ * ``version`` is the agent version on the flow page ("project/slug@v3"): the
+ * test board starts from it, one time. */
+export function StudioTabs({ version }: { version?: string | null }) {
   const { pathname } = useLocation();
   const flow = pathname.startsWith('/studio/flow');
   return (
@@ -11,7 +14,7 @@ export function StudioTabs() {
       label={t('Studio pages')}
       items={[
         { label: t('Agent flow'), to: '/studio/flow', active: flow },
-        { label: t('Test workflow'), to: '/studio', active: !flow },
+        { label: t('Test workflow'), to: StudioStart.address(version), active: !flow },
       ]}
     />
   );

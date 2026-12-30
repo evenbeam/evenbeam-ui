@@ -308,11 +308,11 @@ function UserBadge() {
   const signOut = () => logout.mutate(undefined, { onSettled: () => navigate('/login', { replace: true }) });
   return (
     <>
-      <Link to="/profile" aria-label={t('My profile: {0}', me?.username ?? '')} title={`${me?.display_name || me?.username || ''} · ${t(role)}`} className="flex min-w-0 items-center gap-2 rounded-lg text-[13px] transition-colors hover:text-link">
+      <Link to="/profile" aria-label={t('My profile: {0}', me?.username ?? '')} title={`${me?.display_name || me?.username || ''} · ${t(role)}`} className="flex min-w-7 items-center gap-2 overflow-hidden rounded-lg text-[13px] transition-colors hover:text-link">
         <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-500 text-[11px] font-bold text-[#1e1b4b]">
           {initials}
         </span>
-        <span className="hidden max-w-40 min-w-0 truncate md:inline xl:max-[1400px]:hidden">
+        <span className="hidden max-w-40 min-w-0 truncate md:inline xl:hidden">
           {me?.display_name || me?.username} · {t(role)}
         </span>
       </Link>

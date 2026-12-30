@@ -17,6 +17,10 @@ export function useUpdateTeam(team: string) {
   return useEdit(async (body: TeamUpdate): Promise<Team> => (await api.PATCH('/api/v1/teams/{team}', { params: { path: { team } }, body })).data!);
 }
 
+export function useRenameAsset() {
+  return useEdit(async (body: { key: string; name: string }) => (await api.PUT('/api/v1/asset-names', { body })).data!);
+}
+
 export function useDescribe() {
   return useEdit(async (body: DescriptionChange) => (await api.PUT('/api/v1/descriptions', { body })).data!);
 }

@@ -17,7 +17,8 @@ interface SaveVersionProps {
   /** The agent that the flow comes from. */
   agent?: string;
   name: string;
-  onDone: () => void;
+  /** Gets the agent and the address of its version. */
+  onDone: (agent: string, version: string) => void;
   onCancel: () => void;
 }
 
@@ -47,7 +48,7 @@ export function SaveVersion({ project, flow, agent, name, onDone, onCancel }: Sa
     },
     onSuccess: ({ target, version }) => {
       toast(version.created ? t('{0} created.', version.ref) : t('Same spec as {0}: no new version.', version.ref), 'success');
-      onDone();
+      onDone(target, version.ref);
       navigate(`/agents/${project.slug}/${target}?v=${version.number}`);
     },
   });

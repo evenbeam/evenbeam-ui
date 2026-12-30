@@ -111,7 +111,7 @@ function FlowBoard() {
   if (!project || !canBuild) {
     return (
       <Page>
-        <StudioTabs />
+        <StudioTabs version={kept.agent ? kept.source : null} />
         <Card>
           <EmptyState title={t('You cannot build agents in this project.')}>{t('Choose a project where you are an engineer or a lead.')}</EmptyState>
         </Card>
@@ -126,7 +126,7 @@ function FlowBoard() {
           flow={flow}
           agent={kept.agent ?? undefined}
           name={kept.name}
-          onDone={() => change({ saved: flow.steps })}
+          onDone={(agent, source) => change({ saved: flow.steps, agent, source })}
           onCancel={() => setSaving(false)}
         />
       </Page>
@@ -138,7 +138,7 @@ function FlowBoard() {
   const error = versions.error ?? workflowVersion.error;
   return (
     <Page>
-      <StudioTabs />
+      <StudioTabs version={kept.agent ? kept.source : null} />
       <header className="flex flex-wrap items-end gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
           <nav aria-label={t('Path')} className="text-[13px] text-ink-muted">
