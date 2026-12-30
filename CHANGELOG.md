@@ -49,6 +49,10 @@ Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 - The demo answers with sample data for what needs a server.
 
 ### Changed
+- When no question gets an answer, the gate says why in one sentence, without the technical text.
+- After 6 seconds without an answer, the page says that the model still loads.
+- Counts use the singular: "1 row", not "1 rows".
+- A team lead sees the pause, stop and run again buttons in each project of the team.
 - The labs start empty. The sample texts are gone.
 - Errors of the server are in the language of the app and say what to do.
 - A viewer does not see buttons that the server refuses.
