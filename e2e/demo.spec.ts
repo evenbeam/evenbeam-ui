@@ -113,7 +113,7 @@ test.describe('demo script', () => {
       await page.getByRole('button', { name: /Run review/ }).click();
       if (MODEL === 'mock') {
         // The mock model writes no review JSON: the lab says so.
-        await expect(page.getByRole('alert').filter({ hasText: 'not a review' })).toBeVisible({ timeout: LAB_TIMEOUT_MS });
+        await expect(page.getByRole('alert').filter({ hasText: 'in the form of a code review' })).toBeVisible({ timeout: LAB_TIMEOUT_MS });
       } else {
         // The analyzer row names its source. The model may repeat the rule in a row of its own.
         const banditRow = page.getByRole('row').filter({ hasText: 'B608' }).filter({ hasText: 'bandit' });

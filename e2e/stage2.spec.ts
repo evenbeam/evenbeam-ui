@@ -379,7 +379,7 @@ test.describe('stage 2 acceptance', () => {
     await test.step('N1. the gate shows in the gate runs of its project only', async () => {
       await session.chooseProject(DOCS);
       await session.open('Gates', 'Gates');
-      await expect(page.getByRole('img', { name: `last 1 gates of ${BOT_B}` })).toBeVisible();
+      await expect(page.getByRole('img', { name: `last 1 gate of ${BOT_B}` })).toBeVisible();
       await session.chooseProject(personal);
       await session.open('Gates', 'Gates');
       await expect(page.getByText(BOT_B)).toHaveCount(0);

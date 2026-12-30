@@ -26,11 +26,10 @@ const PAGES: [string, string][] = [
 test.skip(process.env.E2E_PICTURES !== '1', 'Set E2E_PICTURES=1 to take the pictures of a release.');
 test.use({ colorScheme: 'dark', video: { mode: process.env.E2E_WALK === '1' ? 'on' : 'off', size: { width: 1440, height: 900 } } });
 
+/** The demo needs no sign-in; an open dialog of the first visit closes. */
 async function openDemo(page: Page): Promise<void> {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Open the demo' }).click();
-  await expect(page.locator('main')).toBeVisible();
-  await page.waitForLoadState('networkidle');
+  await page.goto('/fleet');
+  await expect(page.getByRole('heading', { level: 1, name: 'Fleet' })).toBeVisible();
   const close = page.getByRole('dialog').getByRole('button', { name: /^(Skip|Close)$/ }).first();
   if (await close.isVisible()) await close.click();
 }
