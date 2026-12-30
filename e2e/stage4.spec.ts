@@ -138,7 +138,8 @@ class NightlyCheck {
       if (entry.gate_id === null) continue;
       await expect
         .poll(async () => (await this.admin.ok('GET', `/api/v1/gates/${entry.gate_id}`)).verdict, { timeout: GATE_TIMEOUT_MS, intervals: [3000] })
-        .not.toBeNull();
+        // An error is a fault of the stack, not a result of the version.
+        .toMatch(/^(PASS|FAIL|NOT_ENOUGH_DATA)$/);
     }
     return report;
   }

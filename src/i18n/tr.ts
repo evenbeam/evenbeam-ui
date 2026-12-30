@@ -2589,6 +2589,8 @@ export const TR: Record<string, string> = {
   "The model {0} cannot be used now. Choose another one.": "{0} modeli şu an kullanılamıyor. Başka bir model seçin.",
   "The project used its daily limit: {0} of {1} {2}. It starts again at 00:00 UTC.": "Proje günlük sınırını doldurdu: {0} / {1} {2}. Sınır 00:00 UTC'de sıfırlanır.",
   "The project used its daily limit: {0} of {1} {2}. The answers so far stay. Continue after 00:00 UTC.": "Proje günlük sınırını doldurdu: {0} / {1} {2}. Alınan yanıtlar duruyor. 00:00 UTC'den sonra devam edin.",
+  "None of the {0} questions got an answer. The first one: {1}": "{0} sorunun hiçbiri yanıtlanmadı. İlki: {1}",
+  "The model did not answer in the form of a code review. Try another model.": "Model kod incelemesi biçiminde yanıt vermedi. Başka bir model deneyin.",
   "{0} of {1} questions have an answer. Then the provider stopped: {2}": "{1} sorudan {0} tanesi yanıtlandı. Sonra sağlayıcı durdu: {2}",
   "The worker stopped during this run, again and again. Tell your admin.": "Çalıştırıcı bu çalıştırma sırasında üst üste durdu. Yöneticinize bildirin.",
   "The version has no gate result.": "Sürümün gate sonucu yok.",

@@ -17,6 +17,16 @@ describe('ServerText', () => {
     expect(new ApiError(403, { error: { message: "'x' may not lab.use" } }).message).toBe('Only an admin can do this.');
   });
 
+  it('says why no question got an answer, without the technical part', () => {
+    const lab = 'LabCallError: review lab /review: HTTP 502: {"detail":"The model answer is not a review in the expected JSON shape: Invalid JSON"}';
+    expect(ServerText.say(`all 60 requests failed. First: ${lab}`)).toBe(
+      'None of the 60 questions got an answer. The first one: The model did not answer in the form of a code review. Try another model.',
+    );
+    expect(ServerText.say('all 3 requests failed. First: the model did not answer in time. Try a smaller model')).toBe(
+      'None of the 3 questions got an answer. The first one: The model did not answer in time. Try a smaller model.',
+    );
+  });
+
   it('has each of its texts in Turkish', () => {
     expect(ServerText.texts.filter((text) => !(text in TR))).toEqual([]);
   });

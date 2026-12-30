@@ -369,7 +369,7 @@ test.describe('stage 2 acceptance', () => {
       await page.getByLabel('Ask another dataset').selectOption(name);
       await page.getByRole('button', { name: 'Use these questions' }).click();
       await expect(page.getByText(`The gates of ${BOT_B} ask ${name} now.`)).toBeVisible();
-      await expect(page.getByText('1 of 30 questions. A gate will end with NOT ENOUGH DATA: add 29 more.').first()).toBeVisible();
+      await expect(page.getByText('1 of 73 questions. With so few, the gate does not start. Add 72 more.').first()).toBeVisible();
       await expect(page.getByRole('link', { name: `${name}@1` })).toBeVisible();
       await expect(page.getByText('uploaded · current: the next gate reads it')).toBeVisible();
       const settings = await api.get(`/api/v1/agents/${BOT_B}/gate-settings?project=${DOCS}`);

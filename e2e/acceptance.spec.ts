@@ -147,7 +147,7 @@ test.describe('stage 1 acceptance', () => {
     await expect(page.getByText(/tokens in/)).toBeVisible();
   });
 
-  test('M8: a code reviewer passes or fails the code gate on 50 snippets', async ({ page }) => {
+  test('M8: a code reviewer passes or fails the code gate on its snippets', async ({ page }) => {
     const session = new DemoSession(page);
     await session.signIn(ADMIN, ADMIN_PASSWORD);
     const api = new Api(page.request, page);
@@ -161,17 +161,19 @@ test.describe('stage 1 acceptance', () => {
     const gate = await api.post(`/api/v1/agents/${agent}/versions/${version.number}/gates?project=support`, { baseline: null });
 
     await page.goto(`/gates/${gate.id}`);
-    await expect(page.getByText(/checks passed|checks did not pass|stopped with an error/)).toBeVisible({ timeout: RUN_TIMEOUT_MS });
+    // The badge of the state line; an error has its reason next to it.
+    await expect(page.getByRole('region', { name: 'State' }).getByText(/^(PASS|FAIL|ERROR|NOT ENOUGH DATA)$/).first()).toBeVisible({ timeout: RUN_TIMEOUT_MS });
     const record = await api.get(`/api/v1/gates/${gate.id}`);
     expect(record.suite).toBe('code@1');
     // The mock model writes no review JSON: the review lab refuses its answer
     // and the gate stops with an error. The rates need a real model.
     if (MODEL === 'mock') {
       expect(record.verdict).toBe('ERROR');
+      await expect(page.getByText('The model did not answer in the form of a code review.').first()).toBeVisible();
       return;
     }
     const rates = Object.fromEntries(record.summary.rates.map((rate: { name: string; n: number }) => [rate.name, rate]));
-    // The 50 snippets have 36 unsafe lines; a small set has its own count.
+    // Each set has its own count of unsafe lines.
     const lines = rows.reduce((sum, row) => sum + String(row.security_lines).split(',').filter(Boolean).length, 0);
     expect(rates.security_recall.n).toBe(lines);
     await expect(page.getByText('Security recall').first()).toBeVisible();
