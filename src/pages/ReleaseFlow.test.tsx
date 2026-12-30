@@ -26,6 +26,7 @@ const SPEC = {
 const VERSION = (number: number, stage: Version['stage'], extra: Partial<Version> = {}): Version => ({
   ref: `support/refund-bot@v${number}`,
   number,
+  label: '',
   content_hash: `${number}`.repeat(64),
   stage,
   spec: SPEC,
@@ -64,12 +65,23 @@ function stub(versions: Version[]): FetchStub {
     .on('GET', '/api/v1/models', 200, { models: ['llama3.2:3b'], reachable: true })
     .on('GET', '/api/v1/suites', 200, ['rag'])
     .on('GET', BASE, 200, AGENT)
+    .on('GET', `${BASE}/gate-settings`, 200, { suite: 'rag@1', settings: { suite: 'rag', dataset: 'help' }, suite_rates: {}, suite_p95_max_s: null, required_fields: [], dataset: 'help@1', dataset_rows: 40, min_rows: 30 })
     .on('GET', `${BASE}/versions`, 200, versions)
     .on('GET', `${BASE}/versions/1/gates`, 200, [GATE(5, 'support/refund-bot@v1')])
     .on('GET', `${BASE}/versions/2/gates`, 200, [GATE(9, 'support/refund-bot@v2')]);
 }
 
 describe('release flow on the agent page', () => {
+  it('does not start a gate without questions of the agent', async () => {
+    stub([VERSION(1, 'dev')])
+      .on('GET', `${BASE}/gate-settings`, 200, { suite: 'rag@1', settings: { suite: 'rag' }, suite_rates: {}, suite_p95_max_s: null, required_fields: [], dataset: null, dataset_rows: null, min_rows: 30 })
+      .install();
+    renderRoutes(routes, `/agents/support/refund-bot?v=1&tab=gates`);
+
+    expect((await screen.findAllByText(/this agent has no questions/)).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /Run gate/ })).toBeDisabled();
+  });
+
   it('starts a gate against a chosen version', async () => {
     const fetch = stub([VERSION(2, 'candidate'), VERSION(1, 'production')]).on('POST', `${BASE}/versions/2/gates`, 202, GATE(11, 'support/refund-bot@v2'));
     fetch.install();
@@ -77,7 +89,7 @@ describe('release flow on the agent page', () => {
 
     await userEvent.click(await screen.findByRole('tab', { name: /Gates/ }));
     await userEvent.selectOptions(await screen.findByLabelText('Baseline'), '1');
-    expect(screen.getByText('Compares with v1.')).toBeInTheDocument();
+    expect(await screen.findByText('It asks the 40 questions of help@1. Compares with v1.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Run gate/ }));
 
     const post = fetch.requests.find((request) => request.method === 'POST')!;

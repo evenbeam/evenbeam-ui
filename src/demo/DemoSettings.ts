@@ -48,7 +48,7 @@ type Route = [method: string, path: RegExp, answer: (match: RegExpMatchArray, bo
  * one that {@link DemoModel} makes.
  */
 export class DemoSettings {
-  private operation: OperationSettings = { nightly_on: true, nightly_hour_utc: 0, max_running: 4, max_running_per_project: 2, proof_hours: 26, max_age_days: 7, morning_hour_utc: 6, public_url: '' };
+  private operation: OperationSettings = { nightly_on: true, nightly_hour_utc: 0, max_running: 4, max_running_per_project: 2, proof_hours: 26, max_age_days: 7, morning_hour_utc: 6, public_url: '', message_language: 'en' };
   private providers: ProviderReport = structuredClone(DemoData.providers);
   private ollama: OllamaReport = {
     url: 'http://ollama:11434',
@@ -389,6 +389,8 @@ export class DemoSettings {
 
   private saveGateSettings(slug: string, settings: GateSettingsView['settings']): GateSettingsView | undefined {
     this.settings.set(slug, settings);
+    const asset = DemoData.assets.find((item) => (settings.dataset ? item.name === settings.dataset : item.history.some((version) => version.id === settings.dataset_version_id)));
+    if (asset) DemoData.agentAssets.set(slug, asset.id);
     return this.gateSettings(slug);
   }
 

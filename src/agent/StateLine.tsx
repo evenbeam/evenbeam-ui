@@ -1,6 +1,7 @@
 import { ArrowRight, Check, FlaskConical, Plus, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router';
 import type { Agent, GateRun, Stage, Version } from '../api/types';
+import { useGateSettings } from '../api/queries';
 import { useAccess } from '../auth/session';
 import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Button, Card, Mono, StageBadge, VerdictBadge } from '../components/ui';
 import { t } from '../i18n';
@@ -8,6 +9,7 @@ import { formatAgo } from '../lib/format';
 import { cn } from '../lib/utils';
 import { STAGE_MOVES } from './moves';
 import { NextStep } from './NextStep';
+import { OwnQuestions } from './OwnQuestions';
 
 interface StateLineProps {
   agent: Agent;
@@ -24,7 +26,8 @@ interface StateLineProps {
 export function StateLine({ agent, version, production, gate, onMove, onGate, onNewVersion }: StateLineProps) {
   const access = useAccess();
   const can = (permission: string) => access?.canIn(permission, agent.team, agent.project) ?? false;
-  const next = NextStep.of({ version, production, gate, can });
+  const settings = useGateSettings(agent.project, agent.slug).data;
+  const next = NextStep.of({ version, production, gate, can, questions: settings && OwnQuestions.of(settings) });
   const action = next.action;
   const others = STAGE_MOVES[version.stage].filter((move) => can(move.permission) && !(action?.kind === 'move' && action.to === move.to));
   const main = cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.primary);
@@ -58,6 +61,11 @@ export function StateLine({ agent, version, production, gate, onMove, onGate, on
             <Button variant="primary" onClick={onGate}>
               <FlaskConical aria-hidden className="size-4" /> {next.label}
             </Button>
+          )}
+          {action?.kind === 'questions' && (
+            <Link to={`/agents/${agent.project}/${agent.slug}?v=${version.number}&tab=datasets`} className={main}>
+              <Plus aria-hidden className="size-4" /> {next.label}
+            </Link>
           )}
           {action?.kind === 'version' && (
             <Button variant="primary" onClick={onNewVersion}>

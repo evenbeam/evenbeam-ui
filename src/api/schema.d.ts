@@ -421,12 +421,7 @@ export interface paths {
          */
         get: operations["of_agent_api_v1_agents__agent__datasets_get"];
         put?: never;
-        /**
-         * Create
-         * @description A new golden set for the agent: a copy of its suite's dataset in
-         *     the agent's project. The agent's gates read it from now on.
-         */
-        post: operations["create_api_v1_agents__agent__datasets_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -615,7 +610,7 @@ export interface paths {
         put?: never;
         /**
          * Create
-         * @description Upload a JSONL dataset or a PDF/TXT corpus as version 1 into
+         * @description Upload a JSONL dataset or a PDF/DOCX/TXT corpus as version 1 into
          *     ``?project=`` (default: the user's personal project). With ``suite``,
          *     every row must have the fields of that suite.
          */
@@ -1146,6 +1141,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/live/{project}/{agent}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description The live version of the agent answers. Use an API key of the
+         *     project. 409: no version is live. 429: the project used its daily
+         *     limit. 503: a provider does not answer now. The texts are not
+         *     stored.
+         */
+        post: operations["ask_api_v1_live__project___agent__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/{project}/{agent}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Use
+         * @description Answers, errors and time of the live address today (UTC).
+         */
+        get: operations["use_api_v1_live__project___agent__use_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -1273,6 +1311,26 @@ export interface paths {
          * @description You read that a link changed your password.
          */
         post: operations["links_seen_api_v1_me_password_links_seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/tour-seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tour Seen
+         * @description The tour of the menus opened: it opens one time for each user.
+         */
+        post: operations["tour_seen_api_v1_me_tour_seen_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1797,6 +1855,27 @@ export interface paths {
          *     the daily limits of the project.
          */
         post: operations["ask_api_v1_projects__slug__try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{slug}/try-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Flow
+         * @description One question through a flow, with what every step gave. Nothing is
+         *     stored; the model calls count in the daily limit of the project.
+         */
+        post: operations["try_flow_api_v1_projects__slug__try_flow_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2334,12 +2413,7 @@ export interface paths {
          */
         get: operations["of_agent_api_v1_teams__team__agents__agent__datasets_get"];
         put?: never;
-        /**
-         * Create
-         * @description A new golden set for the agent: a copy of its suite's dataset in
-         *     the agent's project. The agent's gates read it from now on.
-         */
-        post: operations["create_api_v1_teams__team__agents__agent__datasets_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2618,7 +2692,7 @@ export interface paths {
         head?: never;
         /**
          * Update User
-         * @description Deactivate or activate a user, or give and take admin rights.
+         * @description Deactivate or activate a user, or give and take admin or auditor rights.
          *     Deactivation ends the sessions and revokes the API keys.
          */
         patch: operations["update_user_api_v1_users__username__patch"];
@@ -2835,20 +2909,6 @@ export interface components {
             type: components["schemas"]["AgentType"];
         };
         /**
-         * AgentDatasetCreate
-         * @description A new golden set of an agent: a copy of its suite's dataset, then
-         *     the dataset of its gates.
-         */
-        AgentDatasetCreate: {
-            /**
-             * Description
-             * @default
-             */
-            description: string;
-            /** Name */
-            name: string;
-        };
-        /**
          * AgentDatasetUse
          * @description One dataset version that the gates of an agent read.
          */
@@ -2879,12 +2939,22 @@ export interface components {
         AgentDatasets: {
             /** Agent */
             agent: string;
+            /** Min Rows */
+            min_rows: number;
             /** Project */
             project: string;
             /** Suite */
             suite: string;
             /** Versions */
             versions: components["schemas"]["AgentDatasetUse"][];
+        };
+        /**
+         * AgentFlow
+         * @description The steps in their order. The last one gives the answer.
+         */
+        AgentFlow: {
+            /** Steps */
+            steps: (components["schemas"]["SearchStep"] | components["schemas"]["ModelStep"])[];
         };
         /** AgentRecord */
         AgentRecord: {
@@ -3045,6 +3115,8 @@ export interface components {
             official?: number | null;
             /** Project */
             project: string;
+            /** Used By */
+            used_by?: string[];
             /** Versions */
             versions: number;
         };
@@ -3072,6 +3144,8 @@ export interface components {
             official?: number | null;
             /** Project */
             project: string;
+            /** Used By */
+            used_by?: string[];
             /** Versions */
             versions: number;
         };
@@ -3487,6 +3561,34 @@ export interface components {
             team: string | null;
         };
         /**
+         * FlowAnswer
+         * @description The answer of the last step; None when a step failed.
+         */
+        FlowAnswer: {
+            /** Error */
+            error?: string | null;
+            /** Latency S */
+            latency_s: number;
+            /** Output */
+            output: string | null;
+            /** Steps */
+            steps: components["schemas"]["StepResult"][];
+            /** Ttft S */
+            ttft_s?: number | null;
+        };
+        /**
+         * FlowTrial
+         * @description A flow of the Studio, also one that nobody saved yet, and the fields
+         *     of one question.
+         */
+        FlowTrial: {
+            /** Fields */
+            fields: {
+                [key: string]: string;
+            };
+            flow: components["schemas"]["AgentFlow"];
+        };
+        /**
          * GateComparison
          * @description Two gate runs side by side: their version specs and their results.
          */
@@ -3538,6 +3640,11 @@ export interface components {
             created_by: string | null;
             /** Id */
             id: number;
+            /**
+             * Own Data
+             * @default true
+             */
+            own_data: boolean;
             resolved?: components["schemas"]["ResolvedInputs"] | null;
             /**
              * Reused
@@ -3551,6 +3658,8 @@ export interface components {
             /** Suite Hash */
             suite_hash: string;
             summary?: components["schemas"]["GateSummary"] | null;
+            /** Tries */
+            tries?: number | null;
             /** @default manual */
             trigger: components["schemas"]["GateTrigger"];
             usage?: components["schemas"]["RunUsage"] | null;
@@ -3588,11 +3697,29 @@ export interface components {
         };
         /** GateSettingsView */
         GateSettingsView: {
+            /**
+             * Counts Lines
+             * @default false
+             */
+            counts_lines: boolean;
             /** Dataset */
-            dataset: string;
+            dataset: string | null;
+            /** Dataset Rows */
+            dataset_rows?: number | null;
+            /** Dataset Samples */
+            dataset_samples?: number | null;
+            /** Dataset Warnings */
+            dataset_warnings?: string[];
+            /** Min Rows */
+            min_rows: number;
             /** Required Fields */
             required_fields: string[];
             settings: components["schemas"]["GateSettings"];
+            /**
+             * Strictest
+             * @default 0
+             */
+            strictest: number;
             /** Suite */
             suite: string;
             suite_judge?: components["schemas"]["JudgeCheck"] | null;
@@ -3613,9 +3740,16 @@ export interface components {
         GateSummary: {
             /** Checks */
             checks: components["schemas"]["CheckSummary"][];
+            /**
+             * Cut Answers
+             * @default 0
+             */
+            cut_answers: number;
             latency: components["schemas"]["LatencySummary"] | null;
             /** Rates */
             rates: components["schemas"]["RateSummary"][];
+            /** Steps */
+            steps?: components["schemas"]["StepSummary"][];
         };
         /**
          * GateTrigger
@@ -3695,6 +3829,13 @@ export interface components {
             mapping: components["schemas"]["FieldMapping"] | null;
             /** Paths */
             paths: string[];
+            /**
+             * Personal Data
+             * @default {}
+             */
+            personal_data: {
+                [key: string]: number;
+            };
             /** Project */
             project: string;
             /** Records */
@@ -3865,8 +4006,22 @@ export interface components {
             /** Uses */
             uses: number;
         };
-        /** JudgeAgreement */
+        /**
+         * JudgeAgreement
+         * @description A judge counts only when it says the same as a person: at least
+         *     ``LEAST`` answers, and ``SHARE`` of them alike.
+         */
         JudgeAgreement: {
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
             /** Same */
             same: number;
             /** Total */
@@ -4030,6 +4185,48 @@ export interface components {
             /** P95 Max S */
             p95_max_s: number;
         };
+        /** LiveAnswer */
+        LiveAnswer: {
+            /** Answer */
+            answer: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * LiveQuestion
+         * @description The fields that the prompts of the agent use. Most agents need
+         *     ``question`` only.
+         * @example {
+         *       "question": "Can I return it?"
+         *     }
+         */
+        LiveQuestion: {
+            /** Question */
+            question?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * LiveUse
+         * @description What the live address did today (UTC). No text is kept, only counts.
+         */
+        LiveUse: {
+            /** Answers */
+            answers: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Errors */
+            errors: number;
+            /** P95 S */
+            p95_s: number | null;
+            /** Project Limit */
+            project_limit: number | null;
+            /** Project Requests */
+            project_requests: number;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Password */
@@ -4041,14 +4238,31 @@ export interface components {
         MeResponse: {
             /** Admin Permissions */
             admin_permissions: string[];
+            /**
+             * Admins
+             * @default []
+             */
+            admins: string[];
             /** Display Name */
             display_name: string;
             /** Is Admin */
             is_admin: boolean;
+            /**
+             * Is Auditor
+             * @default false
+             */
+            is_auditor: boolean;
+            /**
+             * Own Projects
+             * @default []
+             */
+            own_projects: string[];
             /** Permissions */
             permissions: {
                 [key: string]: string[];
             };
+            /** Personal Project */
+            personal_project?: string | null;
             /**
              * Project Permissions
              * @default {}
@@ -4067,6 +4281,11 @@ export interface components {
             roles: {
                 [key: string]: components["schemas"]["Role"];
             };
+            /**
+             * Tour Seen
+             * @default true
+             */
+            tour_seen: boolean;
             /** User Id */
             user_id: number;
             /** Username */
@@ -4174,6 +4393,38 @@ export interface components {
             name: string;
             /** Provider */
             provider: string;
+        };
+        /**
+         * ModelStep
+         * @description Asks a model.
+         */
+        ModelStep: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "model";
+            /**
+             * Max Tokens
+             * @default 512
+             */
+            max_tokens: number;
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /**
+             * System
+             * @default
+             */
+            system: string;
+            /**
+             * Temperature
+             * @default 0
+             */
+            temperature: number;
+            /** Template */
+            template: string;
         };
         /**
          * ModelUsage
@@ -4455,6 +4706,12 @@ export interface components {
             /** Max Running Per Project */
             max_running_per_project: number;
             /**
+             * Message Language
+             * @default en
+             * @enum {string}
+             */
+            message_language: "en" | "tr";
+            /**
              * Morning Hour Utc
              * @default 6
              */
@@ -4493,6 +4750,12 @@ export interface components {
             max_running: number;
             /** Max Running Per Project */
             max_running_per_project: number;
+            /**
+             * Message Language
+             * @default en
+             * @enum {string}
+             */
+            message_language: "en" | "tr";
             /**
              * Morning Hour Utc
              * @default 6
@@ -4598,7 +4861,7 @@ export interface components {
         PairedSettings: {
             /**
              * Alpha
-             * @default 0.05
+             * @default 0.025
              */
             alpha: number;
             /**
@@ -4878,6 +5141,11 @@ export interface components {
         ProjectRecord: {
             /** Archived */
             archived: boolean;
+            /**
+             * Ask
+             * @default []
+             */
+            ask: string[];
             counts: components["schemas"]["ProjectCounts"];
             /**
              * Created At
@@ -4925,6 +5193,8 @@ export interface components {
              * @default
              */
             description: string;
+            /** Known Version */
+            known_version?: number | null;
             /** Name */
             name: string;
             /**
@@ -5037,6 +5307,8 @@ export interface components {
         };
         /** PromptText */
         PromptText: {
+            /** Known Version */
+            known_version?: number | null;
             /**
              * Note
              * @default
@@ -5309,9 +5581,15 @@ export interface components {
             corpus_sha256?: string | null;
             /** Dataset Sha256 */
             dataset_sha256?: string | null;
+            /** Documents */
+            documents?: {
+                [key: string]: string;
+            };
             judge?: components["schemas"]["ResolvedModel"] | null;
             /** Prompt Ref */
             prompt_ref?: number | null;
+            /** Steps */
+            steps?: components["schemas"]["ResolvedModel"][];
         };
         /**
          * ResolvedModel
@@ -5359,6 +5637,8 @@ export interface components {
          * @description A new dataset version from rows, e.g. a golden set edited in the UI.
          */
         RowsVersion: {
+            /** Known Version */
+            known_version?: number | null;
             /**
              * Note
              * @default
@@ -5404,6 +5684,8 @@ export interface components {
         };
         /** RunRecord */
         RunRecord: {
+            /** Answered */
+            answered?: number | null;
             /**
              * Can Continue
              * @default false
@@ -5418,6 +5700,8 @@ export interface components {
             error: string | null;
             /** Finished At */
             finished_at: string | null;
+            /** Gate Id */
+            gate_id?: number | null;
             /** Id */
             id: string;
             /** Nodes */
@@ -5428,8 +5712,14 @@ export interface components {
             };
             /** Project */
             project?: string | null;
+            /** Started From */
+            started_from?: string | null;
             status: components["schemas"]["RunStatus"];
+            /** Total */
+            total?: number | null;
             usage?: components["schemas"]["RunUsage"] | null;
+            /** Verdict */
+            verdict?: string | null;
             workflow: components["schemas"]["Workflow"];
             /** Workflow Id */
             workflow_id?: number | null;
@@ -5447,6 +5737,8 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+            /** Started From */
+            started_from?: string | null;
             workflow: components["schemas"]["Workflow"];
             /** Workflow Version Id */
             workflow_version_id?: number | null;
@@ -5458,6 +5750,8 @@ export interface components {
         RunStatus: "queued" | "running" | "succeeded" | "failed" | "paused" | "stopped";
         /** RunSummary */
         RunSummary: {
+            /** Answered */
+            answered?: number | null;
             /**
              * Created At
              * Format: date-time
@@ -5465,11 +5759,19 @@ export interface components {
             created_at: string;
             /** Finished At */
             finished_at: string | null;
+            /** Gate Id */
+            gate_id?: number | null;
             /** Id */
             id: string;
             /** Project */
             project?: string | null;
+            /** Started From */
+            started_from?: string | null;
             status: components["schemas"]["RunStatus"];
+            /** Total */
+            total?: number | null;
+            /** Verdict */
+            verdict?: string | null;
             /** Workflow Id */
             workflow_id?: number | null;
             /** Workflow Name */
@@ -5496,15 +5798,18 @@ export interface components {
          * ScorerConfig
          * @description Scorer choice and its options.
          *
-         *     - ``contains``: the expected output occurs in the answer (case-insensitive).
-         *     - ``exact``: the answer equals the expected output after trimming
-         *       whitespace (case-insensitive).
+         *     Texts compare as words (``AnswerText``): without case and punctuation,
+         *     and numbers by value.
+         *
+         *     - ``contains``: the expected output occurs in the answer as whole words.
+         *       It does not see a wrong answer that also names the right one.
+         *     - ``exact``: the answer equals the expected output.
          *     - ``label_set``: the expected label occurs in the answer and no other
-         *       label from ``labels`` occurs (case-insensitive, whole words).
+         *       label from ``labels`` occurs.
          *     - ``regex``: ``pattern`` matches the answer. If ``pattern`` is empty,
          *       the expected output is used as the pattern.
          *     - ``json_field``: the answer holds a JSON object and ``field`` equals
-         *       the expected output (compared as trimmed, case-insensitive strings).
+         *       the expected output.
          */
         ScorerConfig: {
             /**
@@ -5528,6 +5833,44 @@ export interface components {
              * @default
              */
             pattern: string;
+        };
+        /**
+         * SearchStep
+         * @description Finds the pieces of a document that fit a text.
+         */
+        SearchStep: {
+            /**
+             * Chunk Overlap
+             * @default 30
+             */
+            chunk_overlap: number;
+            /**
+             * Chunk Size
+             * @default 300
+             */
+            chunk_size: number;
+            /**
+             * Corpus Ref
+             * @description sha256 of one corpus version, or the name of a corpus
+             */
+            corpus_ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "search";
+            /** Name */
+            name: string;
+            /**
+             * Query
+             * @default {question}
+             */
+            query: string;
+            /**
+             * Top K
+             * @default 2
+             */
+            top_k: number;
         };
         /**
          * ServiceCheck
@@ -5603,6 +5946,68 @@ export interface components {
              */
             reason: string;
             stage: components["schemas"]["Stage"];
+        };
+        /**
+         * StepResult
+         * @description What one step gave for one question.
+         */
+        StepResult: {
+            /** Completion Tokens */
+            completion_tokens?: number | null;
+            /**
+             * Cut
+             * @default false
+             */
+            cut: boolean;
+            /** Error */
+            error?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "search" | "model";
+            /**
+             * Latency S
+             * @default 0
+             */
+            latency_s: number;
+            /** Model */
+            model?: string | null;
+            /** Name */
+            name: string;
+            /** Output */
+            output?: string | null;
+            /** Pieces */
+            pieces?: string[];
+            /** Prompt Tokens */
+            prompt_tokens?: number | null;
+            /** Source Found */
+            source_found?: boolean | null;
+        };
+        /**
+         * StepSummary
+         * @description What one step did in all questions of a gate.
+         */
+        StepSummary: {
+            /** Errors */
+            errors: number;
+            /** Kind */
+            kind: string;
+            /** Model */
+            model?: string | null;
+            /** N */
+            n: number;
+            /** Name */
+            name: string;
+            /** P95 S */
+            p95_s?: number | null;
+            /**
+             * Wrong Answers
+             * @default 0
+             */
+            wrong_answers: number;
+            /** Wrong Here */
+            wrong_here?: number | null;
         };
         /**
          * Suite
@@ -5771,7 +6176,7 @@ export interface components {
         TeamCreate: {
             /**
              * Lead
-             * @description Username of the first lead; none: no member
+             * @description Username of the first lead. None: no member
              */
             lead?: string | null;
             /** Name */
@@ -5902,6 +6307,11 @@ export interface components {
              * @default false
              */
             is_admin: boolean;
+            /**
+             * Is Auditor
+             * @default false
+             */
+            is_auditor: boolean;
             /** Password */
             password?: string | null;
             /** Username */
@@ -5917,6 +6327,11 @@ export interface components {
             is_active: boolean;
             /** Is Admin */
             is_admin: boolean;
+            /**
+             * Is Auditor
+             * @default false
+             */
+            is_auditor: boolean;
             /** Username */
             username: string;
         };
@@ -5929,6 +6344,8 @@ export interface components {
             is_active?: boolean | null;
             /** Is Admin */
             is_admin?: boolean | null;
+            /** Is Auditor */
+            is_auditor?: boolean | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -5980,6 +6397,55 @@ export interface components {
              */
             text: string;
         };
+        /**
+         * VersionCreate
+         * @description A new version. Without ``prompt.version`` the registry gives the number
+         *     of the prompt text; ``label`` is a name for people and changes nothing.
+         */
+        VersionCreate: {
+            /**
+             * Corpus Ref
+             * @description sha256 of one corpus version, or the name of a corpus: the gate then reads its official version, else its latest
+             */
+            corpus_ref?: string | null;
+            /**
+             * Judge
+             * @description Gateway model name of the judge
+             */
+            judge?: string | null;
+            /** Known Version */
+            known_version?: number | null;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Model
+             * @description Gateway model name or alias
+             */
+            model: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            prompt: components["schemas"]["PromptSpec"];
+            /**
+             * Prompt Ref
+             * @description Id of the saved prompt version of the prompt
+             */
+            prompt_ref?: number | null;
+            rag?: components["schemas"]["RagSpec"] | null;
+            /**
+             * Steps
+             * @description The steps before the answer, in order. The last step is ``model`` with ``prompt``: it gives the answer
+             */
+            steps?: (components["schemas"]["SearchStep"] | components["schemas"]["ModelStep"])[] | null;
+            /** Tools */
+            tools?: {
+                [key: string]: unknown;
+            }[];
+        };
         /** VersionCreated */
         VersionCreated: {
             /**
@@ -5999,6 +6465,11 @@ export interface components {
             /** Created By */
             created_by: string | null;
             decision?: components["schemas"]["Decision"] | null;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
             /** Last Gate */
             last_gate: string | null;
             /** Number */
@@ -6025,6 +6496,11 @@ export interface components {
             /** Created By */
             created_by: string | null;
             decision?: components["schemas"]["Decision"] | null;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
             /** Last Gate */
             last_gate: string | null;
             /** Number */
@@ -6068,6 +6544,11 @@ export interface components {
              */
             prompt_ref?: number | null;
             rag?: components["schemas"]["RagSpec"] | null;
+            /**
+             * Steps
+             * @description The steps before the answer, in order. The last step is ``model`` with ``prompt``: it gives the answer
+             */
+            steps?: (components["schemas"]["SearchStep"] | components["schemas"]["ModelStep"])[] | null;
             /** Tools */
             tools?: {
                 [key: string]: unknown;
@@ -6117,6 +6598,8 @@ export interface components {
              * @default
              */
             description: string;
+            /** Known Version */
+            known_version?: number | null;
             /** Layout */
             layout?: {
                 [key: string]: unknown;
@@ -6201,6 +6684,8 @@ export interface components {
          * @description A workflow to save as a version.
          */
         WorkflowSave: {
+            /** Known Version */
+            known_version?: number | null;
             /** Layout */
             layout?: {
                 [key: string]: unknown;
@@ -7116,43 +7601,6 @@ export interface operations {
             };
         };
     };
-    create_api_v1_agents__agent__datasets_post: {
-        parameters: {
-            query?: {
-                project?: string | null;
-            };
-            header?: never;
-            path: {
-                agent: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AgentDatasetCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentDatasets"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_settings_api_v1_agents__agent__gate_settings_get: {
         parameters: {
             query?: {
@@ -7339,7 +7787,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VersionSpec"];
+                "application/json": components["schemas"]["VersionCreate"];
             };
         };
         responses: {
@@ -8517,6 +8965,74 @@ export interface operations {
             };
         };
     };
+    ask_api_v1_live__project___agent__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                agent: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_api_v1_live__project___agent__use_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                agent: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveUse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     me_api_v1_me_get: {
         parameters: {
             query?: never;
@@ -8722,6 +9238,24 @@ export interface operations {
         };
     };
     links_seen_api_v1_me_password_links_seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tour_seen_api_v1_me_tour_seen_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -9866,6 +10400,41 @@ export interface operations {
             };
         };
     };
+    try_flow_api_v1_projects__slug__try_flow_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlowTrial"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_prompts_api_v1_prompts_get: {
         parameters: {
             query?: {
@@ -10864,43 +11433,6 @@ export interface operations {
             };
         };
     };
-    create_api_v1_teams__team__agents__agent__datasets_post: {
-        parameters: {
-            query?: {
-                project?: string | null;
-            };
-            header?: never;
-            path: {
-                agent: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AgentDatasetCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentDatasets"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_settings_api_v1_teams__team__agents__agent__gate_settings_get: {
         parameters: {
             query?: {
@@ -11087,7 +11619,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VersionSpec"];
+                "application/json": components["schemas"]["VersionCreate"];
             };
         };
         responses: {

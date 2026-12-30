@@ -17,6 +17,8 @@ export interface SavedRef {
   number: number;
   /** Database id of the version, sent with a run. */
   versionId: number;
+  /** The newest version when the canvas got it. */
+  latest?: number;
 }
 
 /** The saved workflows; a click opens the latest version. */

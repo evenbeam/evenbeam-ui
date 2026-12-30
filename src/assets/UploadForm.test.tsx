@@ -51,4 +51,28 @@ describe('dataset upload', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
     expect(await screen.findByText('refunds is uploaded: 8 rows, version 1.')).toBeInTheDocument();
   });
+
+  it('an upload from an agent page gives the questions to the agent and goes back', async () => {
+    const settings = { suite: 'chat@1', settings: { suite: 'chat', rates: {} }, suite_rates: {}, suite_p95_max_s: null, required_fields: ['question', 'label'], dataset: null, dataset_rows: null, dataset_samples: null, counts_lines: false, strictest: 0.8, min_rows: 30 };
+    const api = stub()
+      .on('GET', '/api/v1/assets', 200, [])
+      .on('GET', '/api/v1/agents/refund-bot/gate-settings', 200, settings)
+      .on('PUT', '/api/v1/agents/refund-bot/gate-settings', 200, { ...settings, dataset: 'refunds@1', dataset_rows: 8 });
+    api.install();
+    renderRoutes(
+      [
+        { path: '/datasets', element: <DatasetsPage /> },
+        { path: '/agents/:project/:agent', element: <p>the agent page</p> },
+      ],
+      '/datasets?tab=dataset&project=support&for=support/refund-bot',
+    );
+
+    expect(await screen.findByText('Questions for refund-bot')).toBeInTheDocument();
+    expect(screen.getByText(/Each row needs question, label/)).toBeInTheDocument();
+    await pick();
+    await userEvent.type(screen.getByLabelText('Name'), 'refunds');
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+
+    expect(await screen.findByText('the agent page')).toBeInTheDocument();
+  });
 });

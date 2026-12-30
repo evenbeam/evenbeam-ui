@@ -1,3 +1,4 @@
+import { OwnQuestions } from '../agent/OwnQuestions';
 import { DoorClosed, DoorOpen } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Card, IntervalTrack, Segmented, VerdictBadge } from '../components/ui';
@@ -7,13 +8,13 @@ import { nodeSay } from '../studio/nodeArt';
 import { NodePicture } from '../studio/NodePicture';
 import { Wilson } from './Wilson';
 
-const LIMIT = 0.7;
-const MIN_ROWS = 30;
-const SIZES = ['10', '40', '100'] as const;
+const LIMIT = 0.85;
+const MIN_ROWS = OwnQuestions.typical;
+const SIZES = ['10', '75', '100'] as const;
 
 /** Squares to click: each is one question. The band and the verdict follow. */
 export function BandDemo() {
-  const [size, setSize] = useState<(typeof SIZES)[number]>('40');
+  const [size, setSize] = useState<(typeof SIZES)[number]>('75');
   const [wrong, setWrong] = useState<Set<number>>(new Set([3, 11, 26, 34]));
   const n = Number(size);
   const right = n - [...wrong].filter((index) => index < n).length;

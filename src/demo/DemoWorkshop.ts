@@ -1,4 +1,4 @@
-import type {
+import type { FlowStep, LiveUse,
   Agent,
   AgentDatasets,
   AssetDetail,
@@ -20,6 +20,7 @@ import type {
 } from '../api/types';
 import { t } from '../i18n';
 import { DemoData } from './data';
+import { DemoFlow } from './DemoFlow';
 import { DemoModel, type Limits } from './DemoModel';
 import { DemoRefusal, demoSettings, NOT_KEPT } from './DemoSettings';
 import { SampleRun } from './SampleRun';
@@ -54,7 +55,6 @@ export class DemoWorkshop {
     ['POST', new RegExp(`^\\/api\\/v1\\/${AGENT}\\/versions$`), (m, body) => this.addVersion(m[1], body as unknown as VersionSpec)],
     ['POST', new RegExp(`^\\/api\\/v1\\/${AGENT}\\/versions\\/(\\d+)\\/gates$`), (m, body) => this.gate(m[1], Number(m[2]), body)],
     ['POST', new RegExp(`^\\/api\\/v1\\/${AGENT}\\/versions\\/(\\d+)\\/stage$`), (m, body) => this.move(m[1], Number(m[2]), body.stage as Stage, text(body.reason))],
-    ['POST', new RegExp(`^\\/api\\/v1\\/${AGENT}\\/datasets$`), (m, body) => this.ownDataset(m[1], text(body.name))],
     ['POST', /^\/api\/v1\/gates\/(\d+)\/continue$/, (m) => this.continueGate(Number(m[1]))],
     ['POST', /^\/api\/v1\/runs$/, (_, body, url) => this.run(body, url)],
     ['POST', /^\/api\/v1\/runs\/([^/]+)\/stop$/, (m) => this.stop(m[1])],
@@ -78,6 +78,8 @@ export class DemoWorkshop {
     ['GET', /^\/api\/v1\/projects\/([^/]+)\/members$/, (m) => this.membersOf(m[1])],
     ['PUT', /^\/api\/v1\/projects\/([^/]+)\/members\/([^/]+)$/, (m, body) => this.setMember(m[1], m[2], body.role as ProjectMember['role'])],
     ['DELETE', /^\/api\/v1\/projects\/([^/]+)\/members\/([^/]+)$/, (m) => void this.members.set(m[1], this.membersOf(m[1]).filter((member) => member.username !== m[2]))],
+    ['POST', /^\/api\/v1\/projects\/[^/]+\/try-flow$/, (_, body) => DemoFlow.run((body.flow as { steps: FlowStep[] }).steps, body.fields as Record<string, string>)],
+    ['GET', /^\/api\/v1\/live\/([^/]+)\/([^/]+)\/use$/, (m) => this.liveUse(m[1], m[2])],
     ['GET', /^\/api\/v1\/projects\/([^/]+)\/quota$/, (m) => this.quota(m[1])],
     ['PUT', /^\/api\/v1\/admin\/projects\/([^/]+)\/quota$/, (m, body) => this.setQuota(m[1], body)],
     ['POST', /^\/api\/v1\/teams$/, (_, body) => this.addTeam(body)],
@@ -158,18 +160,25 @@ export class DemoWorkshop {
     return agent;
   }
 
-  private addVersion(name: string, spec: VersionSpec): unknown {
+  /** As the registry: the same text keeps its number, a new text gets the next one. */
+  private static promptNumber(versions: Version[], prompt: VersionSpec['prompt']): string {
+    const named = versions.map((version) => version.spec.prompt).filter((item) => item.name === prompt.name);
+    const same = named.find((item) => item.system === prompt.system && item.template === prompt.template);
+    return same?.version ?? String(Math.max(0, ...named.map((item) => Number(item.version) || 0)) + 1);
+  }
+
+  private addVersion(name: string, { label, ...spec }: VersionSpec & { label?: string }): unknown {
     const slug = this.slug(name);
     const agent = DemoData.agents.find((item) => item.slug === slug);
     if (!agent) return undefined;
     const versions = DemoData.versions[slug];
     const saved = DemoData.prompts.flatMap((prompt) => prompt.history.map((version) => ({ name: prompt.name, version }))).find(({ version }) => version.id === spec.prompt_ref);
-    const prompt = saved ? { name: saved.name, version: String(saved.version.number), system: saved.version.system, template: saved.version.template } : spec.prompt;
+    const prompt = saved ? { name: saved.name, version: String(saved.version.number), system: saved.version.system, template: saved.version.template } : { ...spec.prompt, version: spec.prompt.version ?? DemoWorkshop.promptNumber(versions, spec.prompt) };
     const content = hash(JSON.stringify({ ...spec, prompt }));
     const same = versions.find((version) => version.content_hash === content);
     if (same) return { ...same, created: false };
     const number = versions.length + 1;
-    const version: Version = { ref: `${agent.project}/${slug}@v${number}`, number, stage: 'dev', spec: { ...spec, prompt }, content_hash: content, created_by: ME, created_at: now(), last_gate: null, can_roll_back: false, decision: null };
+    const version: Version = { ref: `${agent.project}/${slug}@v${number}`, number, stage: 'dev', spec: { ...spec, prompt }, content_hash: content, created_by: ME, created_at: now(), label: label ?? '', last_gate: null, can_roll_back: false, decision: null };
     versions.push(version);
     agent.latest = number;
     this.log('version.create', version.ref);
@@ -210,6 +219,8 @@ export class DemoWorkshop {
     const suite = this.suite(suiteName);
     if (!suite) return undefined;
     if (DemoData.gateOf(slug, number).some((gate) => gate.verdict === null)) return new DemoRefusal(t('A gate of this version runs already.'));
+    const dataset = DemoData.agentDatasets(agent).versions[0];
+    if (!dataset) return new DemoRefusal(t('This agent has no questions of its own. A gate cannot start without them.'));
     const live = DemoData.versions[slug].find((item) => item.stage === 'production' && item.number !== number);
     const limits: Limits = { rates: {}, p95: own?.settings.p95_max_s ?? suite.checks.latency?.p95_max_s ?? null, baseline: suite.checks.vs_baseline ? live?.spec : null };
     for (const [check, limit] of Object.entries(suite.checks)) if (limit && 'min_ci_lower' in limit) limits.rates[check] = own?.settings.rates?.[check] ?? limit.min_ci_lower;
@@ -224,8 +235,8 @@ export class DemoWorkshop {
     const remote = model.startsWith('groq');
     const done: GateRun = {
       id, version: version.ref, baseline: limits.baseline && live ? live.ref : null, suite: `${suiteName}@${suite.version}`, suite_hash: hash(suiteName), run_id: this.id(), created_by: ME, created_at: now(),
-      reused: false, can_continue: false, trigger: 'manual', changes: null, verdict: figures.verdict, summary: figures.summary, usage: figures.usage,
-      resolved: { candidate: { name: model, provider: remote ? 'groq' : 'ollama', digest: remote ? null : `sha256:${hash(model).slice(0, 12)}`, upstream: model }, dataset_sha256: DemoData.agentDatasets(agent).versions[0].sha256, prompt_ref: version.spec.prompt_ref ?? null },
+      reused: false, own_data: true, can_continue: false, trigger: 'manual', changes: null, verdict: figures.verdict, summary: figures.summary, usage: figures.usage,
+      resolved: { candidate: { name: model, provider: remote ? 'groq' : 'ollama', digest: remote ? null : `sha256:${hash(model).slice(0, 12)}`, upstream: model }, dataset_sha256: dataset.sha256, prompt_ref: version.spec.prompt_ref ?? null },
     };
     const kept = before?.run_id ? (this.runs.get(before.run_id)?.answered ?? 0) : 0;
     this.runs.set(done.run_id!, new SimulatedRun(done.run_id!, SampleRun.graph(version, suite), { project: agent.project, workflow_id: null, workflow_version: null }, done, rows, kept));
@@ -248,7 +259,7 @@ export class DemoWorkshop {
     for (const run of this.runs.values()) {
       const { status } = run;
       const summary = DemoData.runs.find((item) => item.id === run.id);
-      if (summary && (status === 'running' || status === 'paused')) summary.status = status;
+      if (summary && (status === 'running' || status === 'paused')) Object.assign(summary, { status, answered: run.answered, total: run.rows });
       if (status === 'running' || status === 'paused') continue;
       if (summary && !summary.finished_at) Object.assign(summary, { status, finished_at: run.record().finished_at });
       const gate = DemoData.gates.find((item) => item.run_id === run.id);
@@ -282,7 +293,7 @@ export class DemoWorkshop {
     const id = this.id();
     // The figures of a run have the shape of a gate; no version belongs to them.
     const end = { ...DemoData.gates[0], id: 0, version: '', suite: `${suite}@1`, run_id: id, ...figures } as GateRun;
-    const about = { project: saved?.project ?? this.project(url), workflow_id: saved?.id ?? null, workflow_version: saved ? `${saved.name}@v${number}` : null };
+    const about = { project: saved?.project ?? this.project(url), workflow_id: saved?.id ?? null, workflow_version: saved ? `${saved.name}@v${number}` : null, started_from: before?.about.started_from ?? (text(body.started_from) || null) };
     const run = new SimulatedRun(id, workflow, about, end, rows, before?.answered ?? 0);
     this.runs.set(id, run);
     const { workflow_name, status, created_at, finished_at } = run.record();
@@ -405,18 +416,6 @@ export class DemoWorkshop {
     return { ...next, created: true };
   }
 
-  /** A copy of the rows of the suite that the agent can change. */
-  private ownDataset(name: string, title: string): AgentDatasets | undefined {
-    const agent = DemoData.agents.find((item) => item.slug === this.slug(name));
-    if (!agent) return undefined;
-    const suite = DemoData.gateSettings(agent).suite;
-    const sample = DemoData.sample(`suites/${suite}.jsonl`)?.rows ?? [];
-    const rows = Array.from({ length: 40 }, (_, index) => ({ ...sample[index % sample.length], id: `row-${String(index + 1).padStart(3, '0')}` }));
-    const asset = this.newAsset(title || `${agent.slug}-golden`, 'dataset', '', rows, t('Copy of the suite rows'), agent.project);
-    DemoData.agentAssets.set(agent.slug, asset.id);
-    return DemoData.agentDatasets(agent);
-  }
-
   private newPromptVersion(number: number, body: Body): PromptDetail['history'][number] {
     this.last += 1;
     const template = text(body.template);
@@ -484,7 +483,7 @@ export class DemoWorkshop {
     const slug = text(body.slug);
     if (DemoData.projects.some((project) => project.slug === slug)) return new DemoRefusal(t('A project named {0} exists.', slug));
     const team = (body.team as string | null) ?? null;
-    const project: Project = { slug, name: text(body.name), description: text(body.description), kind: team ? 'team' : 'personal', team, owner: team ? null : ME, counts: { agents: 0, datasets: 0, corpora: 0, prompts: 0, workflows: 0 }, archived: false, created_at: now(), member: true, role: 'lead' };
+    const project: Project = { slug, name: text(body.name), description: text(body.description), kind: team ? 'team' : 'personal', team, owner: team ? null : ME, counts: { agents: 0, datasets: 0, corpora: 0, prompts: 0, workflows: 0 }, ask: [], archived: false, created_at: now(), member: true, role: 'lead' };
     DemoData.projects.push(project);
     this.log('project.create', slug);
     return project;
@@ -510,6 +509,11 @@ export class DemoWorkshop {
     this.members.set(project, next);
     this.log('project.member', `${project}: ${username}`, role);
     return next;
+  }
+
+  private liveUse(project: string, agent: string): LiveUse {
+    const quota = this.quota(project);
+    return DemoFlow.use(quota.requests_today, quota.requests_per_day ?? null, (DemoData.versions[agent] ?? []).some((version) => version.stage === 'production'));
   }
 
   private quota(project: string): ProjectQuota {
@@ -567,7 +571,7 @@ export class DemoWorkshop {
   private addUser(body: Body): unknown {
     const username = text(body.username);
     if (DemoData.users.some((user) => user.username === username)) return new DemoRefusal(t('A user named {0} exists.', username));
-    const user = { id: DemoData.users.length + 1, username, display_name: text(body.display_name) || username, is_active: true, is_admin: Boolean(body.is_admin) };
+    const user = { id: DemoData.users.length + 1, username, display_name: text(body.display_name) || username, is_active: true, is_admin: Boolean(body.is_admin), is_auditor: false };
     DemoData.users.push(user);
     this.log('user.create', username);
     return user;

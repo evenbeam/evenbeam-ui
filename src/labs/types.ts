@@ -33,6 +33,8 @@ export interface RagBenchmark {
   experiment_name: string;
   best_run: string | null;
   results: RagRow[];
+  /** The models that did not finish, with the reason. */
+  failed?: Record<string, string>;
 }
 
 export interface ExtractedDocument {
@@ -42,26 +44,11 @@ export interface ExtractedDocument {
 }
 
 // Prompt lab
-export interface PromptVersion {
-  version: string;
-  name: string;
-  description: string;
-  input_variables: string[];
-  template: string;
-  source: 'builtin' | 'saved';
-}
-
 export interface PromptRun {
   outputs: string[];
   identical: number;
   latency_p50_s: number;
   model: string;
-}
-
-export interface PromptDiff {
-  base: string;
-  head: string;
-  lines: { op: ' ' | '-' | '+'; text: string }[];
 }
 
 export interface LeaderboardRow {

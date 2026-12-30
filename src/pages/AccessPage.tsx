@@ -195,7 +195,7 @@ function CreateUser() {
   const create = useMutation({
     mutationFn: async () => {
       setLink(null);
-      await api.POST('/api/v1/users', { body: { username, display_name: displayName, is_admin: isAdmin } });
+      await api.POST('/api/v1/users', { body: { username, display_name: displayName, is_admin: isAdmin, is_auditor: false } });
     },
     onSuccess: () => {
       makeLink.mutate(username, { onSuccess: (made) => setLink(appUrl(`password/${made.token}`)) });

@@ -28,6 +28,14 @@ const GOLDEN = [
   .map((row) => JSON.stringify(row))
   .join('\n');
 const BOT = 'refund-bot';
+// The review lab must find the SQL text in a string (bandit B608).
+const UNSAFE = `import sqlite3
+
+def get_user(name):
+    conn = sqlite3.connect('app.db')
+    q = f"SELECT * FROM users WHERE name = '{name}'"
+    return conn.execute(q).fetchall()
+`;
 
 test.describe.configure({ mode: 'serial' });
 
@@ -75,17 +83,22 @@ test.describe('demo script', () => {
     await test.step('4. each lab does one job', async () => {
       await session.open('Prompt', 'Prompt lab');
       await session.selectModel(MODEL);
+      await page.getByLabel('Context', { exact: true }).fill('A full refund is possible until day 14.');
+      await page.getByLabel('Question', { exact: true }).fill('Can I get a refund on day 3?');
       await page.getByRole('button', { name: /Run 5×/ }).click();
       await expect(page.getByText(/\d \/ 5 identical/)).toBeVisible({ timeout: LAB_TIMEOUT_MS });
 
       await session.open('Schema', 'Schema lab');
       await session.selectModel(MODEL);
+      await page.getByLabel('Input text').fill('Hi, this is Dana Kim. Order ORD-88213 arrived broken and I need a replacement this week.');
+      await page.getByLabel('Field name').first().fill('order_id');
       await page.getByRole('button', { name: 'Extract' }).click();
       // The mock model (CI) answers with an echo, not with the JSON of the order.
       if (MODEL !== 'mock') await expect(page.getByText(/"order_id": "ORD-88213"/)).toBeVisible({ timeout: LAB_TIMEOUT_MS });
 
       await session.open('Memory', 'Memory lab');
       await session.selectModel(MODEL);
+      await page.getByLabel('Message', { exact: true }).fill('My order number is 1042.');
       await page.getByRole('button', { name: 'Send' }).click();
       await expect(page.getByRole('button', { name: /Accurate/ })).toBeVisible({ timeout: LAB_TIMEOUT_MS });
       // A bad turn goes into a golden set: version 1 of a new dataset.
@@ -96,6 +109,7 @@ test.describe('demo script', () => {
 
       await session.open('Review', 'Review lab');
       await session.selectModel(MODEL);
+      await page.getByLabel('Source').fill(UNSAFE);
       await page.getByRole('button', { name: /Run review/ }).click();
       if (MODEL === 'mock') {
         // The mock model writes no review JSON: the lab says so.
@@ -108,6 +122,8 @@ test.describe('demo script', () => {
 
       await session.open('RAG', 'RAG lab');
       await session.selectModel(MODEL);
+      await page.getByLabel('Knowledge text').fill('A full refund is possible until day 14. After day 14 there is no refund.');
+      await page.getByLabel(/^Test questions/).fill('Until which day is a refund possible?');
       await page.getByLabel('Chunk sizes').fill('200');
       await page.getByRole('button', { name: /Run grid · 1 config/ }).click();
       await expect(page.getByText('Best config')).toBeVisible({ timeout: LAB_TIMEOUT_MS });
@@ -158,8 +174,6 @@ test.describe('demo script', () => {
 
     await test.step('5. datasets and prompts', async () => {
       await session.open('Datasets', 'Datasets');
-      await page.getByRole('button', { name: /^Built-in suites/ }).click();
-      await expect(page.getByRole('cell', { name: 'chat@1' })).toBeVisible();
       await session.open('Prompts', 'Prompts');
       await expect(page.getByRole('table', { name: 'Saved prompts' }).getByText('refund-answer').first()).toBeVisible();
     });
@@ -169,7 +183,7 @@ test.describe('demo script', () => {
       await session.open('Datasets', 'Datasets');
       await page.getByLabel('Name').fill(golden);
       await page.getByLabel('File', { exact: true }).setInputFiles({ name: 'golden.jsonl', mimeType: 'application/jsonl', buffer: Buffer.from(GOLDEN) });
-      await page.getByLabel('Check for suite').selectOption('chat');
+      await page.getByLabel(/Check for suite/).selectOption('chat');
       await page.getByRole('button', { name: 'Upload', exact: true }).click();
       await expect(page.getByText(`${golden} v1 uploaded.`)).toBeVisible();
 
@@ -188,13 +202,14 @@ test.describe('demo script', () => {
       await page.getByRole('button', { name: 'Save gate settings' }).click();
       await expect(page.getByText('Gate settings saved. The next gate uses them.')).toBeVisible();
       await page.getByRole('tab', { name: /^Gates/ }).click();
-      await expect(page.getByText(`Dataset ${golden}@2 and the agent's gate settings.`)).toBeVisible();
+      await expect(page.getByText(`It asks the 5 questions of ${golden}@2.`)).toBeVisible();
 
-      // Five rows are fewer than the suite's minimum: the verdict shows that
-      // the gate read the uploaded version, not the 40 rows of the suite file.
+      // Five rows are fewer than the suite needs: the page says it, and the
+      // gate does not start.
+      await expect(page.getByText('5 of 73 questions. With so few, the gate does not start. Add 68 more.').first()).toBeVisible();
       await page.getByRole('button', { name: 'Run gate' }).click();
-      await expect(page).toHaveURL(/\/gates\/\d+(\?|$)/);
-      await expect(page.getByText('NOT ENOUGH DATA').first()).toBeVisible({ timeout: GATE_TIMEOUT_MS });
+      await expect(page.getByText(/The dataset has 5 different questions and this gate needs 73/).first()).toBeVisible();
+      await expect(page).not.toHaveURL(/\/gates\/\d+/);
     });
   });
 
@@ -207,7 +222,7 @@ test.describe('demo script', () => {
     for (const number of [1, 2]) {
       await test.step(`6. gate of v${number}`, async () => {
         await session.openVersion(TEAM, BOT, number, 'gates');
-        await page.getByLabel('Suite', { exact: true }).selectOption('chat');
+        await page.getByLabel('Suite', { exact: true }).selectOption(GateRows.suite('chat'));
         await page.getByRole('button', { name: 'Run gate' }).click();
         await expect(page).toHaveURL(/\/gates\/\d+(\?|$)/);
         const banner = page.getByText(/checks passed|checks did not pass|stopped with an error/);

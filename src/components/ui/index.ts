@@ -10,6 +10,7 @@ export { FileField } from './FileField';
 export { PageHeader } from './PageHeader';
 export { GLOSSARY, HelpTip, Term, type TermKey } from './Term';
 export { EmptyState, ErrorState, Spinner } from './States';
+export { LongWait } from './LongWait';
 export { Mono, Table, Td, Th } from './Table';
 export { ToastProvider, useToast } from './Toast';
 export { IntervalTrack, Progress } from './Track';

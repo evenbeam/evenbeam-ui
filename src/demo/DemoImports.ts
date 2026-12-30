@@ -46,7 +46,7 @@ export class DemoImports {
     const traces: TraceRecord[] = records.map((record, index) => ({ trace_id: String(record.trace_id ?? record.id ?? `trace-${index + 1}`), source: record, output: typeof record.output === 'string' ? record.output : null, messages: [], metadata: {} }));
     const id = this.imports.length + 1;
     const detail: ImportDetail = {
-      id, project, filename: file.name, format: content.trim().startsWith('[') ? 'langfuse' : 'jsonl', records: records.length, skipped: 0, skipped_records: [], samples: traces.slice(0, 3), mapping: null,
+      id, project, filename: file.name, format: content.trim().startsWith('[') ? 'langfuse' : 'jsonl', records: records.length, skipped: 0, skipped_records: [], personal_data: {}, samples: traces.slice(0, 3), mapping: null,
       paths: [...new Set(records.flatMap((record) => DemoImports.paths(record)))], counts: { pending: 0, accepted: 0, rejected: 0 }, sha256: String(id).padStart(64, '0'), created_by: 'lena', created_at: new Date().toISOString(),
     };
     this.imports.unshift(detail);

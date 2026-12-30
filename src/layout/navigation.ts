@@ -58,7 +58,7 @@ export const NAVIGATION: NavGroup[] = [
   {
     label: t('Build'),
     items: [
-      { label: t('Workflow Studio'), to: '/studio', icon: Workflow, hint: t('Connect labs and checks as nodes') },
+      { label: t('Workflow Studio'), to: '/studio/flow', icon: Workflow, hint: t('Build an agent step by step, try it, save a version'), within: ['/studio'] },
       { label: t('Try models'), to: '/try', icon: MessagesSquare, hint: t('One question to up to four models') },
       { label: t('Runs'), to: '/runs', icon: History, hint: t('The queue and earlier runs') },
       { label: t('Labs'), to: '/labs', icon: FlaskConical, hint: t('RAG, prompt, schema, memory and review') },
@@ -85,9 +85,9 @@ export const NAVIGATION: NavGroup[] = [
 export const LABS: (NavItem & { lab: string; nodes: string[]; what: string })[] = [
   { label: t('RAG'), to: '/labs/rag', icon: FileSearch, lab: 'rag', nodes: ['rag_benchmark'], what: t('Compare chunking, retrieval and the faithfulness of answers on a corpus.') },
   { label: t('Prompt'), to: '/labs/prompt', icon: MessageSquareText, lab: 'prompt', nodes: ['prompt_evaluate'], what: t('A/B test prompt versions on a dataset with an LLM judge.') },
-  { label: t('Schema'), to: '/labs/schema', icon: ListChecks, lab: 'schema', nodes: ['schema_extract', 'schema_extract_set', 'schema_probe_set'], what: t('Check that answers fit a JSON schema; field accuracy for extraction agents.') },
+  { label: t('Schema'), to: '/labs/schema', icon: ListChecks, lab: 'schema', nodes: ['schema_extract', 'schema_extract_set', 'schema_probe_set'], what: t('Check that answers fit a JSON schema. Field accuracy for extraction agents.') },
   { label: t('Memory'), to: '/labs/memory', icon: BrainCircuit, lab: 'memory', nodes: ['memory_chat', 'memory_chat_set', 'memory_consistency_check'], what: t('Test what an agent keeps between turns: recall and leaks.') },
-  { label: t('Review'), to: '/labs/review', icon: ShieldCheck, lab: 'review', nodes: ['code_review'], what: t('Code review with team rules; security recall and finding precision.') },
+  { label: t('Review'), to: '/labs/review', icon: ShieldCheck, lab: 'review', nodes: ['code_review'], what: t('Code review with team rules. Security recall and finding precision.') },
 ];
 
 /** True when the path is the page of the item or a page of its area. */

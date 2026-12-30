@@ -3,11 +3,15 @@ import { useProjects } from '../api/queries';
 import { useMe } from '../auth/session';
 import { ErrorState, Spinner } from '../components/ui';
 import { ProjectContext } from '../projects/ProjectContext';
+import { PageOfProject } from '../projects/pageOfProject';
+import { ProjectSelection } from '../projects/selection';
 import { useProjectFrame } from '../projects/useProjectFrame';
 import { Aurora } from './Aurora';
 import { DemoNotice } from '../demo/DemoNotice';
+import { NoAccess } from './NoAccess';
 import { PasswordNotice } from './PasswordNotice';
 import { TopBar } from './TopBar';
+import { TourOverlay } from '../tour/TourOverlay';
 import { t } from '../i18n';
 
 /** The signed-in frame. Without a session it sends the user to /login. */
@@ -25,7 +29,11 @@ export function AppShell() {
       </div>
     );
   }
-  if (!me) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!me) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+
+  const project = projects.data?.find((item) => item.slug === choice.selected);
+  const closed = choice.selected !== null && choice.selected !== ProjectSelection.ALL && projects.data !== undefined && (project ? !project.member : !projects.isFetching) && !me.is_admin && !me.is_auditor;
+  const free = PageOfProject.isFree(location.pathname);
 
   return (
     <ProjectContext.Provider value={choice}>
@@ -34,10 +42,11 @@ export function AppShell() {
         {import.meta.env.VITE_DEMO === '1' && <DemoNotice />}
         <TopBar />
         <PasswordNotice />
+        <TourOverlay />
         {/* A new project mounts the page again: no data of the last one stays. */}
         <main key={choice.selected ?? ''} className="flex-1">
           {/* The page waits for its project: a page that mounts again loses what the user typed. */}
-          {choice.selected === null && projects.isFetching ? <Spinner /> : <Outlet />}
+          {choice.selected === null && projects.isFetching ? <Spinner /> : closed && !free ? <NoAccess project={project?.name ?? choice.selected!} ask={project?.ask ?? []} /> : <Outlet />}
         </main>
       </div>
     </ProjectContext.Provider>

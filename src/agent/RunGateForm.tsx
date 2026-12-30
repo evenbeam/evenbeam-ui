@@ -6,6 +6,8 @@ import { useGateSettings, useStartGate, useSuites } from '../api/queries';
 import type { Agent, Version } from '../api/types';
 import { Button, Card, SelectField, useToast } from '../components/ui';
 import { t } from '../i18n';
+import { OwnQuestions } from './OwnQuestions';
+import { WhyRows } from './WhyRows';
 
 /** Starts a gate of a version: the suite and the version to compare with. */
 export function RunGateForm({ agent, version, production, versions }: { agent: Agent; version: Version; production: Version | undefined; versions: Version[] }) {
@@ -14,6 +16,7 @@ export function RunGateForm({ agent, version, production, versions }: { agent: A
   const suites = useSuites();
   const start = useStartGate();
   const settings = useGateSettings(agent.project, agent.slug);
+  const questions = settings.data && OwnQuestions.of(settings.data);
   const own = settings.data?.suite.split('@')[0];
   const [suite, setSuite] = useState('');
   // "production", a version number as text, or "none".
@@ -57,20 +60,21 @@ export function RunGateForm({ agent, version, production, versions }: { agent: A
           <option value="none">{t('None: thresholds only')}</option>
         </SelectField>
       </div>
-      <Button variant="primary" onClick={run} busy={start.isPending} disabled={!chosen}>
+      <Button variant="primary" onClick={run} busy={start.isPending} disabled={!chosen || !questions || questions.none}>
         <Play aria-hidden className="size-4" /> {t('Run gate')}
       </Button>
       <TokensLeft project={agent.project} />
-      {settings.data && !settings.data.dataset.includes('@') && (
-        <p className="w-full text-[13px] text-warn">
-          {t('It asks the sample questions of the suite, not questions of this agent.')}{' '}
-          <Link to="?tab=datasets" className="text-link hover:underline">
-            {t('Give it its own questions')}
+      {questions?.warning && (
+        <p role="status" className="w-full text-[13px] text-warn">
+          {questions.warning}{' '}
+          <Link to={`?v=${version.number}&tab=datasets`} className="text-link hover:underline">
+            {t('Add questions')}
           </Link>
         </p>
       )}
+      {questions?.few && <WhyRows questions={questions} />}
       <p className="text-xs text-ink-muted">
-        {chosen === own && settings.data ? t("Dataset {0} and the agent's gate settings. ", settings.data.dataset) : ''}
+        {questions && !questions.none ? t('It asks the {0} questions of {1}. ', questions.rows, questions.dataset) : ''}
         {baseline === 'none'
           ? t('The gate checks thresholds only.')
           : baseline !== 'production'

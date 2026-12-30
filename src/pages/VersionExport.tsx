@@ -66,7 +66,9 @@ export function VersionExport({ version }: { version: Version }) {
         <pre aria-label={t('Export text')} className="max-h-80 overflow-auto rounded-lg bg-canvas p-3 font-mono text-xs text-ink-soft">
           {text}
         </pre>
-        <p className="text-xs text-ink-muted">{t('The code calls the gateway with the model and prompt of this version. The gateway key is your own.')}</p>
+        <p className="text-xs text-ink-muted">{snippets.steps > 1
+            ? t('The code asks the live address, so the version must be live. The key is one of the project.')
+            : t('The code calls the gateway with the model and prompt of this version. The gateway key is your own.')}</p>
       </div>
     </Card>
   );

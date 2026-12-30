@@ -131,7 +131,7 @@ export function LoginShowcase() {
             <div className="absolute -top-1 -bottom-1 left-[70%] w-0.5 bg-[#f87171]" />
             <div className="absolute top-0.5 left-[77%] h-1.5 w-[19%] rounded-full bg-[#4ade80]" />
           </div>
-          <span className="text-xs text-slate-400">{t('lower bound 0.79 ≥ threshold 0.70 · 40 items · 2 runs')}</span>
+          <span className="text-xs text-slate-400">{t('lower bound 0.79 ≥ threshold 0.70 · 60 items · 2 runs')}</span>
         </div>
       </div>
 

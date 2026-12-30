@@ -21,6 +21,11 @@ export function useDescribe() {
   return useEdit(async (body: DescriptionChange) => (await api.PUT('/api/v1/descriptions', { body })).data!);
 }
 
+/** Platform admin: an auditor reads everything and changes nothing. */
+export function useSetAuditor() {
+  return useEdit(async ({ username, auditor }: { username: string; auditor: boolean }) => (await api.PATCH('/api/v1/users/{username}', { params: { path: { username } }, body: { is_auditor: auditor } })).data!);
+}
+
 /** Platform admin: give or take the rights of an admin. */
 export function useSetAdmin() {
   return useEdit(async ({ username, admin }: { username: string; admin: boolean }) => (await api.PATCH('/api/v1/users/{username}', { params: { path: { username } }, body: { is_admin: admin } })).data!);

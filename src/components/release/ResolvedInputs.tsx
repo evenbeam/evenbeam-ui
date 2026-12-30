@@ -12,9 +12,9 @@ function short(value: string | null | undefined, length = 12): string {
 
 /** What the model names, the dataset and the corpus were when the gate ran. */
 export function ResolvedInputs({ resolved }: { resolved: Resolved }) {
-  const models: [string, Model][] = [['Candidate', resolved.candidate]];
-  if (resolved.baseline) models.push(['Baseline', resolved.baseline]);
-  if (resolved.judge) models.push(['Judge', resolved.judge]);
+  const models: [string, Model][] = [[t('Candidate'), resolved.candidate]];
+  if (resolved.baseline) models.push([t('Baseline'), resolved.baseline]);
+  if (resolved.judge) models.push([t('Judge'), resolved.judge]);
   return (
     <Card>
       <CardHeader

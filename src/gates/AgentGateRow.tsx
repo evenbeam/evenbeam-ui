@@ -2,8 +2,8 @@ import { ChevronDown } from 'lucide-react';
 import { useId } from 'react';
 import { Link } from 'react-router';
 import type { GateRun } from '../api/types';
-import { headlineRate } from '../components/release';
-import { IntervalTrack, VerdictBadge } from '../components/ui';
+import { GateVerdict, headlineRate } from '../components/release';
+import { IntervalTrack } from '../components/ui';
 import { t } from '../i18n';
 import { formatAgo } from '../lib/format';
 import { cn } from '../lib/utils';
@@ -26,7 +26,7 @@ export function gateFigure(gate: GateRun): string {
 }
 
 export function gateOrigin(gate: GateRun): string {
-  return `${TRIGGER[gate.trigger]}${gate.created_by ? ` · ${gate.created_by}` : ''}`;
+  return `${t(TRIGGER[gate.trigger])}${gate.created_by ? ` · ${gate.created_by}` : ''}`;
 }
 
 /** One agent: its last verdict, where the rate stands and its last gates as bars. */
@@ -40,7 +40,7 @@ export function AgentGateRow({ agent, type, open, showProject, onToggle }: { age
   return (
     <li className="overflow-hidden rounded-2xl border border-line bg-surface">
       <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} className="flex w-full cursor-pointer flex-wrap items-center gap-x-[18px] gap-y-3 px-5 py-4 text-left hover:bg-raised/40">
-        <VerdictBadge verdict={newest.verdict} className="w-[132px] justify-center py-[5px]" />
+        <GateVerdict gate={newest} className="w-[132px] justify-center py-[5px]" />
         <span className="flex min-w-40 flex-[1_1_170px] flex-col gap-[3px]">
           <span className="text-[15px] font-semibold text-strong">{showProject ? agent.key : agent.name}</span>
           <span className="text-xs text-ink-muted">{sub}</span>
@@ -52,13 +52,13 @@ export function AgentGateRow({ agent, type, open, showProject, onToggle }: { age
             lower={rate?.lower ?? 0}
             upper={rate?.upper ?? 0}
             threshold={limit}
-            tone={newest.verdict === null ? 'run' : (TONE[newest.verdict as keyof typeof TONE] ?? 'nd')}
+            tone={newest.own_data === false ? 'nd' : newest.verdict === null ? 'run' : (TONE[newest.verdict as keyof typeof TONE] ?? 'nd')}
             label={rate ? t('interval {0} to {1}', rate.lower.toFixed(2), rate.upper.toFixed(2)) : t('no rate')}
           />
         </span>
         <span role="img" aria-label={t('last {0} gates of {1}', trend.length, agent.name)} className="hidden h-[26px] w-[152px] items-end justify-end gap-[3px] sm:flex">
           {trend.map((gate) => (
-            <span key={gate.id} title={`#${gate.id} ${gate.verdict ?? 'RUNNING'}`} className={cn('w-2 rounded-[3px]', BAR[gate.verdict ?? 'RUNNING'] ?? 'h-[11px] border border-ink-muted')} />
+            <span key={gate.id} title={`#${gate.id} ${gate.verdict ?? 'RUNNING'}`} className={cn('w-2 rounded-[3px]', (gate.own_data !== false && BAR[gate.verdict ?? 'RUNNING']) || 'h-[11px] border border-ink-muted')} />
           ))}
         </span>
         <span className="flex w-[110px] items-center justify-end gap-1 text-[13px] text-ink-muted">
@@ -85,7 +85,7 @@ export function GateLines({ gates, name = false }: { gates: GateRun[]; name?: bo
       {gates.map((gate) => (
         <li key={gate.id} className="border-t border-line first:border-t-0">
           <Link to={`/gates/${gate.id}`} className="flex min-h-[46px] flex-wrap items-center gap-x-[18px] gap-y-1 py-2.5 text-[13px] hover:bg-raised/40">
-            <VerdictBadge verdict={gate.verdict} className="w-[132px] justify-center" />
+            <GateVerdict gate={gate} className="w-[132px] justify-center" />
             <span className={cn('font-semibold text-strong', name ? 'min-w-[200px]' : 'w-[60px]')}>{name ? gate.version : `v${gate.version.split('@v')[1]}`}</span>
             <span className="min-w-40 flex-1 font-mono text-ink-soft">{gateFigure(gate)}</span>
             <span className="w-[130px] text-ink-muted">{gateOrigin(gate)}</span>

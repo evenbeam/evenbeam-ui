@@ -5,7 +5,13 @@ import { MainNav } from './MainNav';
 export class DemoSession {
   constructor(private readonly page: Page) {}
 
+  /** A new user gets the tour of the menus at the first sign-in: skip it. */
+  static async skipTour(page: Page): Promise<void> {
+    await page.addLocatorHandler(page.getByRole('dialog').getByRole('button', { name: 'Skip', exact: true }), (skip) => skip.click({ timeout: 2000 }).catch(() => undefined));
+  }
+
   async signIn(username: string, password: string): Promise<void> {
+    await DemoSession.skipTour(this.page);
     await this.page.goto('/fleet');
     await expect(this.page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     await this.page.getByLabel('Username').fill(username);

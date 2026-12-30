@@ -1,7 +1,7 @@
-import { BookOpen, Workflow } from 'lucide-react';
+import { Workflow } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Mono, PageHeader } from '../components/ui';
+import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, PageHeader } from '../components/ui';
 import { Page } from '../layout/AppShell';
 import { LabTabs } from '../layout/AreaTabs';
 import { cn } from '../lib/utils';
@@ -14,7 +14,7 @@ export interface LabInfo {
   description: string;
   /** The Studio node type that runs this lab in a workflow. */
   node: string;
-  /** The value of LAB_ONLY that starts this lab alone. */
+  /** The name of the lab in the tabs. */
   standalone: string;
   api: LabApi;
 }
@@ -30,9 +30,6 @@ export function LabShell({ info, children }: { info: LabInfo; children: ReactNod
         description={info.description}
         actions={
           <>
-            {import.meta.env.VITE_DEMO !== '1' && <a href={info.api.docsUrl} target="_blank" rel="noreferrer" title={t('This lab also runs alone')} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, BUTTON_VARIANTS.ghost)}>
-              <BookOpen aria-hidden className="size-4" /> {t('API docs')} <Mono className="text-xs">LAB_ONLY={info.standalone}</Mono>
-            </a>}
             <Link to={`/studio?add=${info.node}`} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, BUTTON_VARIANTS.secondary)}>
               <Workflow aria-hidden className="size-4" /> {t('Open as Studio node')}
             </Link>

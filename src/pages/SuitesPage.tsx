@@ -68,7 +68,7 @@ function SuiteView({ detail }: { detail: SuiteDetail }) {
         cards
         title={t('The order of a gate')}
         steps={[
-          t('Questions with known answers, from {0}.', suite.dataset.path),
+          t('Questions with known answers, from the dataset of the agent.'),
           suite.reruns > 1 ? t('The version answers each row {0} times. The live version too, to compare.', suite.reruns) : t('The new version answers each row. The live version too, to compare.'),
           t('{0} checks read the same answers. No check waits for another.', checks.length),
           t('All checks pass: PASS. One fails: FAIL. Fewer than {0} rows: NOT ENOUGH DATA.', suite.min_n.rate),
@@ -107,13 +107,7 @@ function SuiteView({ detail }: { detail: SuiteDetail }) {
             <CardHeader title={t('What it uses')} />
             <dl className="grid grid-cols-[104px_1fr] gap-x-4 gap-y-2 border-t border-line px-[18px] py-3.5 text-[13px]">
               <Item label={t('Dataset')}>
-                <Mono className="break-all">{suite.dataset.path}</Mono>
-                {suite.dataset.expected_field && (
-                  <>
-                    {' '}
-                    {t('· expected field')} <Mono>{suite.dataset.expected_field}</Mono>
-                  </>
-                )}
+                {t('of the agent, with the fields')} <Mono>{[...(suite.dataset.fields ?? []), ...(suite.dataset.expected_field ? [suite.dataset.expected_field] : [])].join(', ')}</Mono>
               </Item>
               <Item label={t('Scorer')}>
                 {suite.scorer ? (

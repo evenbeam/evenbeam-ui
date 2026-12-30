@@ -1,6 +1,8 @@
-import type { GateRun, NodeRun, Run, SuiteDetail, Version, Workflow } from '../api/types';
+import type { FlowStep, GateRun, NodeRun, Run, SuiteDetail, Version, Workflow } from '../api/types';
+import { FlowDraft } from '../flow/FlowDraft';
 import { WorkflowStart } from '../studio/WorkflowStart';
 import { t } from '../i18n';
+import { DemoFlow } from './DemoFlow';
 import catalog from './catalog.json';
 import recorded from './recorded.json';
 
@@ -20,7 +22,16 @@ export class SampleRun {
   /** The gate of a version as a graph. */
   static graph(version: Version, suite: SuiteDetail['suite']): Workflow {
     if (suite.review) return SampleRun.reviewGate(version);
-    return WorkflowStart.ofVersion({ ...version, spec: { ...version.spec, rag: null } }, suite);
+    const graph = WorkflowStart.ofVersion(version, suite);
+    const { steps } = FlowDraft.ofSpec(version.spec);
+    if (steps.length < 2) return graph;
+    // One node goes through all steps, like in the gate of the studio.
+    const gone = graph.nodes.filter((node) => ['model_ref', 'prompt_template'].includes(node.type)).map((node) => node.id);
+    return {
+      ...graph,
+      nodes: graph.nodes.filter((node) => !gone.includes(node.id)).map((node) => (node.type === 'generate' ? { ...node, type: 'agent_flow', config: { ...node.config, flow: { steps } } } : node)),
+      edges: graph.edges?.filter((edge) => !gone.includes(edge.source)),
+    };
   }
 
   /** What a node gave, from the summary of its gate. */
@@ -35,19 +46,34 @@ export class SampleRun {
       const { id: _id, [answer]: expected, ...fields } = sample[index % Math.max(1, sample.length)] ?? {};
       return { id: `row-${String(index + 1).padStart(3, '0')}`, fields, expected: String(expected ?? '') };
     });
+    const steps = (node.config?.flow as { steps: FlowStep[] } | undefined)?.steps ?? [];
+    const missed = gate.summary?.steps?.find((step) => step.kind === 'search')?.wrong_here ?? 0;
+    const flowRow = (item: (typeof items)[number], index: number) => {
+      const output = index < right ? item.expected : SampleRun.other(item.expected);
+      const fields = Object.fromEntries(Object.entries(item.fields).map(([name, value]) => [name, String(value)]));
+      const results = DemoFlow.run(steps, fields).steps;
+      // The first wrong rows miss their document, the others have it.
+      const told = results.map((step, at) => ({
+        ...step,
+        ...(at === results.length - 1 && { output }),
+        ...(step.kind === 'search' && index >= right && { source_found: index >= right + missed }),
+      }));
+      return { item_id: item.id, rerun: 0, output, expected: item.expected, error: null, steps: told };
+    };
     const outputs: Record<string, Record<string, unknown>> = {
+      agent_flow: { predictions: { rows: steps.length ? items.map(flowRow) : [] } },
       dataset_loader: { dataset: { name: gate.suite.split('@')[0], items } },
       model_ref: { model: { name: node.config?.alias } },
       prompt_template: { prompt: { ...node.config } },
       generate: { predictions: { rows: items.map((item, index) => ({ item_id: item.id, rerun: 0, output: index < right ? item.expected : SampleRun.other(item.expected), expected: item.expected, error: null })) } },
       schema_check: { schema_valid: rate('schema_valid') },
-      match_scorer: { rate: rate('match') },
+      match_scorer: { rate: rate('match'), scores: { passed: Object.fromEntries(items.map((item, index) => [item.id, index < right])) } },
       determinism_check: { rate: rate('determinism') },
       findings_scorer: { rate: rate('security_recall') },
       model_judge: { rate: rate('judge') },
       service_check: { rate: rate('service') },
-      latency_profile: { latency: gate.summary?.latency },
-      gate: { verdict: { verdict: gate.verdict } },
+      latency_profile: { latency: gate.summary?.latency && { ...gate.summary.latency, samples_s: [] } },
+      gate: { verdict: { verdict: gate.verdict, checks: gate.summary?.checks ?? [] } },
     };
     return (outputs[node.type] ?? null) as NodeRun['outputs'];
   }
@@ -88,7 +114,7 @@ export class SampleRun {
         node_type: node.type,
         status: 'succeeded',
         attempts: 1,
-        duration_s: ['generate', CODE_GATE].includes(node.type) ? 96.4 : 0.02,
+        duration_s: ['generate', 'agent_flow', CODE_GATE].includes(node.type) ? 96.4 : 0.02,
         started_at: gate.created_at,
         finished_at: gate.created_at,
         outputs: SampleRun.outputs(node, gate),

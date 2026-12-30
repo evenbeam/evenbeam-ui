@@ -62,6 +62,14 @@ class SilentEvents {
 }
 
 describe('accounts', () => {
+  it('makes a user an auditor', async () => {
+    const fetch = stub(ADMIN).on('PATCH', '/api/v1/users/eve', 200, { ...USERS[1], is_auditor: true });
+    fetch.install();
+    renderRoutes(routes, '/access');
+    await userEvent.click(await screen.findByRole('button', { name: 'Make eve an auditor' }));
+    expect(await sent(fetch, 'PATCH', '/users/eve')).toEqual({ is_auditor: true });
+  });
+
   it('deactivates a user after a question and activates another', async () => {
     const fetch = stub(ADMIN).on('PATCH', '/api/v1/users/eve', 200, USERS[1]).on('PATCH', '/api/v1/users/tom', 200, USERS[2]);
     fetch.install();
@@ -100,7 +108,7 @@ describe('accounts', () => {
 
     await userEvent.type(await screen.findByLabelText('Username'), 'ali');
     await userEvent.click(screen.getByRole('button', { name: 'Create user' }));
-    expect(await sent(fetch, 'POST', '/users')).toEqual({ username: 'ali', display_name: '', is_admin: false });
+    expect(await sent(fetch, 'POST', '/users')).toEqual({ username: 'ali', display_name: '', is_admin: false, is_auditor: false });
     expect(await screen.findByText(/\/password\/tok-2$/)).toBeInTheDocument();
   });
 
@@ -236,7 +244,7 @@ describe('gates', () => {
     renderRoutes(routes, '/gates/7');
 
     expect(await screen.findByText('STOPPED')).toBeInTheDocument();
-    expect(screen.getByText(/an earlier verdict of this version stays/)).toBeInTheDocument();
+    expect(screen.getByText(/An earlier verdict of this version stays/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Stop gate 7' })).not.toBeInTheDocument();
   });
 

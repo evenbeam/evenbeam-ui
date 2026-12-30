@@ -2,7 +2,8 @@ import { ModelName } from '../agent/ModelPlace';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Play, Repeat, Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { usePrompts, useSavePrompt } from '../api/queries';
+import { useAssetRows, useAssets, usePrompt, usePrompts, useSavePrompt } from '../api/queries';
+import type { PromptRecord } from '../api/types';
 import { Button, Card, CardHeader, EmptyState, ErrorState, Mono, SelectField, Spinner, Table, Td, Term, TextAreaField, TextField, Th, useToast } from '../components/ui';
 import { formatSeconds } from '../lib/format';
 import { cn } from '../lib/utils';
@@ -11,7 +12,8 @@ import { LABS } from './labApi';
 import { LabBar } from './LabBar';
 import { LabShell, type LabInfo } from './LabShell';
 import { ModelSelect } from './ModelSelect';
-import type { LeaderboardRow, PromptDiff, PromptRun, PromptVersion } from './types';
+import { LineDiff } from './LineDiff';
+import type { LeaderboardRow, PromptRun } from './types';
 import { t } from '../i18n';
 
 const lab = LABS.prompt;
@@ -25,23 +27,23 @@ export const PROMPT_LAB: LabInfo = {
 };
 
 const CUSTOM = 'custom';
-const keys = {
-  versions: ['lab', 'prompt', 'versions'] as const,
-  leaderboard: ['lab', 'prompt', 'leaderboard'] as const,
-};
+const leaderboardKey = ['lab', 'prompt', 'leaderboard'] as const;
+/** What a new prompt starts with: the two fields that the lab fills. */
+const EMPTY = '{context}\n\n{question}';
+const MOST_QUESTIONS = 500;
 
 export function PromptLab() {
-  const versions = useQuery({ queryKey: keys.versions, queryFn: () => lab.get<PromptVersion[]>('/prompts') });
+  const saved = usePrompts();
   return (
     <LabShell info={PROMPT_LAB}>
-      {versions.error ? (
-        <ErrorState error={versions.error} />
-      ) : versions.isPending ? (
+      {saved.error ? (
+        <ErrorState error={saved.error} />
+      ) : saved.isPending ? (
         <Spinner />
       ) : (
         <>
-          <Editor versions={versions.data} />
-          <DiffCard versions={versions.data} />
+          <Editor prompts={saved.data} />
+          <DiffCard prompts={saved.data} />
           <Leaderboard />
         </>
       )}
@@ -49,18 +51,14 @@ export function PromptLab() {
   );
 }
 
-/** A prompt to start from: a seed of the lab, or a prompt saved in studio. */
+/** A saved prompt to start from. */
 interface Option {
   key: string;
   label: string;
   template: string;
-  // The lab knows its seeds by version; studio prompts go as text.
-  labVersion: string | null;
-  // The name in the leaderboard, e.g. "v2" or "rag-answer@v3".
+  /** The name in the leaderboard, e.g. "refund-answer@v3". */
   scoreName: string;
 }
-
-const SAVE_NAME = 'rag-answer';
 
 /** The first field of a template that the lab has no value for. */
 function strangeField(template: string): string | null {
@@ -68,35 +66,36 @@ function strangeField(template: string): string | null {
   return names.find((name) => name !== 'context' && name !== 'question') ?? null;
 }
 
-function Editor({ versions }: { versions: PromptVersion[] }) {
+/** Which of the two fields the template uses and the reader left empty? */
+function emptyField(template: string, values: { context: string; question: string }): boolean {
+  const used = (['context', 'question'] as const).filter((name) => template.includes(`{${name}}`));
+  return used.length === 0 || used.some((name) => !values[name].trim());
+}
+
+function Editor({ prompts }: { prompts: PromptRecord[] }) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const saved = usePrompts();
+  const list = usePrompts();
   const savePrompt = useSavePrompt();
-  const options: Option[] = [
-    ...versions.map((item) => ({
-      key: `lab:${item.version}`,
-      label: t('{0}@{1} (lab seed)', item.name, item.version),
-      template: item.template,
-      labVersion: item.version,
-      scoreName: item.version,
-    })),
-    ...(saved.data ?? []).map((prompt) => ({
-      key: `studio:${prompt.id}`,
-      label: t('{0} v{1} (saved)', prompt.name, prompt.latest.number),
-      template: prompt.latest.template,
-      labVersion: null,
-      scoreName: `${prompt.name}@v${prompt.latest.number}`,
-    })),
-  ];
+  const options: Option[] = prompts.map((prompt) => ({
+    key: String(prompt.id),
+    label: t('{0} v{1}', prompt.name, prompt.latest.number),
+    template: prompt.latest.template,
+    scoreName: `${prompt.name}@v${prompt.latest.number}`,
+  }));
   // A saved prompt with other fields cannot run here, so it is not the first choice.
-  const [selected, setSelected] = useState(([...options].reverse().find((item) => strangeField(item.template) === null) ?? options.at(-1))?.key ?? CUSTOM);
+  const [selected, setSelected] = useState(() => options.find((item) => strangeField(item.template) === null)?.key ?? CUSTOM);
   const [model, setModel] = useState('');
   const stored = options.find((item) => item.key === selected);
-  const [template, setTemplate] = useState(stored?.template ?? '');
-  const [name, setName] = useState(SAVE_NAME);
-  const [context, setContext] = useState('Refunds are accepted within 45 days of delivery with a receipt.');
-  const [question, setQuestion] = useState('Can I return an item after 60 days?');
+  const [template, setTemplate] = useState(stored?.template ?? EMPTY);
+  const [name, setName] = useState('');
+  const [context, setContext] = useState('');
+  const [question, setQuestion] = useState('');
+  const datasets = useAssets('dataset').data ?? [];
+  const [datasetId, setDatasetId] = useState<number | null>(null);
+  const dataset = datasets.find((item) => item.id === datasetId);
+  const rows = useAssetRows(datasetId, dataset?.latest?.number ?? null).data?.rows as Record<string, unknown>[] | undefined;
+  const questions = (rows ?? []).filter((row) => row.context && row.question).map((row) => ({ context: String(row.context), question: String(row.question) }));
   const storedTemplate = stored?.template;
 
   useEffect(() => {
@@ -105,19 +104,19 @@ function Editor({ versions }: { versions: PromptVersion[] }) {
 
   const edited = !stored || template !== stored.template;
   const strange = strangeField(template);
-  const asLabVersion = !edited && stored?.labVersion ? stored.labVersion : null;
+  const usesContext = template.includes('{context}');
+  const empty = emptyField(template, { context, question });
 
   const saveToPrompts = () =>
     savePrompt.mutate(
       {
         name,
-        text: { system: '', template, note: 'Saved from the Prompt lab' },
+        text: { system: '', template, note: t('Saved from the Prompt lab') },
       },
       {
         onSuccess: async (version) => {
-          const list = await saved.refetch();
-          const prompt = list.data?.find((item) => item.name === name);
-          if (prompt) setSelected(`studio:${prompt.id}`);
+          const prompt = (await list.refetch()).data?.find((item) => item.name === name);
+          if (prompt) setSelected(String(prompt.id));
           toast(version.created ? t('Saved as {0} v{1} in Prompts.', name, version.number) : t('Same text as {0} v{1}: no new version.', name, version.number));
         },
       },
@@ -125,7 +124,7 @@ function Editor({ versions }: { versions: PromptVersion[] }) {
   const run = useMutation({
     mutationFn: (repeats: number) =>
       lab.post<PromptRun>('/run', {
-        ...(asLabVersion ? { version: asLabVersion } : { template }),
+        template,
         context,
         question,
         model: model || null,
@@ -135,19 +134,21 @@ function Editor({ versions }: { versions: PromptVersion[] }) {
   const evaluate = useMutation({
     mutationFn: () =>
       lab.post('/evaluate', {
-        prompt_version: asLabVersion ?? (edited ? CUSTOM : (stored?.scoreName ?? CUSTOM)),
-        custom_template: asLabVersion ? null : template,
+        prompt_version: edited ? CUSTOM : (stored?.scoreName ?? CUSTOM),
+        custom_template: template,
         model: model || null,
+        questions: questions.slice(0, MOST_QUESTIONS),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.leaderboard }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: leaderboardKey }),
   });
 
+  const canTry = Boolean(template.trim() && strange === null && !empty);
   const result = run.data;
   return (
     <>
       <LabBar
         busy={run.isPending || evaluate.isPending}
-        missing={!template.trim() ? t('The template is empty.') : strange ? t('This lab fills only {context} and {question}. The template also has {{0}}.', strange) : null}
+        missing={!template.trim() ? t('The template is empty.') : strange ? t('This lab fills only {context} and {question}. The template also has {{0}}.', strange) : empty ? (usesContext ? t('Write a context and a question to try.') : t('Write a question to try.')) : null}
         result={
           result && {
             text: result.outputs.length === 1 ? t('ANSWERED') : result.identical === result.outputs.length ? t('STABLE') : t('NOT STABLE'),
@@ -157,13 +158,13 @@ function Editor({ versions }: { versions: PromptVersion[] }) {
         }
         ready={edited ? t('Edited: runs use this text, not the stored version.') : t('Same text as {0}', stored?.label ?? '')}
       >
-        <Button onClick={() => evaluate.mutate()} busy={evaluate.isPending}>
-          <Play aria-hidden className="size-4" /> {evaluate.isPending ? t('Scoring the golden set…') : t('Run suite')}
+        <Button onClick={() => evaluate.mutate()} busy={evaluate.isPending} disabled={!questions.length || !template.trim() || strange !== null}>
+          <Play aria-hidden className="size-4" /> {evaluate.isPending ? t('Scoring…') : t('Score with a dataset')}
         </Button>
-        <Button variant="primary" onClick={() => run.mutate(1)} busy={run.isPending && run.variables === 1}>
+        <Button variant="primary" onClick={() => run.mutate(1)} busy={run.isPending && run.variables === 1} disabled={!canTry}>
           <Play aria-hidden className="size-4" /> {t('Run once')}
         </Button>
-        <Button onClick={() => run.mutate(5)} busy={run.isPending && run.variables === 5}>
+        <Button onClick={() => run.mutate(5)} busy={run.isPending && run.variables === 5} disabled={!canTry}>
           <Repeat aria-hidden className="size-4" /> {t('Run 5×')}
         </Button>
         <Term name="determinism">{t('determinism')}</Term>
@@ -188,7 +189,7 @@ function Editor({ versions }: { versions: PromptVersion[] }) {
               rows={8}
               value={template}
               onChange={(event) => setTemplate(event.target.value)}
-              hint={edited ? t('Edited: runs use this text, not the stored version.') : t('Must contain {context} and {question}.')}
+              hint={edited ? t('Edited: runs use this text, not the stored version.') : t('{question} is the question, {context} is a text to read. {context} is optional.')}
             />
             {savePrompt.error && <ErrorState error={savePrompt.error} />}
             {evaluate.error && <ErrorState error={evaluate.error} />}
@@ -200,7 +201,19 @@ function Editor({ versions }: { versions: PromptVersion[] }) {
                 <Save aria-hidden className="size-4" /> {t('Save to Prompts')}
               </Button>
             </div>
-            <p className="text-xs text-ink-muted">{t('Run suite scores every golden item with a judge model. It takes about a minute on a 3B model.')}</p>
+            <SelectField
+              label={t('Dataset for the score')}
+              value={datasetId ?? ''}
+              onChange={(event) => setDatasetId(Number(event.target.value) || null)}
+              hint={rows && !questions.length ? t('No row has the fields context and question.') : rows ? t('{0} questions, each one with a judge model', Math.min(questions.length, MOST_QUESTIONS)) : t('Rows with the fields context and question.')}
+            >
+              <option value="">{t('Choose a dataset…')}</option>
+              {datasets.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </SelectField>
           </div>
         </Card>
         <Card>
@@ -228,37 +241,48 @@ function Editor({ versions }: { versions: PromptVersion[] }) {
   );
 }
 
-function DiffCard({ versions }: { versions: PromptVersion[] }) {
-  const names = versions.map((item) => item.version);
-  const [base, setBase] = useState(names.at(-2) ?? names[0] ?? '');
-  const [head, setHead] = useState(names.at(-1) ?? '');
-  const diff = useQuery({
-    queryKey: ['lab', 'prompt', 'diff', base, head],
-    enabled: Boolean(base && head && base !== head),
-    queryFn: () => lab.get<PromptDiff>('/diff', { base, head }),
-  });
+/** Two versions of one saved prompt, line by line. */
+function DiffCard({ prompts }: { prompts: PromptRecord[] }) {
+  const several = prompts.filter((prompt) => prompt.versions > 1);
+  const [picked, setPicked] = useState<number | null>(null);
+  const prompt = several.find((item) => item.id === picked) ?? several[0];
+  const history = usePrompt(prompt?.id ?? null).data?.history ?? [];
+  const numbers = history.map((version) => version.number).sort((a, b) => a - b);
+  const [chosen, setChosen] = useState<{ base?: number; head?: number }>({});
+  const base = chosen.base ?? numbers.at(-2);
+  const head = chosen.head ?? numbers.at(-1);
+  const text = (number: number | undefined) => history.find((version) => version.number === number)?.template;
+  const [from, to] = [text(base), text(head)];
+  if (!prompt) return null;
   return (
     <Card>
       <CardHeader
-        title={t('Diff {0} → {1}', base, head)}
+        title={t('Compare the versions of {0}', prompt.name)}
         actions={
           <div className="flex gap-2">
-            <VersionPicker label={t('Base')} names={names} value={base} onChange={setBase} />
-            <VersionPicker label={t('Head')} names={names} value={head} onChange={setHead} />
+            {several.length > 1 && (
+              <VersionPicker
+                label={t('Prompt')}
+                options={several.map((item) => [item.id, item.name])}
+                value={prompt.id}
+                onChange={(id) => {
+                  setPicked(id);
+                  setChosen({});
+                }}
+              />
+            )}
+            <VersionPicker label={t('Base')} options={numbers.map((number) => [number, `v${number}`])} value={base} onChange={(number) => setChosen({ ...chosen, base: number })} />
+            <VersionPicker label={t('Head')} options={numbers.map((number) => [number, `v${number}`])} value={head} onChange={(number) => setChosen({ ...chosen, head: number })} />
           </div>
         }
       />
-      {base === head ? (
-        <EmptyState title={t('Choose two different versions.')} />
-      ) : diff.error ? (
-        <div className="p-4">
-          <ErrorState error={diff.error} />
-        </div>
-      ) : !diff.data ? (
+      {from === undefined || to === undefined ? (
         <Spinner />
+      ) : base === head ? (
+        <EmptyState title={t('Choose two different versions.')} />
       ) : (
         <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed">
-          {diff.data.lines.map((line, index) => (
+          {LineDiff.of(from, to).map((line, index) => (
             <div key={index} className={cn(line.op === '+' && 'bg-pass-bg text-pass', line.op === '-' && 'bg-fail-bg text-fail')}>
               {line.op} {line.text}
             </div>
@@ -269,18 +293,20 @@ function DiffCard({ versions }: { versions: PromptVersion[] }) {
   );
 }
 
-function VersionPicker({ label, names, value, onChange }: { label: string; names: string[]; value: string; onChange: (name: string) => void }) {
+function VersionPicker({ label, options, value, onChange }: { label: string; options: [number, string][]; value: number | undefined; onChange: (value: number) => void }) {
   return (
-    <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} className="h-8 rounded-lg border border-line-strong bg-canvas px-2 text-sm">
-      {names.map((name) => (
-        <option key={name}>{name}</option>
+    <select aria-label={label} value={value ?? ''} onChange={(event) => onChange(Number(event.target.value))} className="h-8 rounded-lg border border-line-strong bg-canvas px-2 text-sm">
+      {options.map(([key, name]) => (
+        <option key={key} value={key}>
+          {name}
+        </option>
       ))}
     </select>
   );
 }
 
 function Leaderboard() {
-  const rows = useQuery({ queryKey: keys.leaderboard, queryFn: () => lab.get<LeaderboardRow[]>('/leaderboard') });
+  const rows = useQuery({ queryKey: leaderboardKey, queryFn: () => lab.get<LeaderboardRow[]>('/leaderboard') });
   return (
     <Card>
       <CardHeader title={t('Leaderboard')} />
@@ -291,7 +317,7 @@ function Leaderboard() {
       ) : !rows.data ? (
         <Spinner />
       ) : rows.data.length === 0 ? (
-        <EmptyState title={t('No scores yet.')}>{t('Choose a version and press Run suite. Each version and model gets one row.')}</EmptyState>
+        <EmptyState title={t('No scores yet.')}>{t('Choose a dataset and score a prompt. Each version and model gets one row.')}</EmptyState>
       ) : (
         <Table>
           <thead>
@@ -335,7 +361,7 @@ function Leaderboard() {
         </Table>
       )}
       <p className="border-t border-line px-4 py-2 text-xs text-ink-muted">
-        {t('The leaderboard lives in the lab process and resets when the lab restarts. Release decisions use the gate, not this table.')}
+        {t('Release decisions use the gate, not this table.')}
       </p>
     </Card>
   );

@@ -1,5 +1,6 @@
 import type { GateRun, Run } from '../api/types';
 import { Card, CardHeader, Progress, StateChip, type StateTone } from '../components/ui';
+import { ServerText } from '../api/serverText';
 import { t } from '../i18n';
 import { formatDate, formatSeconds } from '../lib/format';
 import type { GateStep, StepState } from './GateSteps';
@@ -53,8 +54,8 @@ export function GateEvents({ gate, run }: { gate: GateRun; run: Run | undefined 
   const failed = run?.nodes.filter((node) => node.status === 'failed') ?? [];
   const seconds = run?.finished_at ? (new Date(run.finished_at).getTime() - new Date(run.created_at).getTime()) / 1000 : 0;
   const events: [when: string, who: string, what: string][] = [
-    [gate.created_at, gate.created_by ?? t('schedule'), t('started gate #{0} ({1})', gate.id, gate.trigger)],
-    ...failed.map((node): [string, string, string] => [node.finished_at ?? gate.created_at, node.node_id, node.error_message ?? t('failed')]),
+    [gate.created_at, gate.created_by ?? t('schedule'), t('started gate #{0} ({1})', gate.id, t(gate.trigger))],
+    ...failed.map((node): [string, string, string] => [node.finished_at ?? gate.created_at, node.node_id, node.error_message ? ServerText.say(node.error_message) : t('failed')]),
   ];
   if (gate.verdict !== null && run?.finished_at) {
     const verdict = t(gate.verdict.replaceAll('_', ' '));

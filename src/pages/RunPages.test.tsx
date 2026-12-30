@@ -54,6 +54,17 @@ describe('runs', () => {
     expect(await screen.findByText('Compare runs')).toBeInTheDocument();
   });
 
+  it('shows what the gate decided, not only that the run ended', async () => {
+    stub()
+      .on('GET', '/api/v1/runs', 200, [{ ...RUN('aaaaaaaa11', null), verdict: 'FAIL', gate_id: 9 }, RUN('bbbbbbbb22', null)])
+      .install();
+    renderRoutes(routes, '/runs');
+
+    const card = (await screen.findByText('FAIL')).closest('li')!;
+    expect(within(card).getByRole('link', { name: 'Gate #9' })).toHaveAttribute('href', '/gates/9');
+    expect(screen.getByText('DONE')).toBeInTheDocument();
+  });
+
   it('filters by saved workflow', async () => {
     const fetch = stub().on('GET', '/api/v1/runs', 200, []);
     fetch.install();
@@ -67,11 +78,12 @@ describe('runs', () => {
 
 describe('list of runs', () => {
   it('follows a run until it ends', async () => {
-    const fetch = stub().on('GET', '/api/v1/runs', 200, [{ ...RUN('aaaaaaaa11', 'triage@v2'), status: 'running', finished_at: null }]);
+    const fetch = stub().on('GET', '/api/v1/runs', 200, [{ ...RUN('aaaaaaaa11', 'triage@v2'), status: 'running', finished_at: null, answered: 45, total: 80, started_from: 'support/triage@v2' }]);
     fetch.install();
     renderRoutes(routes, '/runs');
 
-    expect(await screen.findByText('running now')).toBeInTheDocument();
+    expect(await screen.findByText(/45 of 80 answers · /)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'try of triage@v2' })).toHaveAttribute('href', '/agents/support/triage?v=2');
     fetch.on('GET', '/api/v1/runs', 200, [RUN('aaaaaaaa11', 'triage@v2')]);
     expect(await screen.findByText('finished', undefined, { timeout: 5_000 })).toBeInTheDocument();
   });

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useOperation, useSaveOperation } from '../api/platform';
 import { useAccess } from '../auth/session';
-import { Button, Card, CardHeader, EmptyState, ErrorState, PageHeader, StateBar, StateChip, Table, Td, TextField, Th, useToast } from '../components/ui';
+import { Button, Card, CardHeader, EmptyState, ErrorState, PageHeader, SelectField, StateBar, StateChip, Table, Td, TextField, Th, useToast } from '../components/ui';
 import { t } from '../i18n';
 import { Page } from '../layout/AppShell';
 import { OperateTabs } from '../layout/AreaTabs';
@@ -101,6 +101,7 @@ export function SettingsPage() {
                 <CardHeader title={t('Messages')} />
                 <div className="grid gap-4 border-t border-line p-[18px]">
                   <OperationField name="morning_hour_utc" label={t('Morning message at')} hint={t('Your local time.')} options={HOURS.map((hour) => ({ value: hour.utc, label: hour.label }))} />
+                  <MessageLanguage />
                   {settings.data && <PublicAddress key={settings.data.public_url} value={settings.data.public_url ?? ''} />}
                 </div>
               </Card>
@@ -136,5 +137,23 @@ function PublicAddress({ value }: { value: string }) {
         </Button>
       )}
     </form>
+  );
+}
+
+/** The language of the messages to a channel: a channel has readers, not one user. */
+function MessageLanguage() {
+  const settings = useOperation().data;
+  const save = useSaveOperation();
+  const toast = useToast();
+  return (
+    <SelectField
+      label={t('Language of the messages')}
+      value={settings?.message_language ?? 'en'}
+      disabled={!settings || save.isPending}
+      onChange={(event) => save.mutate({ message_language: event.target.value as 'en' | 'tr' }, { onSuccess: () => toast(t('Saved, in use now.'), 'success'), onError: (error) => toast(error.message, 'error') })}
+    >
+      <option value="en">English</option>
+      <option value="tr">Türkçe</option>
+    </SelectField>
   );
 }

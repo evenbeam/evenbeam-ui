@@ -1,13 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { Plus, Workflow } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import { keys, useAsset, useAssets, usePrompt, usePrompts } from '../api/queries';
 import type { Agent, AgentType, Project, PromptVersion, VersionSpec } from '../api/types';
-import { Button, Card, CardHeader, ErrorState, SelectField, TextAreaField, TextField, useToast } from '../components/ui';
+import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Button, Card, CardHeader, ErrorState, SelectField, TextAreaField, TextField, useToast } from '../components/ui';
 import { ModelSelect } from '../labs/ModelSelect';
 import { t } from '../i18n';
+import { cn } from '../lib/utils';
+import { useKept } from '../lib/useKept';
 
 const TYPES: { value: AgentType; label: string }[] = [
   { value: 'chat', label: t('chat · gate suite "chat"') },
@@ -51,7 +53,7 @@ export function RegisterAgent({ projects }: { projects: Project[] }) {
             </option>
           ))}
         </SelectField>
-        <TextField label={t('Agent slug')} required pattern="[a-z0-9][a-z0-9-]*" value={slug} onChange={(event) => setSlug(event.target.value)} />
+        <TextField label={t('Agent slug')} required pattern="[a-z0-9][a-z0-9\-]*" value={slug} onChange={(event) => setSlug(event.target.value)} />
         <SelectField label={t('Type')} value={type} onChange={(event) => setType(event.target.value as AgentType)} hint={t('The type picks the gate suite.')}>
           {TYPES.map((item) => (
             <option key={item.value} value={item.value}>
@@ -86,29 +88,46 @@ export type SpecDraft = Partial<Omit<VersionSpec, 'prompt'>> & { prompt?: Partia
 export function NewVersion({ agent, draft, onCreated }: { agent: Agent; draft?: SpecDraft; onCreated: (number: number) => void }) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [model, setModel] = useState(draft?.model ?? '');
-  const [name, setName] = useState(draft?.prompt?.name ?? agent.slug);
-  const [promptVersion, setPromptVersion] = useState(draft?.prompt?.version ?? '1');
-  const [system, setSystem] = useState(draft?.prompt?.system ?? '');
-  const [template, setTemplate] = useState(draft?.prompt?.template ?? '{question}');
-  const [params] = useState<Record<string, unknown>>(draft?.params ?? { temperature: 0 });
+  // A half-written version stays when the user looks at another page.
+  const [form, change, forget] = useKept(draft ? null : `version.${agent.project}/${agent.slug}`, {
+    model: draft?.model ?? '',
+    name: draft?.prompt?.name ?? agent.slug,
+    label: '',
+    system: draft?.prompt?.system ?? '',
+    template: draft?.prompt?.template ?? (agent.type === 'rag' ? '{context}\n\n{question}' : '{question}'),
+    chunkSize: String(draft?.rag?.chunk_size ?? 300),
+    chunkOverlap: String(draft?.rag?.chunk_overlap ?? 30),
+    topK: String(draft?.rag?.top_k ?? 2),
+    corpusRef: draft?.corpus_ref ?? '',
+    judge: draft?.judge ?? '',
+    maxTokens: draft?.params?.max_tokens ? String(draft.params.max_tokens) : '',
+    temperature: String(draft?.params?.temperature ?? 0),
+  });
+  const { model, name, label, system, template, chunkSize, chunkOverlap, topK, corpusRef, judge, maxTokens, temperature } = form;
+  const setModel = (value: string) => change({ model: value });
+  const setName = (value: string) => change({ name: value });
+  const setLabel = (value: string) => change({ label: value });
+  const setSystem = (value: string) => change({ system: value });
+  const setTemplate = (value: string) => change({ template: value });
+  const setChunkSize = (value: string) => change({ chunkSize: value });
+  const setChunkOverlap = (value: string) => change({ chunkOverlap: value });
+  const setTopK = (value: string) => change({ topK: value });
+  const setCorpusRef = (value: string) => change({ corpusRef: value });
+  const setJudge = (value: string) => change({ judge: value });
+  const params: Record<string, unknown> = { ...draft?.params, temperature: Number(temperature) };
+  if (maxTokens) params.max_tokens = Number(maxTokens);
+  else delete params.max_tokens;
+  // The newest version when the form opened: a newer one is work of somebody else.
+  const [known, setKnown] = useState(agent.latest ?? 0);
   const [savedId, setSavedId] = useState<number | null>(null);
   // The saved prompt version that filled the fields; kept as prompt_ref while the text is the same.
   const [savedVersion, setSavedVersion] = useState<PromptVersion | null>(null);
   const showRag = agent.type === 'rag' || Boolean(draft?.rag);
-  const [chunkSize, setChunkSize] = useState(String(draft?.rag?.chunk_size ?? 300));
-  const [chunkOverlap, setChunkOverlap] = useState(String(draft?.rag?.chunk_overlap ?? 30));
-  const [topK, setTopK] = useState(String(draft?.rag?.top_k ?? 2));
-  const [corpusRef, setCorpusRef] = useState(draft?.corpus_ref ?? '');
-  const [judge, setJudge] = useState(draft?.judge ?? '');
   // A version may refer only to prompts and corpora of the agent's project.
   const saved = usePrompts(agent.project);
   const savedDetail = usePrompt(savedId);
   const fillFrom = (version: PromptVersion, promptName: string) => {
-    setName(promptName);
-    setPromptVersion(String(version.number));
-    setSystem(version.system);
-    setTemplate(version.template);
+    change({ name: promptName, system: version.system, template: version.template });
     setSavedVersion(version);
   };
   const pickPrompt = (value: string) => {
@@ -129,11 +148,15 @@ export function NewVersion({ agent, draft, onCreated }: { agent: Agent; draft?: 
           params: { path: { agent: agent.slug }, query: { project: agent.project } },
           body: {
             model,
-            prompt: { name, version: promptVersion, system, template },
+            // Without a number the server gives the next one.
+            prompt: promptRef ? { name, version: String(savedVersion!.number), system, template } : ({ name, system, template } as VersionSpec['prompt']),
+            label,
+            known_version: known,
             params,
-            tools: draft?.tools ?? [],
+            tools: [],
             prompt_ref: promptRef,
-            rag: showRag ? { chunk_size: Number(chunkSize), chunk_overlap: Number(chunkOverlap), top_k: Number(topK), embedder: 'chroma-default' } : null,
+            // Without documents nothing is searched, so the settings mean nothing.
+            rag: showRag && corpusRef ? { chunk_size: Number(chunkSize), chunk_overlap: Number(chunkOverlap), top_k: Number(topK), embedder: 'chroma-default' } : null,
             corpus_ref: showRag && corpusRef ? corpusRef : null,
             judge: judge || null,
           },
@@ -143,6 +166,9 @@ export function NewVersion({ agent, draft, onCreated }: { agent: Agent; draft?: 
       toast(version.created ? t('{0} created.', version.ref) : t('Same spec as {0}: no new version.', version.ref), 'success');
       void queryClient.invalidateQueries({ queryKey: keys.versions(agent.project, agent.slug) });
       void queryClient.invalidateQueries({ queryKey: keys.fleet });
+      forget();
+      setKnown(Math.max(known, version.number));
+      void queryClient.invalidateQueries({ queryKey: keys.agents });
       onCreated(version.number);
     },
   });
@@ -150,6 +176,21 @@ export function NewVersion({ agent, draft, onCreated }: { agent: Agent; draft?: 
     event.preventDefault();
     create.mutate();
   };
+  if (draft?.steps?.length) {
+    return (
+      <Card>
+        <CardHeader
+          title={t('New version')}
+          note={t('This agent has {0} steps.', draft.steps.length + 1)}
+          actions={
+            <Link to={`/studio/flow?agent=${agent.project}/${agent.slug}`} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, BUTTON_VARIANTS.primary)}>
+              <Workflow aria-hidden className="size-4" /> {t('Change it in the Studio')}
+            </Link>
+          }
+        />
+      </Card>
+    );
+  }
   return (
     <Card>
       <CardHeader title={t('New version')} />
@@ -170,7 +211,7 @@ export function NewVersion({ agent, draft, onCreated }: { agent: Agent; draft?: 
               ))}
             </SelectField>
             {savedDetail.data && (
-              <SelectField label={t('Saved version')} value={promptVersion} onChange={(event) => pickVersion(event.target.value)}>
+              <SelectField label={t('Saved version')} value={savedVersion?.number ?? ''} onChange={(event) => pickVersion(event.target.value)}>
                 {savedDetail.data.history.map((version) => (
                   <option key={version.number} value={version.number}>
                     v{version.number}
@@ -184,7 +225,7 @@ export function NewVersion({ agent, draft, onCreated }: { agent: Agent; draft?: 
         <div className="grid gap-4 sm:grid-cols-3">
           <ModelSelect value={model} onChange={setModel} />
           <TextField label={t('Prompt name')} required value={name} onChange={(event) => setName(event.target.value)} />
-          <TextField label={t('Prompt version')} required value={promptVersion} onChange={(event) => setPromptVersion(event.target.value)} />
+          <TextField label={t('Name of this version (optional)')} maxLength={100} value={label} onChange={(event) => setLabel(event.target.value)} hint={t('For example: short answers. The number comes by itself.')} />
         </div>
         <TextAreaField label={t('System prompt')} rows={4} value={system} onChange={(event) => setSystem(event.target.value)} />
         <TextAreaField
@@ -192,8 +233,12 @@ export function NewVersion({ agent, draft, onCreated }: { agent: Agent; draft?: 
           rows={2}
           value={template}
           onChange={(event) => setTemplate(event.target.value)}
-          hint={t('Placeholders take the dataset fields of the suite, e.g. {question} for the chat suite.')}
+          hint={showRag ? t('{context} takes the pieces that the search finds, {question} the question.') : t('Placeholders take the dataset fields of the suite, e.g. {question} for the chat suite.')}
         />
+        <div className="grid gap-4 sm:grid-cols-3">
+          <TextField label={t('Temperature')} type="number" min={0} max={2} step="0.1" value={temperature} onChange={(event) => change({ temperature: event.target.value })} hint={t('0: the same answer each time, as far as the model can.')} />
+          <TextField label={t('Longest answer in tokens')} type="number" min={1} max={32768} value={maxTokens} onChange={(event) => change({ maxTokens: event.target.value })} hint={t('Empty: 512. A longer answer is cut.')} />
+        </div>
         {showRag && (
           <fieldset className="space-y-4 rounded-lg border border-line p-4">
             <legend className="px-1 text-xs font-medium text-ink-soft">{t('Retrieval')}</legend>

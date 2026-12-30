@@ -1,5 +1,6 @@
 import { Save } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { OwnQuestions } from '../agent/OwnQuestions';
 import { useAsset, useAssets, useGateSettings, useSaveGateSettings, useSuite, useSuites } from '../api/queries';
 import type { Agent, GateSettingsView } from '../api/types';
 import { useAccess } from '../auth/session';
@@ -72,7 +73,7 @@ function GateSettingsForm({ agent, view }: { agent: Agent; view: GateSettingsVie
         actions={
           view && (
             <span className="text-xs text-ink-muted">
-              dataset: <Mono>{view.dataset}</Mono>
+              dataset: <Mono>{OwnQuestions.nameOf(view) ?? t('none yet')}</Mono>
             </span>
           )
         }
@@ -100,8 +101,8 @@ function GateSettingsForm({ agent, view }: { agent: Agent; view: GateSettingsVie
             }}
             hint={view?.required_fields.length ? t('Needs the fields {0}.', view.required_fields.join(', ')) : undefined}
           >
-            {(versionId !== null || follow !== null) && assetId === null && <option value="keep">{view?.dataset} {t('(current)')}</option>}
-            <option value="none">{t('(the suite&apos;s own file)')}</option>
+            {(versionId !== null || follow !== null) && assetId === null && <option value="keep">{view && OwnQuestions.nameOf(view)} {t('(current)')}</option>}
+            <option value="none">{t('(no questions yet)')}</option>
             {(datasets.data ?? []).map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}
@@ -118,7 +119,7 @@ function GateSettingsForm({ agent, view }: { agent: Agent; view: GateSettingsVie
                 setFollow(value === 'follow' ? asset.data!.name : null);
                 setVersionId(value === 'follow' ? null : Number(value) || null);
               }}
-              hint={t('The official version follows a new golden set; the nightly check sees the change.')}
+              hint={t('The official version follows a new golden set. The nightly check sees the change.')}
             >
               <option value="">{t('(choose a version)')}</option>
               <option value="follow">{t('Official, else latest')}</option>

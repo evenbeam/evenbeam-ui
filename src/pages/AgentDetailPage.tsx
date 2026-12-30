@@ -7,13 +7,14 @@ import { DecisionCard } from '../agent/DecisionCard';
 import { GateHistory } from '../agent/GateHistory';
 import { GateSettingsSummary } from '../agent/GateSettingsSummary';
 import { LatestGate } from '../agent/LatestGate';
+import { OpenWorkLine } from '../agent/OpenWorkLine';
 import { RunGateForm } from '../agent/RunGateForm';
 import { SpecDiff } from '../agent/SpecDiff';
 import { StageForm } from '../agent/StageForm';
 import { StateLine } from '../agent/StateLine';
 import { VersionList } from '../agent/VersionList';
 import { VersionPicker } from '../agent/VersionPicker';
-import { useAgent, useAgentDatasets, useNotes, useVersionGates, useVersions } from '../api/queries';
+import { useAgent, useAgentDatasets, useGateSettings, useOpenWork, useNotes, useVersionGates, useVersions } from '../api/queries';
 import type { Agent, Stage } from '../api/types';
 import { ArchiveButton } from '../archive/ArchiveButton';
 import { EditAgent } from '../edit/details';
@@ -23,7 +24,10 @@ import { Page } from '../layout/AppShell';
 import { formatDate } from '../lib/format';
 import { t } from '../i18n';
 import { AgentDatasetsCard } from './AgentDatasetsCard';
+import { FirstGate } from '../agent/FirstGate';
+import { OwnQuestions } from '../agent/OwnQuestions';
 import { NewVersion } from './AgentForms';
+import { LiveCards } from '../flow/LiveAddress';
 import { CompareVersionsCard } from './CompareVersionsCard';
 import { GateSettingsCard } from './GateSettingsCard';
 import { NotesCard } from './NotesCard';
@@ -44,6 +48,9 @@ export function AgentDetailPage() {
   const selected = list.find((version) => version.number === Number(params.get('v'))) ?? list[0];
   const gates = useVersionGates(project, agent, selected?.number ?? null);
   const datasets = useAgentDatasets(project, agent);
+  const work = (useOpenWork(project).data ?? []).filter((item) => item.agent === `${project}/${agent}`);
+  const settings = useGateSettings(project, agent).data;
+  const questions = settings && OwnQuestions.of(settings);
   const agentNotes = useNotes(project, 'agent', agent);
   const versionNotes = useNotes(project, 'version', `${agent}@${selected?.number ?? 0}`);
   const [adding, setAdding] = useState(false);
@@ -62,9 +69,12 @@ export function AgentDetailPage() {
   const data = record.data;
   const wanted = params.get('tab') as Tab | null;
   const tab: Tab = wanted && TABS.includes(wanted) ? wanted : 'overview';
+  // A gate on sample questions, from before v1.1, is not a result of this agent.
+  const newest = gates.data?.find((gate) => gate.own_data !== false);
   const move = params.get('move') as Stage | null;
   const production = list.find((version) => version.stage === 'production');
   const canCreate = access?.canIn('version.create', data.team, data.project) ?? false;
+  const canRun = access?.canIn('run.create', data.team, data.project) ?? false;
   const canGate = access?.canIn('gate.run', data.team, data.project) ?? false;
   const go = (change: { v?: number; tab?: Tab; move?: Stage | null }) => {
     const next = new URLSearchParams(params);
@@ -113,11 +123,14 @@ export function AgentDetailPage() {
       <AgentHeader agent={data}>
         <VersionPicker versions={list} selected={selected.number} onChoose={(number) => go({ v: number })} />
       </AgentHeader>
+      {work.map((item) => (
+        <OpenWorkLine key={item.run.id} work={item} />
+      ))}
       <StateLine
         agent={data}
         version={selected}
         production={production}
-        gate={gates.data?.[0]}
+        gate={newest}
         onMove={(to) => go({ move: to })}
         onGate={tab === 'gates' ? undefined : () => go({ tab: 'gates' })}
         onNewVersion={() => {
@@ -125,9 +138,11 @@ export function AgentDetailPage() {
           go({ tab: 'versions' });
         }}
       />
+      {questions && !work.length && list.every((version) => !version.last_gate) && <FirstGate questions={questions} />}
       {move && <StageForm key={`${selected.number}-${move}`} agent={data} version={selected} production={production} to={move} onDone={() => go({ move: null })} />}
       <Tabs pills label={t('Agent sections')} items={tabs} value={tab} onChange={(value) => go({ tab: value, move })} />
       <div key={tab} role="tabpanel" aria-label={tabs.find((item) => item.value === tab)?.label} className="eb-enter flex flex-col gap-4">
+        {tab === 'overview' && production && data.type !== 'code' && <LiveCards agent={data} production={production} />}
         {tab === 'overview' && (
           <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
             <Card>
@@ -139,6 +154,11 @@ export function AgentDetailPage() {
                       <button type="button" onClick={() => go({ tab: 'versions' })} className="text-link hover:underline">
                         {t('Compare versions')}
                       </button>
+                    )}
+                    {canRun && (
+                      <Link to={`/studio${data.type === 'code' ? '' : '/flow'}?agent=${data.project}/${data.slug}&v=${selected.number}`} title={t('Change the steps, try them and save a new version.')} className="text-link hover:underline">
+                        {t('Open in Studio')}
+                      </Link>
                     )}
                     {canCreate && canGate && (
                       <Link to={`/agents/${data.project}/${data.slug}/model`} className="text-link hover:underline">
@@ -154,7 +174,7 @@ export function AgentDetailPage() {
               </p>
             </Card>
             <div className="flex flex-col gap-4">
-              <LatestGate gate={gates.data?.[0]} />
+              <LatestGate gate={newest} />
               <DecisionCard version={selected.decision ? selected : (production ?? selected)} />
             </div>
           </div>

@@ -38,6 +38,7 @@ import type {
 } from '../api/types';
 import { SampleRun } from './SampleRun';
 import catalog from './catalog.json';
+import { DemoSteps } from './DemoSteps';
 
 /** Sample records of the demo. Times are relative to now, so the pages look fresh. */
 export class DemoData {
@@ -67,7 +68,7 @@ export class DemoData {
     user_id: 2,
     username: 'lena',
     display_name: 'Lena (lead)',
-    is_admin: true,
+    is_admin: true, is_auditor: false,
     roles: { support: 'lead' },
     permissions: {
       support: [
@@ -76,20 +77,22 @@ export class DemoData {
         'agent.update', 'team.members', 'project.members', 'dataset.mark_official', 'version.promote', 'version.retire', 'run.stop',
       ],
     },
+    tour_seen: true, admins: [],
     admin_permissions: ['platform.admin', 'user.manage', 'team.create', 'audit.read', 'gate.override'],
+    own_projects: [],
     project_roles: {},
     project_permissions: {},
   };
 
   static readonly projects: Project[] = [
     DemoData.project('lena-personal', 'Lena (lead) (personal)', 'personal', null, 'Experiments before they go to the team.', { agents: 0, datasets: 0, corpora: 0, prompts: 0, workflows: 0 }, 'lead'),
-    DemoData.project('support', 'Customer Support', 'team', 'support', 'Refund, triage and help-center agents of the support team.', { agents: 4, datasets: 2, corpora: 1, prompts: 2, workflows: 2 }, 'lead'),
+    DemoData.project('support', 'Customer Support', 'team', 'support', 'Refund, triage and help-center agents of the support team.', { agents: 4, datasets: 4, corpora: 1, prompts: 2, workflows: 2 }, 'lead'),
     DemoData.project('refund-assistant', 'Refund assistant', 'team', 'support', 'The next refund agent, in design.', { agents: 0, datasets: 0, corpora: 0, prompts: 0, workflows: 0 }, 'lead'),
     DemoData.project('ticket-triage', 'Ticket triage', 'team', 'support', 'Ticket fields as JSON for the help desk.', { agents: 0, datasets: 0, corpora: 0, prompts: 0, workflows: 0 }, 'lead'),
   ];
 
   private static project(slug: string, name: string, kind: 'personal' | 'team', team: string | null, description: string, counts: Project['counts'], role: Project['role']): Project {
-    return { slug, name, kind, team, owner: kind === 'personal' ? 'lena' : null, description, counts, archived: false, created_at: DemoData.ago(24 * 20), member: true, role };
+    return { slug, name, kind, team, owner: kind === 'personal' ? 'lena' : null, description, counts, ask: [], archived: false, created_at: DemoData.ago(24 * 20), member: true, role };
   }
 
   static readonly teams: Team[] = [
@@ -97,12 +100,12 @@ export class DemoData {
   ];
 
   static readonly users: User[] = [
-    { id: 1, username: 'admin', display_name: 'Admin', is_active: true, is_admin: true },
-    { id: 2, username: 'lena', display_name: 'Lena (lead)', is_active: true, is_admin: true },
-    { id: 3, username: 'can', display_name: 'Can (engineer)', is_active: true, is_admin: false },
-    { id: 4, username: 'ece', display_name: 'Ece (engineer)', is_active: true, is_admin: false },
-    { id: 5, username: 'vic', display_name: 'Vic (viewer)', is_active: true, is_admin: false },
-    { id: 6, username: 'ali', display_name: 'Ali (viewer)', is_active: true, is_admin: false },
+    { id: 1, username: 'admin', display_name: 'Admin', is_active: true, is_admin: true, is_auditor: false },
+    { id: 2, username: 'lena', display_name: 'Lena (lead)', is_active: true, is_admin: true, is_auditor: false },
+    { id: 3, username: 'can', display_name: 'Can (engineer)', is_active: true, is_admin: false, is_auditor: false },
+    { id: 4, username: 'ece', display_name: 'Ece (engineer)', is_active: true, is_admin: false, is_auditor: false },
+    { id: 5, username: 'vic', display_name: 'Vic (viewer)', is_active: true, is_admin: false, is_auditor: false },
+    { id: 6, username: 'ali', display_name: 'Ali (viewer)', is_active: true, is_admin: false, is_auditor: false },
   ];
 
   static readonly members: ProjectMember[] = [
@@ -148,12 +151,13 @@ export class DemoData {
   };
 
   private static version(agent: string, number: number, stage: Version['stage'], model: string, prompt: Version['spec']['prompt'], hours: number, lastGate: string): Version {
-    const decided = stage === 'dev' ? null : { stage, by: 'lena', at: DemoData.ago(hours - 1), reason: stage === 'production' ? 'PASS on chat@1 with margin; on-call agreed.' : '', override: false };
+    const decided = stage === 'dev' ? null : { stage, by: 'lena', at: DemoData.ago(hours - 1), reason: stage === 'production' ? 'PASS on chat@1 with margin, on-call agreed.' : '', override: false };
     return {
       ref: `support/${agent}@v${number}`,
       number,
+      label: '',
       stage,
-      spec: { model, prompt, params: { temperature: 0 }, rag: agent === 'docs-qa' ? { chunk_size: 512, chunk_overlap: 64, top_k: 4, embedder: 'nomic-embed-text' } : null },
+      spec: { model, prompt, params: { temperature: 0 }, rag: agent === 'docs-qa' ? { chunk_size: 512, chunk_overlap: 64, top_k: 2, embedder: 'chroma-default' } : null, corpus_ref: agent === 'docs-qa' ? 'help-center' : null },
       content_hash: `${agent}-${number}`.padEnd(64, '0').replace(/[^0-9a-f]/g, 'a'),
       created_by: number === 1 ? 'lena' : 'can',
       created_at: DemoData.ago(hours),
@@ -175,17 +179,13 @@ export class DemoData {
     DemoData.gate(1, 'refund-bot', 1, 'chat@1', 'manual', 'lena', 24 * 9 - 1, [DemoData.rate('match', 37, 40), DemoData.rate('determinism', 39, 40)], [0.7, 0.8], { p50: 0.82, p95: 1.7 }),
   ];
 
-  /** The gates that read a dataset of the project: triage-tickets@1 and refund-golden@2. */
+  /** The dataset that each gate read. */
   private static get GATE_DATA(): Record<number, string> {
-    return { 4: DemoData.assetSha(2), 5: DemoData.assetSha(1), 6: DemoData.assetSha(2) };
+    return { 1: DemoData.assetSha(1), 2: DemoData.assetSha(1), 3: DemoData.assetSha(4), 4: DemoData.assetSha(2), 5: DemoData.assetSha(1), 6: DemoData.assetSha(2), 7: DemoData.assetSha(5) };
   }
 
   static assetSha(number: number): string {
     return `${number}a7d3e9f0c4b18265d9e0f7a3c6b2d1e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9`.slice(0, 64);
-  }
-
-  static suiteSha(suite: string): string | null {
-    return (catalog.datasets as unknown as DatasetSummary[]).find((item) => item.path.endsWith(`/${suite}.jsonl`))?.sha256 ?? null;
   }
 
   private static gate(
@@ -213,12 +213,13 @@ export class DemoData {
       created_by: by,
       created_at: DemoData.ago(hours),
       reused: false,
+      own_data: true,
       can_continue: false,
       trigger,
-      summary: { rates, checks, latency: { n: rates[0].n, p50: latency.p50, p95: latency.p95, ttft_n: rates[0].n, ttft_p50: latency.p50 / 3, ttft_p95: latency.p95 / 3, tokens_per_s: 62 } },
+      summary: { rates, checks, latency: { n: rates[0].n, p50: latency.p50, p95: latency.p95, ttft_n: rates[0].n, ttft_p50: latency.p50 / 3, ttft_p95: latency.p95 / 3, tokens_per_s: 62 }, cut_answers: 0, steps: DemoSteps.summaries(DemoData.versions[agent][number - 1].spec, rates[0].n, rates[0].n - rates[0].k, latency.p95) },
       resolved: {
         candidate: { name: model, provider: model.startsWith('groq') ? 'groq' : 'ollama', digest: model.startsWith('groq') ? null : model.startsWith('qwen') ? 'sha256:845dbda0ea48' : 'sha256:a80c4f17acd5', upstream: model.startsWith('groq') ? 'openai/gpt-oss-120b' : model },
-        dataset_sha256: DemoData.GATE_DATA[id] ?? DemoData.suiteSha(suite.split('@')[0]),
+        dataset_sha256: DemoData.GATE_DATA[id],
         prompt_ref: null,
       },
       usage: { prompt_tokens: tokens, completion_tokens: Math.round(tokens / 6), cost: model.startsWith('groq') ? 0.0042 : null, models: [{ model, provider: model.startsWith('groq') ? 'groq' : 'ollama', calls: rates[0].n * 2, prompt_tokens: tokens, completion_tokens: Math.round(tokens / 6) }] },
@@ -263,11 +264,17 @@ export class DemoData {
   static gateSettings(agent: Agent): GateSettingsView {
     const suite = { chat: 'chat', extraction: 'extraction', rag: 'rag', code: 'code' }[agent.type as string] ?? 'chat';
     const detail = DemoData.suite(suite);
+    const own = DemoData.ownAsset(agent);
     const rates: Record<string, number> = {};
     for (const [name, value] of Object.entries(detail?.suite.checks ?? {})) if (value && 'min_ci_lower' in value) rates[name] = value.min_ci_lower;
     return {
       suite,
-      dataset: DemoData.datasetName(agent) ?? `${suite}.jsonl`,
+      dataset: own ? `${own.name}@${own.latest!.number}` : null,
+      dataset_rows: own?.latest?.rows ?? null,
+      dataset_samples: own?.latest?.rows ?? null,
+      counts_lines: suite === 'code',
+      strictest: Math.max(0, ...Object.values(rates)),
+      min_rows: detail?.suite.min_n.rate ?? 30,
       required_fields: detail?.suite.dataset.fields ?? [],
       settings: { suite },
       suite_rates: rates,
@@ -276,34 +283,36 @@ export class DemoData {
     };
   }
 
-  private static datasetName(agent: Agent): string | undefined {
-    const own = DemoData.assets.find((asset) => asset.id === DemoData.agentAssets.get(agent.slug));
-    return own && `${own.name}@${own.latest!.number}`;
+  private static ownAsset(agent: Agent): AssetDetail | undefined {
+    return DemoData.assets.find((asset) => asset.id === DemoData.agentAssets.get(agent.slug));
   }
 
   /** The own dataset of an agent, and the rows that a visitor wrote. */
   static readonly agentAssets = new Map<string, number>([
     ['refund-bot', 1],
     ['ticket-triage', 2],
+    ['docs-qa', 4],
+    ['code-reviewer', 5],
   ]);
   /** By dataset and version: "1@3". */
   static readonly ownRows = new Map<string, Record<string, unknown>[]>();
 
   static agentDatasets(agent: Agent): AgentDatasets {
-    const own = DemoData.assets.find((asset) => asset.id === DemoData.agentAssets.get(agent.slug));
+    const own = DemoData.ownAsset(agent);
     const gates = DemoData.gates.filter((gate) => gate.version.includes(`/${agent.slug}@`));
     return {
       agent: agent.slug,
       project: agent.project,
       suite: DemoData.gateSettings(agent).suite,
-      versions: [
+      min_rows: DemoData.gateSettings(agent).min_rows,
+      versions: !own ? [] : [
         {
-          label: own ? `${own.name} v${own.latest!.number}` : `${agent.type}.jsonl`,
-          source: own ? 'uploaded' : 'suite',
-          asset_id: own?.id ?? null,
-          number: own?.latest?.number ?? 1,
-          rows: own?.latest?.rows ?? 40,
-          sha256: own?.latest?.sha256 ?? DemoData.suiteSha(DemoData.gateSettings(agent).suite) ?? '',
+          label: `${own.name} v${own.latest!.number}`,
+          source: 'uploaded',
+          asset_id: own.id,
+          number: own.latest!.number,
+          rows: own.latest!.rows,
+          sha256: own.latest!.sha256,
           current: true,
           gates: gates.length,
           last_gate_id: gates[0]?.id ?? null,
@@ -340,21 +349,23 @@ export class DemoData {
     ], 2),
     DemoData.asset(2, 'triage-tickets', 'dataset', 'Tickets with the expected category.', [DemoData.assetVersion(1, 18, ['text', 'category'], 'From the trace import of last week', 24 * 2, ['support/ticket-triage@v2'])], null),
     DemoData.asset(3, 'help-center', 'corpus', 'Help-center articles of the product (PDF).', [DemoData.assetVersion(1, null, [], 'Export of 2026-12', 24 * 3, ['support/docs-qa@v1'])], null),
+    DemoData.asset(4, 'help-questions', 'dataset', 'Questions about the product, with the text that answers them.', [DemoData.assetVersion(1, 40, ['context', 'question', 'answer'], 'Questions from the help desk', 24 * 3, ['support/docs-qa@v1'], 4)], null),
+    DemoData.asset(5, 'review-cases', 'dataset', 'Code of earlier reviews, with the lines that were unsafe.', [DemoData.assetVersion(1, 50, ['code', 'security_lines'], 'Pull requests of the last year', 24 * 2, ['support/code-reviewer@v1'], 5)], null),
   ];
 
   private static asset(id: number, name: string, kind: 'dataset' | 'corpus', description: string, history: AssetVersion[], official: number | null): AssetDetail {
     return { id, name, kind, description, project: 'support', created_at: history[0].created_at, versions: history.length, latest: history[history.length - 1], official, history: [...history].reverse() };
   }
 
-  private static assetVersion(number: number, rows: number | null, fields: string[], note: string, hours: number, usedBy: string[]): AssetVersion {
+  private static assetVersion(number: number, rows: number | null, fields: string[], note: string, hours: number, usedBy: string[], key = number): AssetVersion {
     return {
-      id: number * 10 + (rows ?? 0),
+      id: key * 10 + (rows ?? 0),
       number,
       rows,
       fields,
       note,
       media_type: rows === null ? 'pdf' : 'jsonl',
-      sha256: DemoData.assetSha(number),
+      sha256: DemoData.assetSha(key),
       size_bytes: rows === null ? 1_482_113 : rows * 140,
       created_by: 'can',
       created_at: DemoData.ago(hours),
@@ -369,9 +380,16 @@ export class DemoData {
     const own = DemoData.ownRows.get(`${assetId}@${version?.number}`);
     if (own) return own;
     if (assetId === 2) return (DemoData.sample('suites/extraction.jsonl')?.rows ?? []).slice(0, version?.rows ?? 0);
+    if (assetId === 4) return DemoData.repeat('rag', version?.rows ?? 0);
+    if (assetId === 5) return DemoData.repeat('code', version?.rows ?? 0);
     if (assetId !== 1) return [];
     const sample = DemoData.sample('suites/chat.jsonl')?.rows ?? [];
     return Array.from({ length: version?.rows ?? 0 }, (_, index) => sample[index] ?? DemoData.refundRow(index));
+  }
+
+  private static repeat(suite: string, count: number): Record<string, unknown>[] {
+    const sample = DemoData.sample(`suites/${suite}.jsonl`)?.rows ?? [];
+    return Array.from({ length: sample.length ? count : 0 }, (_, index) => ({ ...sample[index % sample.length], id: `row-${String(index + 1).padStart(3, '0')}` }));
   }
 
   /** The sample file holds 20 rows; the others follow the same policy. */

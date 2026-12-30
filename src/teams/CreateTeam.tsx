@@ -32,7 +32,7 @@ export function CreateTeam({ onCreated }: { onCreated: (slug: string) => void })
     <Card>
       <CardHeader title={t('New team')} />
       <form onSubmit={submit} className="grid gap-4 px-5 pb-5 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-start">
-        <TextField label={t('Slug')} required pattern="[a-z0-9-]+" hint={t('Lowercase letters, digits and dashes.')} value={slug} onChange={(e) => setSlug(e.target.value)} />
+        <TextField label={t('Slug')} required pattern="[a-z0-9\-]+" hint={t('Lowercase letters, digits and dashes.')} value={slug} onChange={(e) => setSlug(e.target.value)} />
         <TextField label={t('Name')} required value={name} onChange={(e) => setName(e.target.value)} />
         <SelectField label={t('Lead')} hint={t('The lead adds the members and can change the rules of the team.')} value={lead} onChange={(e) => setLead(e.target.value)}>
           <option value="">{t('Choose later')}</option>

@@ -1,6 +1,7 @@
 import type { CheckSummary, GateRun, GateSummary, RateSummary, Suite, VersionSpec } from '../api/types';
 import { t } from '../i18n';
 import { DemoData } from './data';
+import { DemoSteps } from './DemoSteps';
 
 export interface Figures {
   verdict: string;
@@ -44,7 +45,7 @@ export class DemoModel {
     return ((hash >>> 0) % 1000) / 1000;
   }
 
-  static figures(spec: Pick<VersionSpec, 'model' | 'prompt'>, limits: Limits, rows: number, minimum = 30): Figures {
+  static figures(spec: VersionSpec, limits: Limits, rows: number, minimum = 30): Figures {
     const [, seconds] = DemoModel.skill(spec.model);
     const rates = Object.keys(limits.rates).map((name) => DemoModel.rate(spec, name, rows));
     const checks: CheckSummary[] = rates.map((rate) => DemoData.check(rate, limits.rates[rate.name], minimum));
@@ -61,7 +62,7 @@ export class DemoModel {
     const usage = { prompt_tokens: tokens, completion_tokens: Math.round(tokens / 6), cost: provider === 'groq' ? 0.0042 : null };
     return {
       verdict: verdicts.includes('FAIL') ? 'FAIL' : verdicts.includes('NOT_ENOUGH_DATA') ? 'NOT_ENOUGH_DATA' : 'PASS',
-      summary: { rates, checks, latency },
+      summary: { rates, checks, latency, cut_answers: 0, steps: DemoSteps.summaries(spec, rows, match ? match.n - match.k : 0, latency.p95) },
       usage: { ...usage, models: [{ model: spec.model, provider, calls: rows, ...usage }] },
     };
   }

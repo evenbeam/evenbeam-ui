@@ -1,24 +1,29 @@
 import { expect, request as playwright, type APIRequestContext } from '@playwright/test';
 
 /**
- * A small golden set for the gates of a spec, when E2E_GATE_ROWS is set.
+ * The questions of the agents in the specs: a gate asks only the agent's
+ * own dataset, so each spec uploads one before its gate. The rows come from
+ * the dataset of the suite; E2E_GATE_ROWS makes the set smaller.
  *
  * The free Groq plan gives 100 requests a day for each model, and one
- * chat gate reads 40 items two times. With E2E_GATE_ROWS=10, a gate reads
+ * chat gate reads 75 items two times. With E2E_GATE_ROWS=10, a gate reads
  * 10 items of its suite's dataset, picked at equal steps so both labels
  * (and clean and unsafe code) are in it. The gate then sends 20 requests.
  *
- * The suite needs 30 items for a verdict, so these gates end with
- * NOT_ENOUGH_DATA: they show that the model path works end to end. The
- * verdicts need the full suites (a run with the local model).
+ * A gate does not start with too few questions for its limits. So the
+ * small mode publishes an own gate of the project (``e2e-chat``) with the
+ * parts that 10 items can answer: no limit for the answer time, no
+ * comparison with the live version and a low limit for the same answer. It
+ * shows that the model path works end to end. The verdicts need the full
+ * suites (a run with the local model).
  *
- * The set is a normal dataset of the project, and the agent's gate
- * settings select it: the product does not change.
+ * The set and the gate are normal ones of the project, and the agent's
+ * gate settings select them: the product does not change.
  */
 export class GateRows {
   static readonly ROWS = Number(process.env.E2E_GATE_ROWS ?? 0);
   static readonly BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
-  static readonly SAMPLE_LIMIT = 50;
+  static readonly SAMPLE_LIMIT = 100;
 
   private constructor(
     private readonly context: APIRequestContext,
@@ -29,12 +34,13 @@ export class GateRows {
     return GateRows.ROWS > 0;
   }
 
-  /**
-   * Signs in as a user that may change the agent's gate settings; null
-   * when E2E_GATE_ROWS is not set.
-   */
-  static async open(username: string, password: string): Promise<GateRows | null> {
-    if (!GateRows.active) return null;
+  /** The gate that the agent uses: the suite, or its small copy. */
+  static suite(name: string): string {
+    return GateRows.active ? `e2e-${name}` : name;
+  }
+
+  /** Signs in as a user that may change the agent's gate settings. */
+  static async open(username: string, password: string): Promise<GateRows> {
     const context = await playwright.newContext({ baseURL: GateRows.BASE_URL });
     const response = await context.post('/api/v1/auth/login', { data: { username, password } });
     expect(response.ok(), `${username} signs in: ${await response.text()}`).toBeTruthy();
@@ -43,12 +49,10 @@ export class GateRows {
   }
 
   /**
-   * When E2E_GATE_ROWS is set, the next gates of the agent read the small
-   * set of ``suite``. Returns its rows, or null.
+   * The next gates of the agent ask the set of ``suite``. Returns its rows.
    */
-  static async apply(user: [string, string], project: string, agent: string, suite: string): Promise<Record<string, unknown>[] | null> {
+  static async apply(user: [string, string], project: string, agent: string, suite: string): Promise<Record<string, unknown>[]> {
     const rows = await GateRows.open(...user);
-    if (!rows) return null;
     try {
       return await rows.useFor(project, agent, suite);
     } finally {
@@ -56,15 +60,16 @@ export class GateRows {
     }
   }
 
-  /** The next gates of the agent read the small set of ``suite``. */
+  /** The next gates of the agent ask the set of ``suite``. */
   async useFor(project: string, agent: string, suite: string): Promise<Record<string, unknown>[]> {
     const detail = await this.json('GET', `/api/v1/suites/${suite}`);
     // The suite names its file under the datasets directory (suites/chat.jsonl).
     const path = String(detail.suite.dataset.path);
     const sample = await this.json('GET', `/api/v1/datasets/sample?path=${encodeURIComponent(path)}&limit=${GateRows.SAMPLE_LIMIT}`);
-    const rows = GateRows.spread(sample.rows as Record<string, unknown>[], GateRows.ROWS);
+    const rows = GateRows.spread(sample.rows as Record<string, unknown>[], GateRows.active ? GateRows.ROWS : GateRows.SAMPLE_LIMIT);
     const version = await this.dataset(project, `e2e-${suite}-${rows.length}`, rows);
-    await this.json('PUT', `/api/v1/agents/${agent}/gate-settings?project=${project}`, { suite, dataset_version_id: version });
+    if (GateRows.active) await this.publishSmall(project, detail.suite);
+    await this.json('PUT', `/api/v1/agents/${agent}/gate-settings?project=${project}`, { suite: GateRows.suite(suite), dataset_version_id: version });
     return rows;
   }
 
@@ -76,6 +81,16 @@ export class GateRows {
   static spread<T>(rows: T[], count: number): T[] {
     if (rows.length <= count) return rows;
     return Array.from({ length: count }, (_, index) => rows[Math.round((index * (rows.length - 1)) / (count - 1))]);
+  }
+
+  private async publishSmall(project: string, suite: { name: string; version: string; checks: Record<string, unknown> }): Promise<void> {
+    const name = GateRows.suite(suite.name);
+    const checks: Record<string, unknown> = { ...suite.checks, latency: null, vs_baseline: null };
+    if (suite.checks.determinism) checks.determinism = { min_ci_lower: 0.5 };
+    const small = { ...suite, checks, min_n: { rate: GateRows.ROWS, latency: 1, paired: 1 } };
+    const path = `/api/v1/projects/${project}/suites/${name}`;
+    await this.json('PUT', path, { base: `${suite.name}@${suite.version}`, suite: small });
+    await this.json('POST', `${path}/publish`);
   }
 
   /** The version id of the set: the same rows give the same version. */

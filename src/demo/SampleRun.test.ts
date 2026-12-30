@@ -6,7 +6,7 @@ describe('the runs of the sample gates', () => {
     const run = DemoData.run(gate.run_id!)!;
     expect(run.workflow.nodes.length).toBeGreaterThan(5);
     const verdict = run.nodes.find((node) => node.node_type === 'gate')!;
-    expect(nodeResult(verdict)).toBe(gate.verdict!.replaceAll('_', ' '));
+    expect(nodeResult(verdict)?.text).toBe(gate.verdict!.replaceAll('_', ' '));
     for (const edge of run.workflow.edges ?? []) {
       const ids = run.workflow.nodes.map((node) => node.id);
       expect(ids).toContain(edge.source);

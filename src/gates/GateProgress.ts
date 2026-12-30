@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { STEP_NAMES, type GateStep, type StepState } from './GateSteps';
 
 const ROWS = ['dataset_loader'];
-const ANSWERS = ['model_ref', 'prompt_template', 'retrieve', 'generate', 'code_review_set', 'schema_extract_set', 'schema_probe_set', 'memory_chat_set'];
+const ANSWERS = ['model_ref', 'prompt_template', 'retrieve', 'generate', 'agent_flow', 'code_review_set', 'schema_extract_set', 'schema_probe_set', 'memory_chat_set'];
 /** A model that says nothing for so many minutes probably does not answer. */
 const SILENT_MIN = 2;
 const VERDICT = ['gate', 'report'];
@@ -36,7 +36,7 @@ export class GateProgress {
   static answers(run: Run): { done: number; total: number } | undefined {
     const counted = run.nodes.filter((node) => node.total);
     if (counted.length === 0) return undefined;
-    return { done: counted.reduce((sum, node) => sum + (node.answered ?? 0), 0), total: counted.reduce((sum, node) => sum + (node.total ?? 0), 0) };
+    return { done: counted.reduce((sum, node) => sum + ((node.status === 'succeeded' ? node.total : node.answered) ?? 0), 0), total: counted.reduce((sum, node) => sum + (node.total ?? 0), 0) };
   }
 
   /** Minutes since the last answer of a node that works; 0: an answer came a short time ago. */

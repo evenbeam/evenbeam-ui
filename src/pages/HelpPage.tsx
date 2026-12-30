@@ -148,7 +148,7 @@ function Words() {
         {TERMS.map(([key, label]) => (
           <div key={key} className="px-5 py-3">
             <dt className="text-sm font-medium text-ink">{label}</dt>
-            <dd className="text-xs leading-relaxed text-ink-muted">{GLOSSARY[key]}</dd>
+            <dd className="text-xs leading-relaxed text-ink-muted">{t(GLOSSARY[key])}</dd>
           </div>
         ))}
       </dl>
@@ -214,9 +214,6 @@ function Ci() {
       <pre className="overflow-x-auto rounded-lg bg-well p-3 font-mono text-xs text-ink">evenbeam gate support/refund-bot --spec agent.yaml --suite chat</pre>
       <p>
         {t('The API has Swagger at')} <Mono>/docs</Mono>. {t('Press Authorize and paste the key.')}
-      </p>
-      <p>
-        <Mono>make demo</Mono> {t('in evenbeam-platform adds sample data: the team support and the agent refund-bot with two versions.')}
       </p>
     </Card>
   );

@@ -181,6 +181,11 @@ function ImportPanel({ id, canWrite }: { id: number; canWrite: boolean }) {
           </ul>
         </Card>
       )}
+      {Object.keys(detail.data.personal_data ?? {}).length > 0 && (
+        <p role="alert" className="rounded-xl border border-line bg-surface px-[18px] py-3 text-sm text-warn">
+          {t('These records seem to have personal data: {0}. Remove it before you accept them.', Object.entries(detail.data.personal_data ?? {}).map(([kind, count]) => `${t(kind)} (${count})`).join(', '))}
+        </p>
+      )}
       {canWrite && <MappingForm detail={detail.data} />}
       {detail.data.mapping && <Candidates detail={detail.data} canWrite={canWrite} />}
     </>
@@ -219,7 +224,7 @@ function MappingForm({ detail }: { detail: ImportDetail }) {
     event.preventDefault();
     map.mutate(Object.fromEntries(rows.map((row) => [row.target.trim(), row.path])), {
       onSuccess: (result) =>
-        toast(t('{0} candidates{1}.', result.created, result.duplicates ? `; ${result.duplicates} records were candidates already` : ''), 'success'),
+        toast([t('{0} candidates.', result.created), result.duplicates ? t('{0} records were in the list already.', result.duplicates) : ''].join(' ').trim(), 'success'),
       onError: (error) => toast(error.message, 'error'),
     });
   };
@@ -521,7 +526,7 @@ function AcceptForm({ detail, rows, onDone }: { detail: ImportDetail; rows: Cand
       </SelectField>
       {target === NEW ? (
         <>
-          <TextField label={t('Dataset name')} required pattern="[a-z0-9][a-z0-9._-]*" value={name} onChange={(event) => setName(event.target.value)} />
+          <TextField label={t('Dataset name')} required pattern="[a-z0-9][a-z0-9._\-]*" value={name} onChange={(event) => setName(event.target.value)} />
           <SelectField label={t('Check fields of')} value={suite} onChange={(event) => setSuite(event.target.value)}>
             <option value="">{t('No suite')}</option>
             {(suites.data ?? []).map((item) => (

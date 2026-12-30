@@ -169,30 +169,48 @@ describe('agent datasets card', () => {
   const AGENT = { project: 'support', team: 'support', slug: 'refund-bot', type: 'chat' as const, description: '', owner: null, on_call: '', production: 1, latest: 2 };
   const SHA = 'c3'.repeat(32);
 
-  it('shows each dataset version with its gates and makes a new golden set', async () => {
-    const view = {
-      agent: 'refund-bot',
-      project: 'support',
-      suite: 'chat',
-      versions: [
-        { sha256: SHA, source: 'uploaded', label: 'golden@2', asset_id: 4, number: 2, rows: 40, current: true, gates: 3, last_gate_id: 9, last_verdict: 'PASS', last_at: '2026-12-15T10:00:00Z' },
-        { sha256: 'd4'.repeat(32), source: 'suite', label: 'chat.jsonl', current: false, gates: 1, last_gate_id: 2, last_verdict: 'FAIL', last_at: '2026-12-10T10:00:00Z' },
-      ],
-    };
-    const fetch = stub()
-      .on('GET', '/api/v1/agents/refund-bot/datasets', 200, view)
-      .on('POST', '/api/v1/agents/refund-bot/datasets', 201, view);
-    fetch.install();
+  const SETTINGS = { suite: 'chat@1', settings: { suite: 'chat', rates: { match: 0.8 } }, suite_rates: {}, suite_p95_max_s: null, required_fields: [], dataset: null as string | null, dataset_rows: null as number | null, min_rows: 30 };
+  const ASSETS = [{ id: 4, project: 'support', kind: 'dataset', name: 'sorular', description: '', created_at: '2026-12-15T10:00:00Z', versions: 1, latest: { id: 1, number: 1, sha256: SHA, rows: 8, fields: ['question', 'label'] } }];
+
+  it('shows each dataset version with its gates; a sample file has no verdict', async () => {
+    stub()
+      .on('GET', '/api/v1/agents/refund-bot/datasets', 200, {
+        agent: 'refund-bot',
+        project: 'support',
+        suite: 'chat',
+        min_rows: 30,
+        versions: [
+          { sha256: SHA, source: 'uploaded', label: 'golden@2', asset_id: 4, number: 2, rows: 40, current: true, gates: 3, last_gate_id: 9, last_verdict: 'PASS', last_at: '2026-12-15T10:00:00Z' },
+          { sha256: 'd4'.repeat(32), source: 'suite', label: 'chat.jsonl', current: false, gates: 1, last_gate_id: 2, last_verdict: 'FAIL', last_at: '2026-12-10T10:00:00Z' },
+        ],
+      })
+      .on('GET', '/api/v1/agents/refund-bot/gate-settings', 200, { ...SETTINGS, dataset: 'golden@2', dataset_rows: 40 })
+      .on('GET', '/api/v1/assets', 200, [])
+      .install();
     renderRoutes([{ path: '/agent', element: <AgentDatasetsCard agent={AGENT} /> }], '/agent');
 
     expect(await screen.findByRole('link', { name: 'golden@2' })).toHaveAttribute('href', '/datasets?tab=dataset&id=4&v=2');
     expect(screen.getByText(/current: the next gate reads it/)).toBeInTheDocument();
-    expect(screen.getByText('chat.jsonl')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Create and use' }));
+    expect(screen.getByText('sample questions, not of this agent')).toBeInTheDocument();
+    expect(screen.getByText('PASS')).toBeInTheDocument();
+    expect(screen.queryByText('FAIL')).not.toBeInTheDocument();
+    expect(screen.queryByText(/A gate/)).not.toBeInTheDocument();
+  });
 
-    expect(await screen.findByText(/refund-bot-golden@1 created/)).toBeInTheDocument();
-    const post = fetch.requests.find((request) => request.method === 'POST')!;
-    expect(new URL(post.url).searchParams.get('project')).toBe('support');
-    expect(await post.clone().json()).toMatchObject({ name: 'refund-bot-golden' });
+  it('says that the agent has no questions, and takes a dataset of the project', async () => {
+    const fetch = stub()
+      .on('GET', '/api/v1/agents/refund-bot/datasets', 200, { agent: 'refund-bot', project: 'support', suite: 'chat', min_rows: 30, versions: [] })
+      .on('GET', '/api/v1/agents/refund-bot/gate-settings', 200, SETTINGS)
+      .on('GET', '/api/v1/assets', 200, ASSETS)
+      .on('PUT', '/api/v1/agents/refund-bot/gate-settings', 200, { ...SETTINGS, dataset: 'sorular@1', dataset_rows: 8 });
+    fetch.install();
+    renderRoutes([{ path: '/agent', element: <AgentDatasetsCard agent={AGENT} /> }], '/agent');
+
+    expect(await screen.findByText(/this agent has no questions/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Use these questions' }));
+
+    expect(await screen.findByText('8 of 30 questions. With so few, the gate does not start. Add 22 more.')).toBeInTheDocument();
+    const put = fetch.requests.find((request) => request.method === 'PUT')!;
+    expect(await put.clone().json()).toEqual({ suite: 'chat', rates: { match: 0.8 }, dataset: 'sorular', dataset_version_id: null });
   });
 });

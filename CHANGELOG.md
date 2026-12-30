@@ -5,6 +5,20 @@
 Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 
 ### Added
+- **Agent flow** in the Studio (`/studio/flow`): the steps of an agent from the question to the answer. A step searches documents or asks a model, and uses the output of an earlier step with its name in braces. One question shows what each step gave and how long it took.
+- **Save as a version**: the flow becomes the next version of an agent, or the first one of a new agent. The page shows what changes.
+- The gate of an agent with steps shows the errors, the time and the wrong answers of each step, and a wrong question step by step.
+- The page of an agent shows the flow of the live version, its **live address** with an example and an API key, and its use today.
+- A closed project shows one message with the people to ask.
+- Prompt lab works with the saved prompts of the project and scores them with your own dataset. Schema lab gives its schema to a test suite.
+- A half-written version or agent form is still there after you visit another page.
+- Each page has its own title in the browser tab.
+- Buttons for the auditor right and the language of the messages.
+- What a gate is, on the page of an agent until its first gate, and why it needs its number of questions, in numbers.
+- An upload that starts on the page of an agent gives the questions to that agent and goes back to it. An upload from Data offers the agents without questions.
+- An optional name for a version. The number of the prompt comes by itself.
+- Turkish texts for the explanations of the statistical terms.
+- A tour for each new user, one time: it lights the menus one by one in the order of the work and ends on "Register agent". Skip or Esc closes it; the ? menu shows it again. It replaces the card with five steps.
 - **Try models** (`/try`): one question to up to four models, side by side. Choose the best answer and make an agent with it. It finds an Ollama on this computer.
 - **Providers**: enter a provider key, add provider models, choose the egress mode and use your own Ollama. No restart is necessary.
 - **Judge**: choose a model that reads the answers. You judge some answers first; the page shows if the judge agrees with you.
@@ -14,6 +28,7 @@ Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 - **Messages** on the Teams page: one channel for each team, and the choice of each project.
 - **Labs**: always on, when needed, or off, with the memory of each lab.
 - **Settings** (`/settings`): what works at once and where to change it, the limits of runs and the hour of the morning message. The hour of the nightly check is on the Checks page.
+- The agent page and the agent cards show the gate or the Studio run that works on the agent now, with its answers and a link to it.
 - **Input and output** of a node in Workflow Studio: double click a node after a run.
 - **Archive** for agents, datasets, corpora, prompts, workflows and teams. The Projects page brings them back.
 - Comments: edit, delete, "needs an answer" and "solved". A question shows in the inbox. Ctrl+Enter sends.
@@ -34,12 +49,22 @@ Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 - The demo answers with sample data for what needs a server.
 
 ### Changed
+- The labs start empty. The sample texts are gone.
+- Errors of the server are in the language of the app and say what to do.
+- A viewer does not see buttons that the server refuses.
+- Studio draws nothing by itself. From an agent, you choose: a blank canvas, its model, prompt and questions, or its gate. Agents of every type can open Studio.
+- The way in Studio has four steps: Agent, Build, Gate, Live. "Try" is gone.
+- "Ready for a gate" counts what the gate of the agent needs, for example 73 questions for a limit of 95%.
+- **Only your own questions.** An agent without a dataset cannot start a gate, and Workflow Studio does not run a sample file. When the questions are too few for a verdict, the page tells how many are missing: on the dataset, on the agent, before a run in Studio and before a gate. The tab with the built-in datasets and the copy of a suite's dataset are gone.
+- A gate on sample questions from an earlier version shows SAMPLE DATA, not a verdict.
 - An admin does not type passwords any more.
 - A live version without a new check is blue (NOT CHECKED) and shows when it last passed. A failed check stays red.
 - The light theme: soft green cards on a quieter ground, with no white areas.
 - The Operate menu has four entries; the tabs of the page have the rest.
 
 ### Fixed
+- Another project in the top bar leaves the page of an agent, a gate or a run of the old project. Workflow Studio keeps one draft for each project.
+- A gate that stopped shows the real reason.
 - The list of runs shows every run after a run in Workflow Studio, and follows a run until it ends.
 - The first page after the sign-in keeps what you type while the projects load.
 - When the last project of a user does not exist any more, the app opens the personal project.

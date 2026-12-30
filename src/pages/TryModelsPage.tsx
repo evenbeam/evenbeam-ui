@@ -18,6 +18,7 @@ import {
   Mono,
   PageHeader,
   SelectField,
+  LongWait,
   Spinner,
   StateBar,
   TextAreaField,
@@ -190,7 +191,7 @@ export function TryModelsPage() {
                     </li>
                   ))}
               </ul>
-              <p className="px-[18px] pb-4 text-xs text-ink-muted">{t('Good for a first choice. A gate with 30 rows or more proves it.')}</p>
+              <p className="px-[18px] pb-4 text-xs text-ink-muted">{t('Good for a first choice. Only a gate proves it.')}</p>
             </Card>
           )}
         </div>
@@ -217,7 +218,7 @@ function Answer({ model, result, asking, best, onBest }: { model: string; result
         }
       />
       {asking ? (
-        <Spinner />
+        <LongWait />
       ) : failed ? (
         <p role="alert" className="border-t border-line px-[18px] py-3 text-[13px] text-fail">
           {result.error}

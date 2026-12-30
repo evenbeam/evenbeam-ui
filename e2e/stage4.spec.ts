@@ -117,7 +117,7 @@ class ProductionAgent {
     await GateRows.apply([ADMIN, ADMIN_PASSWORD], project, slug, 'chat');
     const version = await engineer.ok('POST', `/api/v1/agents/${slug}/versions?project=${project}`, {
       model: MODEL,
-      prompt: { name: slug, system: 'Answer from the policy with yes or no.', template: '{question}' },
+      prompt: { name: slug, system: 'Answer from the policy with yes or no.', template: 'Policy: {context}\n\nQuestion: {question}' },
       corpus_ref: corpus,
     });
     const stage = `/api/v1/agents/${slug}/versions/${version.number}/stage?project=${project}`;

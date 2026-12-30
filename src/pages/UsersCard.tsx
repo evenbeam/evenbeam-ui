@@ -1,7 +1,7 @@
-import { KeyRound, LogOut, ShieldCheck, UserCheck, UserX } from 'lucide-react';
+import { Eye, KeyRound, LogOut, ShieldCheck, UserCheck, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { useMakePasswordLink, useSetUserActive, useSignUserOut } from '../api/accounts';
-import { useSetAdmin } from '../api/edits';
+import { useSetAdmin, useSetAuditor } from '../api/edits';
 import { useUsers } from '../api/queries';
 import type { User } from '../api/types';
 import { useMe } from '../auth/session';
@@ -49,7 +49,7 @@ export function UsersCard() {
                   <span className="font-semibold text-strong">{user.username}</span>
                 </Td>
                 <Td>{user.display_name || <span className="text-ink-muted">{t('none')}</span>}</Td>
-                <Td>{user.is_admin ? t('platform admin') : t('team roles only')}</Td>
+                <Td>{user.is_admin ? t('platform admin') : user.is_auditor ? t('auditor: reads everything') : t('team roles only')}</Td>
                 <Td><StateChip tone={user.is_active ? 'good' : 'none'}>{user.is_active ? t('ACTIVE') : t('INACTIVE')}</StateChip></Td>
                 <Td>
                   {user.username !== me.data?.username && (
@@ -72,6 +72,7 @@ export function UsersCard() {
 function UserActions({ user, onLink, onSignOut, onClose, onAdmin }: { user: User; onLink: () => void; onSignOut: () => void; onClose: () => void; onAdmin: () => void }) {
   const toast = useToast();
   const activate = useSetUserActive();
+  const audit = useSetAuditor();
   const open = () =>
     activate.mutate(
       { username: user.username, active: true },
@@ -85,6 +86,17 @@ function UserActions({ user, onLink, onSignOut, onClose, onAdmin }: { user: User
       {(user.is_active || user.is_admin) && (
         <Button size="sm" variant="ghost" onClick={onAdmin} aria-label={user.is_admin ? t('Take the admin rights of {0}', user.username) : t('Make {0} an admin', user.username)}>
           <ShieldCheck aria-hidden className="size-4" /> {user.is_admin ? t('Take admin rights') : t('Make admin')}
+        </Button>
+      )}
+      {user.is_active && !user.is_admin && (
+        <Button
+          size="sm"
+          variant="ghost"
+          busy={audit.isPending}
+          onClick={() => audit.mutate({ username: user.username, auditor: !user.is_auditor }, { onError: (error) => toast(error.message, 'error') })}
+          aria-label={user.is_auditor ? t('{0} is no auditor any more', user.username) : t('Make {0} an auditor', user.username)}
+        >
+          <Eye aria-hidden className="size-4" /> {user.is_auditor ? t('End audit') : t('Make auditor')}
         </Button>
       )}
       {user.is_active && (

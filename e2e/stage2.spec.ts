@@ -268,6 +268,7 @@ test.describe('stage 2 acceptance', () => {
       const saved = page.getByRole('table', { name: 'Saved prompts' });
       await expect(saved.getByText(PROMPT, { exact: true })).toHaveCount(1);
       await (await new MainNav(page).link('Workflow Studio')).click();
+      await page.getByRole('link', { name: 'Test workflow' }).click();
       await page.getByRole('button', { name: 'More', exact: true }).click();
       await page.getByRole('menuitem', { name: 'Open' }).click();
       const dialog = page.getByRole('dialog', { name: 'Saved workflows' });
@@ -330,22 +331,21 @@ test.describe('stage 2 acceptance', () => {
     });
   });
 
-  test('N3: the datasets of an agent, the sha256 of each gate, a new golden set', async ({ page }) => {
+  test('N3: the datasets of an agent, the sha256 of each gate, other questions', async ({ page }) => {
     const session = new DemoSession(page);
     const api = new Api(page.request, page);
     await session.signIn(ELIF, ELIF_PASSWORD);
 
-    await test.step('before a gate: the suite file is current', async () => {
+    await test.step('without questions no gate can start', async () => {
       await page.goto(`/agents/${DOCS}/${BOT_B}?tab=datasets`);
-      await expect(page.getByText('the suite file · current: the next gate reads it')).toBeVisible();
-      await expect(page.getByText('no gate yet').first()).toBeVisible();
+      await expect(page.getByText(/this agent has no questions/)).toBeVisible();
       await GateRows.apply([ELIF, ELIF_PASSWORD], DOCS, BOT_B, 'chat');
     });
 
     let gateId = 0;
     await test.step('a gate of v1', async () => {
       await session.openVersion(DOCS, BOT_B, 1, 'gates');
-      await page.getByLabel('Suite', { exact: true }).selectOption('chat');
+      await page.getByLabel('Suite', { exact: true }).selectOption(GateRows.suite('chat'));
       await page.getByRole('button', { name: 'Run gate' }).click();
       await expect(page).toHaveURL(/\/gates\/\d+/);
       gateId = Number(new URL(page.url()).pathname.split('/').pop());
@@ -362,15 +362,18 @@ test.describe('stage 2 acceptance', () => {
       await expect(row.locator(`a[href="/gates/${gateId}"]`)).toBeVisible();
     });
 
-    await test.step('a new golden set for the agent: the next gate reads it', async () => {
+    await test.step('another dataset of the project: the next gate reads it', async () => {
       const name = `${BOT_B}-golden`;
-      await expect(page.getByLabel('New golden set for this agent')).toHaveValue(name);
-      await page.getByRole('button', { name: 'Create and use' }).click();
-      await expect(page.getByText(`${name}@1 created. The next gate of ${BOT_B} reads it.`)).toBeVisible();
+      await api.upload(DOCS, name, '{"id": "g1", "question": "Refund on day 3?", "label": "yes"}\n');
+      await page.reload();
+      await page.getByLabel('Ask another dataset').selectOption(name);
+      await page.getByRole('button', { name: 'Use these questions' }).click();
+      await expect(page.getByText(`The gates of ${BOT_B} ask ${name} now.`)).toBeVisible();
+      await expect(page.getByText('1 of 30 questions. A gate will end with NOT ENOUGH DATA: add 29 more.').first()).toBeVisible();
       await expect(page.getByRole('link', { name: `${name}@1` })).toBeVisible();
       await expect(page.getByText('uploaded · current: the next gate reads it')).toBeVisible();
       const settings = await api.get(`/api/v1/agents/${BOT_B}/gate-settings?project=${DOCS}`);
-      expect(settings.dataset).toBe(`${name}@1`);
+      expect(settings.dataset).toContain(`${name}@1`);
     });
 
     await test.step('N1. the gate shows in the gate runs of its project only', async () => {
@@ -447,7 +450,7 @@ test.describe('stage 2 acceptance', () => {
 
     await test.step('the same OTel file again: no new candidates', async () => {
       await steps.upload('OpenTelemetry OTLP JSON', 'otlp.json', TraceFiles.otel(), 2);
-      await steps.map('last_user', 'output', '0 candidates; 2 records were candidates already.');
+      await steps.map('last_user', 'output', '0 candidates. 2 records were in the list already.');
     });
 
     await test.step('JSONL over the API: the same rule', async () => {

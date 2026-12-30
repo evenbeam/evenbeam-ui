@@ -2,9 +2,10 @@ import { Check, Download, Ellipsis, FilePlus2, FolderOpen, Save, Upload } from '
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useAgents } from '../api/queries';
-import { Button } from '../components/ui';
+import { Button, type StateTone } from '../components/ui';
 import { t } from '../i18n';
 import { cn } from '../lib/utils';
+import { usePageTitle } from '../lib/usePageTitle';
 import { SavedList } from './SavedWorkflows';
 
 interface StudioHeaderProps {
@@ -25,6 +26,7 @@ interface StudioHeaderProps {
 
 /** The page head of a workflow: the same as the head of an agent. */
 export function StudioHeader({ name, project, readOnly, nodes, lines, onName, onNew, onOpen, onImport, onExport, note, onSave }: StudioHeaderProps) {
+  usePageTitle(name);
   return (
     <>
       <nav aria-label={t('Path')} className="text-sm text-ink-muted">
@@ -119,25 +121,24 @@ function MoreMenu({ onOpen, onImport, onExport, canExport }: { onOpen: StudioHea
 
 export interface StudioState {
   text: string;
-  tone: 'wait' | 'good' | 'bad' | 'none';
+  tone: StateTone;
   line: string;
 }
 
-const TONES: Record<StudioState['tone'], string> = { wait: 'bg-run-bg text-run', good: 'bg-pass-bg text-pass', bad: 'bg-fail-bg text-fail', none: 'bg-chip text-ink-soft' };
+const TONES: Record<StudioState['tone'], string> = { wait: 'bg-run-bg text-run', good: 'bg-pass-bg text-pass', bad: 'bg-fail-bg text-fail', late: 'bg-late-bg text-late', none: 'bg-chip text-ink-soft' };
 
 /** Where the workflow is on the way of an agent, and what its state is. */
-export function StudioStateBar({ name, state, tried, ready, passed, live, children }: { name: string; state: StudioState; tried: boolean; ready: boolean; passed: boolean; live: boolean; children?: ReactNode }) {
+export function StudioStateBar({ name, state, ready, passed, live, children }: { name: string; state: StudioState; ready: boolean; passed: boolean; live: boolean; children?: ReactNode }) {
   const agents = useAgents();
   const steps: { name: string; to?: string; mark: 'done' | 'now' | 'open' }[] = [
     { name: t('Agent'), to: '/agents', mark: agents.data?.length ? 'done' : 'open' },
-    { name: t('Try'), to: '/labs', mark: tried ? 'done' : 'open' },
     { name: t('Build'), mark: ready ? 'done' : 'now' },
     { name: t('Gate'), to: '/gates', mark: passed ? 'done' : ready ? 'now' : 'open' },
     { name: t('Live'), to: '/fleet', mark: live ? 'done' : passed ? 'now' : 'open' },
   ];
   return (
     <section aria-label={t('State')} className="flex flex-wrap items-center gap-x-8 gap-y-2.5 rounded-2xl border border-line bg-surface px-5 py-2.5">
-      <ol className="grid flex-[1_1_460px] grid-cols-5 gap-2.5">
+      <ol className="grid flex-[1_1_460px] grid-cols-4 gap-2.5">
         {steps.map((step) => {
           const inner = (
             <>

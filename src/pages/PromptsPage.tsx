@@ -224,14 +224,17 @@ function PromptEditor({ prompt }: { prompt: PromptDetail }) {
   const [system, setSystem] = useState(prompt.latest.system);
   const [template, setTemplate] = useState(prompt.latest.template);
   const [note, setNote] = useState('');
+  // The newest version when the edit began: a newer one is work of somebody else.
+  const [known, setKnown] = useState(prompt.latest.number);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate(
-      { name: prompt.name, text: { system, template, note } },
+      { name: prompt.name, text: { system, template, note, known_version: known } },
       {
         onSuccess: (version) => {
           toast(version.created ? t('{0} v{1} saved.', prompt.name, version.number) : t('Same text as v{0}: no new version.', version.number), 'success');
           setNote('');
+          setKnown(Math.max(known, version.number));
         },
       },
     );

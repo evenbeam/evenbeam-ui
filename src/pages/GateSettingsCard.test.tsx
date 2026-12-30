@@ -13,7 +13,9 @@ const VIEW = {
   suite_rates: { match: 0.6 },
   suite_p95_max_s: 30,
   required_fields: ['question', 'label'],
-  dataset: 'suites/chat.jsonl',
+  dataset: null,
+  dataset_rows: null,
+  min_rows: 30,
 };
 const SUITE = {
   name: 'chat',

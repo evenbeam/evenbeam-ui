@@ -16,18 +16,19 @@ import {
 import '@xyflow/react/dist/style.css';
 import { AlignStartHorizontal, AlignStartVertical, Cable, Copy, LayoutGrid, Play, Plus, Redo2, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { useFleet, useNodeSpecs, useRun, useRuns, useSavedWorkflows, useSavedWorkflowVersion, useSaveWorkflow, useStartRun, useValidation } from '../api/queries';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useFleet, useNodeSpecs, useRun, useSavedWorkflows, useSavedWorkflowVersion, useSaveWorkflow, useStartRun, useValidation } from '../api/queries';
 import { useRunEvents } from '../api/runEvents';
-import type { NodeDescription, NodeRun, ValidationResult } from '../api/types';
+import type { NodeDescription, Run, ValidationResult } from '../api/types';
 import { useAccess } from '../auth/session';
-import { useCanWrite, useWriteProject } from '../projects/ProjectContext';
-import { Button, ErrorState, Spinner, useToast } from '../components/ui';
+import { useCanWrite, useProjectChoice, useWriteProject } from '../projects/ProjectContext';
+import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Button, ErrorState, Spinner, useToast } from '../components/ui';
 import { cn } from '../lib/utils';
+import { QueuePlace } from '../runs/QueuePlace';
 import { ContinueRunButton } from '../runs/ContinueRunButton';
 import { RunControls } from '../runs/RunControls';
 import { useInstalledLabs } from '../labs/installed';
-import { LineButtons, NextNodeGhost, OnCanvas, PortMenu, RefusedLine, type Point } from '../studio/CanvasHints';
+import { LineButtons, OnCanvas, PortMenu, RefusedLine, type Point } from '../studio/CanvasHints';
 import { Inspector, type NextChoice } from '../studio/Inspector';
 import type { StudioEdge, StudioNode } from '../studio/model';
 import { DRAG_TYPE, NodeShelf } from '../studio/NodeShelf';
@@ -35,7 +36,13 @@ import { nodeResult } from '../studio/nodeResult';
 import { NodeDataWindow } from '../studio/NodeDataWindow';
 import { NODE_WIDTH, nodeHeight } from '../studio/nodeSize';
 import { stageOf, type StageKey } from '../studio/stages';
+import { OpenVersion } from '../studio/OpenVersion';
+import { RunReason } from '../studio/RunReason';
+import { RunStory } from '../studio/RunStory';
+import { QuestionsCheck } from '../studio/QuestionsCheck';
 import { StartFrom, TEMPLATES, type Template } from '../studio/StartFrom';
+import { FlowDraft } from '../flow/FlowDraft';
+import { StudioTabs } from '../flow/StudioTabs';
 import { StudioHeader, StudioStateBar, type StudioState } from '../studio/StudioHeader';
 import { SchemaDefaults } from '../studio/SchemaDefaults';
 import { useSavedValues } from '../studio/useSavedValues';
@@ -55,10 +62,14 @@ const COLUMN = 262;
 /** Room for the stage strip, the toolbar and the next node on the right. */
 const VIEW = { padding: { top: '64px', bottom: '84px', left: '28px', right: '28px' }, maxZoom: 1, minZoom: 0.4 } as const;
 const VIEW_WITH_NEXT = { ...VIEW, padding: { ...VIEW.padding, right: '290px' } } as const;
-const DRAFT_KEY = 'evenbeam.studio.draft';
+/** One draft for each project. */
+/** A whole agent as one node: it has its own page, and gates make it. */
+const FLOW_NODE = 'agent_flow';
+const draftKey = (project: string | null) => `evenbeam.studio.draft.${project ?? '*'}`;
 
 export function StudioPage() {
   const specs = useNodeSpecs();
+  const { selected } = useProjectChoice();
   if (specs.error) {
     return (
       <div className="p-6">
@@ -69,7 +80,8 @@ export function StudioPage() {
   if (specs.isPending) return <Spinner label={t('Loading the node catalog')} />;
   return (
     <ReactFlowProvider>
-      <StudioEditor specs={specs.data} />
+      {/* Another project has its own draft: the canvas starts again. */}
+      <StudioEditor key={selected ?? ''} specs={specs.data} />
     </ReactFlowProvider>
   );
 }
@@ -88,6 +100,9 @@ interface Draft {
   saved?: SavedRef | null;
   baseline?: string | null;
   origin?: Origin | null;
+  /** The last run and the graph that it ran. */
+  run?: string | null;
+  ran?: string | null;
 }
 
 /** The agent version or suite that filled the workflow, and the values that it gave. */
@@ -104,16 +119,22 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   const access = useAccess();
   const toast = useToast();
   const flow = useReactFlow();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const runParam = params.get('run');
   const workflowParam = params.get('workflow');
   const versionParam = params.get('version');
+  const agentParam = params.get('agent');
+  const { selected: chosenProject, select: selectProject } = useProjectChoice();
+  const DRAFT_KEY = draftKey(chosenProject);
 
   const [name, setName] = useState('workflow');
   const [nodes, setNodes, onNodesChange] = useNodesState<StudioNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<StudioEdge>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [runId, setRunId] = useState<string | null>(runParam);
+  // The graph of the last run: after a change its answers do not fit.
+  const [ran, setRan] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const loaded = useRef(false);
   const [saved, setSaved] = useState<SavedRef | null>(null);
@@ -122,16 +143,20 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   const [saving, setSaving] = useState(false);
   // Set before a load: the next workflow becomes the saved baseline.
   const takeBaseline = useRef(false);
+  // Set before a load: the next graph is the one of the run on the canvas.
+  const takeRan = useRef(false);
   const openedVersion = useRef<string | null>(null);
   const history = useRef(new UndoHistory());
   const [, setHistoryTick] = useState(0);
   const labs = useInstalledLabs();
-  const usable = useMemo(() => specs.filter((spec) => labs.isInstalled(spec.lab)), [specs, labs]);
+  const usable = useMemo(() => specs.filter((spec) => labs.isInstalled(spec.lab) && spec.type !== FLOW_NODE), [specs, labs]);
   const [chosen, setChosen] = useState<string[]>([]);
   const [refusal, setRefusal] = useState<{ refusal: Refusal; at: Point } | null>(null);
   const [offer, setOffer] = useState<{ open: OpenPort; at: Point; drop: Point } | null>(null);
   const [shelf, setShelf] = useState<StageKey | null>(null);
   const [blank, setBlank] = useState(false);
+  // An agent page opened Studio and nothing works on that version.
+  const [choosing, setChoosing] = useState(false);
   // The columns stay tidy until the user moves a node.
   const [own, setOwn] = useState(false);
   // The node whose input and output the window shows.
@@ -182,23 +207,30 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     }
   }, [runParam, linkedRun.data, load]);
 
+  const savedWorkflows = useSavedWorkflows();
+  const newest = useRef((id: number): number | undefined => savedWorkflows.data?.find((item) => item.id === id)?.latest.number);
+  newest.current = (id) => savedWorkflows.data?.find((item) => item.id === id)?.latest.number;
   // A saved version from the URL: /studio?workflow=<id>&version=<n>.
   const savedVersion = useSavedWorkflowVersion(workflowParam ? Number(workflowParam) : null, versionParam ? Number(versionParam) : null);
   useEffect(() => {
     const version = savedVersion.data;
     const key = `${workflowParam}@${versionParam}`;
     if (runParam || !version || openedVersion.current === key) return;
+    if (FlowDraft.ofWorkflow(version.workflow)) {
+      navigate(`/studio/flow?workflow=${workflowParam}&version=${versionParam}`, { replace: true });
+      return;
+    }
     openedVersion.current = key;
     loaded.current = true;
     takeBaseline.current = true;
     load(version.workflow.name, version.workflow, version.layout as Positions);
-    setSaved({ id: Number(workflowParam), name: version.workflow.name, number: version.number, versionId: version.id });
+    setSaved({ id: Number(workflowParam), name: version.workflow.name, number: version.number, versionId: version.id, latest: newest.current(Number(workflowParam)) });
     setRunId(null);
-  }, [runParam, workflowParam, versionParam, savedVersion.data, load]);
+  }, [runParam, workflowParam, versionParam, savedVersion.data, load, navigate]);
 
   // Otherwise, the draft of the last visit.
   useEffect(() => {
-    if (loaded.current || runParam || workflowParam) return;
+    if (loaded.current || runParam || workflowParam || agentParam) return;
     loaded.current = true;
     const text = window.localStorage.getItem(DRAFT_KEY);
     if (!text) return;
@@ -208,13 +240,22 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
       setSaved(draft.saved ?? null);
       setBaseline(draft.baseline ?? null);
       setOrigin(draft.origin ?? null);
+      setRunId(draft.run ?? null);
+      setRan(draft.ran ?? null);
     } catch {
       window.localStorage.removeItem(DRAFT_KEY);
     }
-  }, [runParam, workflowParam, load]);
+  }, [DRAFT_KEY, runParam, workflowParam, agentParam, load]);
 
   const workflow = useMemo(() => WorkflowGraph.toWorkflow(name, nodes, edges), [name, nodes, edges]);
   const workflowJson = useMemo(() => JSON.stringify(workflow), [workflow]);
+  // Without the name: a new name does not change what a run gave.
+  const graphJson = useMemo(() => JSON.stringify([workflow.nodes, workflow.edges]), [workflow]);
+  useEffect(() => {
+    if (!takeRan.current) return;
+    takeRan.current = false;
+    setRan(graphJson);
+  }, [graphJson]);
   const positions = useMemo(() => Object.fromEntries(nodes.map((node) => [node.id, node.position])) as Positions, [nodes]);
   const readOnly = Boolean(runParam);
   const unsaved = saved !== null && baseline !== workflowJson;
@@ -227,8 +268,8 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
 
   useEffect(() => {
     if (readOnly || !loaded.current) return;
-    window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ name, workflow, positions, saved, baseline, origin } satisfies Draft));
-  }, [readOnly, name, workflow, positions, saved, baseline, origin]);
+    window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ name, workflow, positions, saved, baseline, origin, run: runId, ran } satisfies Draft));
+  }, [DRAFT_KEY, readOnly, name, workflow, positions, saved, baseline, origin, runId, ran]);
 
   // Undo history: a state that stays the same for 300 ms is one step.
   const snapshot = useMemo(() => JSON.stringify({ name, workflow, positions }), [name, workflow, positions]);
@@ -282,7 +323,7 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     if (!runId) return;
     const recorded = Object.fromEntries((nodeRuns.data?.nodes ?? []).map((node) => [node.node_id, node.status]));
     const statuses = { ...recorded, ...progress.nodes };
-    const results = Object.fromEntries((nodeRuns.data?.nodes ?? []).map((node) => [node.node_id, nodeResult(node)]));
+    const results = Object.fromEntries((nodeRuns.data?.nodes ?? []).map((node, _, all) => [node.node_id, nodeResult(node, all)]));
     setNodes((current) => current.map((node) => ({ ...node, data: { ...node.data, status: statuses[node.id], result: results[node.id] } })));
   }, [runId, progress.nodes, nodeRuns.data, setNodes]);
 
@@ -435,12 +476,10 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   };
 
   const start = useStartRun();
-  // The workflow of the last run: after a change its answers do not fit.
-  const [ran, setRan] = useState<string | null>(null);
   const run = () => {
-    setRan(workflowJson);
+    setRan(graphJson);
     start.mutate(
-      { workflow, versionId: saved && !unsaved ? saved.versionId : null },
+      { workflow, versionId: saved && !unsaved ? saved.versionId : null, startedFrom: origin?.agent ? `${origin.agent.split('/')[0]}/${origin.from}` : null },
       {
         onSuccess: (accepted) => setRunId(accepted.run_id),
         onError: (error) => toast(error.message, 'error'),
@@ -448,20 +487,19 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     );
   };
 
-  const savedWorkflows = useSavedWorkflows();
   const saveWorkflow = useSaveWorkflow();
   const save = (note: string) => {
     // Same name: a new version of that workflow; a new name: a new workflow.
     const id = saved?.name === name ? saved.id : (savedWorkflows.data?.find((item) => item.name === name)?.id ?? null);
     saveWorkflow.mutate(
-      { id, workflow, layout: positions, note },
+      { id, workflow, layout: positions, note, known: id !== null && id === saved?.id ? saved.latest : undefined },
       {
         onSuccess: ({ workflowId, version }) => {
           setSaving(false);
-          setSaved({ id: workflowId, name, number: version.number, versionId: version.id });
+          setSaved({ id: workflowId, name, number: version.number, versionId: version.id, latest: Math.max(version.number, saved?.id === workflowId ? (saved.latest ?? 0) : 0) });
           setBaseline(workflowJson);
+          // The run on the canvas stays: it is the reason to save.
           openedVersion.current = `${workflowId}@${version.number}`;
-          setRunId(null);
           setParams({ workflow: String(workflowId), version: String(version.number) }, { replace: true });
           toast(version.created ? t('{0} v{1} saved.', name, version.number) : t('No change: {0} v{1} is the same workflow.', name, version.number));
         },
@@ -475,11 +513,40 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     setParams({ workflow: String(id), version: String(number) });
   };
 
-  /** Opens the gate of an agent version or a suite, with its values. */
+  /** The page of an agent opened Studio: Undo brings back the workflow of the last visit. */
+  const leaveDraft = useCallback(() => {
+    loaded.current = true;
+    const last = window.localStorage.getItem(DRAFT_KEY);
+    const draft = last ? (JSON.parse(last) as Draft) : null;
+    if (draft?.workflow.nodes.length) history.current.push(JSON.stringify({ name: draft.name, workflow: draft.workflow, positions: draft.positions }));
+    setParams({}, { replace: true });
+  }, [DRAFT_KEY, setParams]);
+  /** Opens the start that the user chose, with its values. */
   const begin = (started: Draft['workflow'], from: string, agent?: string) => {
     load(started.name, started);
+    if (agentParam) leaveDraft();
     setOrigin({ from, agent, values: Object.fromEntries(started.nodes.map((node) => [node.id, node.config ?? {}])) });
   };
+  /** A try of the agent version works now: its own graph opens with it. */
+  const openTry = useCallback(
+    (open: Run) => {
+      load(open.workflow.name, open.workflow);
+      leaveDraft();
+      setSaved(null);
+      setBaseline(null);
+      takeRan.current = true;
+      setRunId(open.id);
+      setOrigin({ from: `${agentParam!.split('/')[1]}@v${params.get('v')}`, agent: agentParam!, values: Object.fromEntries(open.workflow.nodes.map((node) => [node.id, node.config ?? {}])) });
+    },
+    [agentParam, load, leaveDraft, params],
+  );
+  const choose = useCallback(() => setChoosing(true), []);
+  // The nodes of a start come from the project of the agent.
+  const agentProject = agentParam?.split('/')[0];
+  useEffect(() => {
+    if (agentProject && chosenProject !== agentProject) selectProject(agentProject);
+  }, [agentProject, chosenProject, selectProject]);
+  const openGate = useCallback((id: string) => setParams({ run: id }, { replace: true }), [setParams]);
   /** Where a value of the selected node comes from. */
   const sourceOf = (field: string): string | undefined => {
     if (!selectedNode) return undefined;
@@ -539,20 +606,19 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   };
 
   const selectedNode = nodes.find((node) => node.id === selected);
-  const running = Boolean(runId) && !progress.finished && nodeRuns.data?.status !== 'succeeded' && nodeRuns.data?.status !== 'failed' && nodeRuns.data?.status !== 'stopped' && nodeRuns.data?.status !== 'paused';
+  const running = Boolean(runId) && !nodeRuns.error && !progress.finished && nodeRuns.data?.status !== 'succeeded' && nodeRuns.data?.status !== 'failed' && nodeRuns.data?.status !== 'stopped' && nodeRuns.data?.status !== 'paused';
   const paused = Boolean(runId) && nodeRuns.data?.status === 'paused';
   const canRun = useCanWrite('run.create');
   const plan = useMemo(() => new WorkflowPlan(usable, nodes, edges), [usable, nodes, edges]);
   const missing = plan.missing();
   const ready = nodes.length > 0 && !missing;
-  const verdict = verdictOf(nodeRuns.data?.nodes);
-  // The model was asked at least once: by a run of this workflow, or by a gate of the agent that it comes from.
-  const earlier = useRuns(saved?.id ?? null, 0, 1);
+  const verdict = nodeRuns.data ? new RunStory(nodeRuns.data).verdict : null;
+  // The canvas changed after the run: its result is not about this workflow any more.
+  const stale = !readOnly && ran !== null && ran !== graphJson;
   const versions = (fleet.data ?? []).filter((entry) => origin?.agent === `${entry.project}/${entry.agent}` || (runParam !== null && entry.gate?.run_id === runParam));
-  const tried = nodeRuns.data?.status === 'succeeded' || versions.some((entry) => entry.gate) || (saved !== null && earlier.data?.runs[0]?.status === 'succeeded');
   const live = versions.some((entry) => entry.stage === 'production');
   const missingLink = runParam ? linkedRun.error : workflowParam ? savedVersion.error : null;
-  const starting = nodes.length === 0 && !blank && !readOnly;
+  const starting = nodes.length === 0 && !blank && !readOnly && (!agentParam || choosing);
   const unused = plan.unused();
   const cards = nodes.map((node) => (Boolean(node.data.unused) === unused.has(node.id) ? node : { ...node, data: { ...node.data, unused: unused.has(node.id) } }));
   const waiting = wiring.waiting();
@@ -560,9 +626,9 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   // A whole workflow still takes more checks: they read the answers.
   const extra = suggestFor ?? (ready && chosen.length === 0 && !verdict ? nodes.find((node) => node.data.spec.category === 'generate') : undefined);
   const next = extra && !starting && !running ? choices(wiring, extra, nodes, add, connect) : [];
-  const ghost = !readOnly && !running && !starting && missing && !wiring.suggestions().length ? { spec: missing.spec, at: placeOf(missing, nodes), add: () => add(missing.spec.type, missing.open) } : null;
   const gateNode = nodes.find((node) => node.data.spec.type === 'gate');
-  const canStart = canRun && !readOnly && !paused && nodes.length > 0 && !missing && Boolean(validation.data?.valid);
+  const questions = readOnly || missing ? null : QuestionsCheck.of(nodes, values);
+  const canStart = canRun && !readOnly && !paused && nodes.length > 0 && !missing && Boolean(validation.data?.valid) && !questions?.stops;
   const suggested = readOnly || running || starting ? [] : wiring.suggestions();
   const accept = (lines: StudioEdge[]) => setEdges(wiring.withLines(lines));
   const removeChosen = () => {
@@ -608,8 +674,9 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   const nextStep = (): { hint: { title: string; why: string }; action?: ReactNode } | undefined => {
     if (readOnly) return undefined;
     if (starting) return { hint: { title: t('Choose a start'), why: t('It brings the nodes, the lines and the values.') } };
+    if (nodes.length === 0) return { hint: { title: t('Your canvas is empty'), why: t('Press Node and add what you want, in any order.') } };
     if (paused) return { hint: { title: t('The run is paused'), why: t('Resume goes on with the same run and asks only for the answers that miss. Stop ends it.') } };
-    if (running) return { hint: { title: t('It runs now'), why: t('Each node shows its result when it is done.') } };
+    if (running) return { hint: { title: t('It runs now'), why: t('The nodes count their answers. You can save, or leave this page: the run goes on.') } };
     if (suggested.length > 0) {
       return {
         hint: { title: suggested.length === 1 ? t('Connect 1 line') : t('Connect {0} lines', suggested.length), why: t('The dashed lines have one possible place.') },
@@ -630,15 +697,30 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
         ),
       };
     }
-    if (nodeRuns.data?.can_continue && ran === workflowJson) return { hint: { title: t('The run stopped'), why: t('A new run can take over its answers and ask only for the rest. Run asks for all answers again.') } };
-    if (verdict) return { hint: { title: t('The gate says {0}', verdict), why: t('Each node shows what it gave. Select one for its settings.') } };
-    return { hint: { title: t('Ready to run'), why: t('The run asks the model each row, and the gate decides.') } };
+    if (nodeRuns.data?.can_continue && !stale) return { hint: { title: t('The run stopped'), why: t('A new run can take over its answers and ask only for the rest. Run asks for all answers again.') } };
+    if (verdict && !stale) {
+      return verdict === 'PASS'
+        ? { hint: { title: t('The gate says {0}', verdict), why: t('Create a version of an agent from this run. Its own gate decides if it can go live.') } }
+        : { hint: { title: t('The gate says {0}', verdict), why: t('The reason is above the canvas. Change the prompt, the model or the data, then run again.') } };
+    }
+    if (questions) {
+      return {
+        hint: questions,
+        action: (
+          <Link to={`/datasets?tab=dataset${origin?.agent ? `&for=${origin.agent}` : ''}#upload`} className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.secondary)}>
+            {t('Add questions')}
+          </Link>
+        ),
+      };
+    }
+    return { hint: { title: t('Ready to run'), why: t('The run asks the model each row, and the gate decides. You do not have to save first.') } };
   };
   const step = nextStep();
   const insideNode = nodes.find((node) => node.id === inside);
 
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 py-6 sm:px-6">
+      <StudioTabs />
       <StudioHeader
         name={name}
         project={project?.slug ?? ''}
@@ -671,10 +753,11 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
         </div>
       )}
       {missingLink && <ErrorState error={missingLink} />}
-      <StudioStateBar name={name} state={stateOf(missing, validation.data, nodes.length, running ? 'running' : nodeRuns.data?.status, verdict, saved, origin, suggested.length)} tried={tried} ready={ready} passed={verdict === 'PASS'} live={live}>
+      <StudioStateBar name={name} state={running || paused ? RunStory.now(nodeRuns.data) : questions && (questions.stops || !verdict || stale) ? { text: questions.state, tone: 'wait', line: questions.title } : stateOf(missing, validation.data, nodes.length, stale ? undefined : nodeRuns.data, verdict, saved, origin, suggested.length)} ready={ready} passed={verdict === 'PASS' && !stale} live={live}>
         {!starting && <TokensLeft project={project?.slug} />}
+        {nodeRuns.data?.status === 'queued' && <QueuePlace runId={runId} />}
         {(running || paused) && nodeRuns.data && <RunControls runId={nodeRuns.data.id} project={nodeRuns.data.project ?? ''} status={nodeRuns.data.status} stopLabel={t('Stop the run')} />}
-        {!running && !paused && nodeRuns.data?.can_continue && (readOnly || ran === workflowJson) && (
+        {!running && !paused && nodeRuns.data?.can_continue && (readOnly || (ran !== null && !stale)) && (
           <ContinueRunButton
             runId={nodeRuns.data.id}
             project={nodeRuns.data.project ?? ''}
@@ -687,11 +770,32 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
           </Button>
         )}
         {canRun && !readOnly && !running && !paused && !starting && (
-          <Button variant={nodeRuns.data?.can_continue && ran === workflowJson ? 'secondary' : 'primary'} className="min-h-[38px]" onClick={run} busy={start.isPending} disabled={!canStart} title={canStart ? undefined : (missing?.title ?? validation.data?.issues[0]?.message)}>
+          <Button variant={nodeRuns.data?.can_continue && !stale ? 'secondary' : 'primary'} className="min-h-[38px]" onClick={run} busy={start.isPending} disabled={!canStart} title={canStart ? undefined : (missing?.title ?? validation.data?.issues[0]?.message)}>
             <Play aria-hidden className="size-4" /> {t('Run')}
           </Button>
         )}
       </StudioStateBar>
+      {agentParam && !choosing && <OpenVersion key={`${agentParam}@${params.get('v')}`} agent={agentParam} number={Number(params.get('v'))} onRun={openTry} onGate={openGate} onChoose={choose} />}
+      {runId && nodeRuns.data && !running && !paused && (
+        <RunReason key={runId} run={nodeRuns.data} stale={stale} onNode={setInside}>
+          {nodeRuns.data.gate_id ? (
+            <Link to={`/gates/${nodeRuns.data.gate_id}`} className="text-link hover:underline">
+              {t('Gate #{0}', nodeRuns.data.gate_id)}
+            </Link>
+          ) : (
+            <>
+              <span className="text-ink-muted" title={t('Only a gate of an agent version lets it go live.')}>
+                {t('A try: it does not count for an agent.')}
+              </span>
+              {!readOnly && !stale && nodeRuns.data.status === 'succeeded' && access?.can('version.create') && (
+                <Link to={`/runs/${runId}/version`} className="text-link hover:underline">
+                  {t('Create a version from this run')}
+                </Link>
+              )}
+            </>
+          )}
+        </RunReason>
+      )}
       <div className="flex flex-wrap items-stretch gap-3.5">
         <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-3">
           <div
@@ -741,7 +845,6 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
                 <LineButtons kind="cut" lines={edges.filter((edge) => edge.source === selectedNode.id || edge.target === selectedNode.id)} nodes={nodes} onPick={({ id }) => setEdges((current) => current.filter((edge) => edge.id !== id))} />
               )}
               {suggested.length > 0 && <LineButtons kind="accept" lines={suggested} nodes={nodes} onPick={(line) => accept([line])} />}
-              {ghost && <NextNodeGhost spec={ghost.spec} at={ghost.at} onAdd={ghost.add} />}
               {canStart && !running && ready && gateNode && (
                 <OnCanvas at={{ x: gateNode.position.x, y: gateNode.position.y + nodeHeight(gateNode.data.spec) + 8 }}>
                   <div style={{ width: NODE_WIDTH }}>{runButton('eb-beckon min-h-[38px] w-full')}</div>
@@ -769,7 +872,9 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
                 values={values}
                 onStart={begin}
                 onOpen={openSaved}
+                version={agentParam ? { project: agentParam.split('/')[0], agent: agentParam.split('/')[1], number: Number(params.get('v')) } : undefined}
                 onBlank={() => {
+                  if (agentParam) leaveDraft();
                   setBlank(true);
                   frame(true);
                 }}
@@ -792,11 +897,6 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
                 {suggested.length > 0 && (
                   <button type="button" onClick={() => accept(suggested)} className={cn(TOOL, 'text-link')} title={t('Make the dashed lines real')}>
                     <Cable aria-hidden className="size-4" /> {t('Connect {0}', suggested.length)}
-                  </button>
-                )}
-                {missing && (
-                  <button type="button" onClick={() => complete(template)} className={cn(TOOL, 'text-link')} title={t('Add the nodes that are missing up to the verdict')}>
-                    <Sparkles aria-hidden className="size-4" /> {t('Finish it')}
                   </button>
                 )}
               </div>
@@ -867,39 +967,17 @@ function choices(wiring: Wiring, node: StudioNode, nodes: StudioNode[], add: (ty
   return [...lines, ...added].slice(0, Math.max(SHOWN, lines.length));
 }
 
-/** The verdict that the gate node of a run recorded. */
-function verdictOf(nodes: NodeRun[] | undefined): string | null {
-  const output = nodes?.find((node) => node.node_type === 'gate')?.outputs?.verdict;
-  const verdict = output && typeof output === 'object' ? (output as { verdict?: unknown }).verdict : output;
-  return typeof verdict === 'string' ? verdict.replaceAll('_', ' ') : null;
-}
-
-/** Where the missing node will stand: left of an open input, else on the right. */
-function placeOf(step: MissingStep, nodes: StudioNode[]): Point {
-  if (nodes.length === 0) return { x: 0, y: 0 };
-  const waits = step.open && nodes.find((node) => node.id === step.open!.node);
-  const data = stageOf(step.spec) === 'data';
-  const middle = nodes.reduce((sum, node) => sum + node.position.y + nodeHeight(node.data.spec) / 2, 0) / nodes.length;
-  const at = {
-    x: waits ? waits.position.x - COLUMN : data ? Math.min(...nodes.map((node) => node.position.x)) : Math.max(...nodes.map((node) => node.position.x)) + COLUMN,
-    y: waits ? waits.position.y : middle - nodeHeight(step.spec) / 2,
-  };
-  while (nodes.some((node) => Math.abs(node.position.x - at.x) < NODE_WIDTH + 16 && at.y < node.position.y + nodeHeight(node.data.spec) + 12 && at.y + nodeHeight(step.spec) + 12 > node.position.y)) at.y += 14;
-  return at;
-}
-
 /** The state of the workflow in one or two words, and why. */
-function stateOf(missing: MissingStep | null, result: ValidationResult | undefined, nodes: number, run: string | undefined, verdict: string | null, saved: SavedRef | null, origin: Origin | null, open: number): StudioState {
+function stateOf(missing: MissingStep | null, result: ValidationResult | undefined, nodes: number, last: Run | undefined, verdict: string | null, saved: SavedRef | null, origin: Origin | null, open: number): StudioState {
   const from = saved ? t('from {0} v{1}', saved.name, saved.number) : origin ? t('from {0}', origin.from) : '';
-  if (nodes === 0) return { text: t('EMPTY'), tone: 'none', line: t('choose a start') };
-  if (run === 'running') return { text: t('RUNNING'), tone: 'wait', line: from };
-  if (run === 'paused') return { text: t('PAUSED'), tone: 'none', line: from };
+  if (nodes === 0) return { text: t('EMPTY'), tone: 'none', line: '' };
+  const run = last?.status;
   if (missing && open > 0) return { text: t('NOT CONNECTED'), tone: 'wait', line: open === 1 ? t('One line is clear.') : t('{0} lines are clear.', open) };
   if (missing) return { text: missing.state, tone: 'wait', line: missing.title };
   if (result && !result.valid) return { text: t('{0} TO FIX', result.issues.length), tone: 'bad', line: result.issues[0].message };
   if (run === 'failed') return { text: t('RUN FAILED'), tone: 'bad', line: from };
   if (run === 'stopped') return { text: t('STOPPED'), tone: 'none', line: from };
-  if (run === 'succeeded' && verdict) return { text: verdict, tone: verdict === 'PASS' ? 'good' : verdict === 'FAIL' ? 'bad' : 'wait', line: from };
+  if (run === 'succeeded' && verdict) return { text: t(verdict), tone: RunStory.tone(verdict), line: from };
   if (run === 'succeeded') return { text: t('RUN DONE'), tone: 'good', line: from };
   return { text: result ? t('READY') : t('CHECKING'), tone: result ? 'good' : 'none', line: from };
 }

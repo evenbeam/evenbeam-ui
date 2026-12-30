@@ -1,10 +1,13 @@
 import { CircleCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useAsset, useAssets, useDatasetSample, useDatasets, useMarkOfficial, useProjects } from '../api/queries';
+import { OwnQuestions } from '../agent/OwnQuestions';
+import { useAsset, useAssets, useGateSettings, useMarkOfficial, useProjects } from '../api/queries';
 import type { AssetDetail, AssetKind, AssetRecord } from '../api/types';
 import { RowEditor } from '../assets/RowEditor';
+import { AgentUpload } from '../assets/AgentUpload';
 import { UploadForm } from '../assets/UploadForm';
+import { UseInAgent } from '../assets/UseInAgent';
 import { TraceImports } from '../imports/TraceImports';
 import { ArchiveButton } from '../archive/ArchiveButton';
 import { EditDescription } from '../edit/details';
@@ -17,19 +20,18 @@ import { formatDate } from '../lib/format';
 import { cn } from '../lib/utils';
 import { t } from '../i18n';
 
-type Tab = 'all' | AssetKind | 'built-in' | 'imports';
-/** Fewer rows give NOT ENOUGH DATA with the built-in suites. */
-const GATE_ROWS = 30;
-const TABS: Tab[] = ['all', 'dataset', 'corpus', 'built-in', 'imports'];
+type Tab = 'all' | AssetKind | 'imports';
+/** With fewer rows the usual gate does not start. */
+const GATE_ROWS = OwnQuestions.typical;
+const TABS: Tab[] = ['all', 'dataset', 'corpus', 'imports'];
 
-/** Golden sets, corpora, built-in suite files and trace imports (canvas: Datasets). */
+/** Golden sets, corpora and trace imports (canvas: Datasets). */
 export function DatasetsPage() {
   const [params, setParams] = useSearchParams();
   const raw = params.get('tab') as Tab | null;
   const tab: Tab = raw && TABS.includes(raw) ? raw : 'all';
   const datasets = useAssets('dataset');
   const corpora = useAssets('corpus');
-  const builtIn = useDatasets();
   const count = (items: unknown[] | undefined) => (items ? ` ${items.length}` : '');
 
   const imports = tab === 'imports';
@@ -47,11 +49,10 @@ export function DatasetsPage() {
             { value: 'all', label: t('All{0}', datasets.data && corpora.data ? ` ${datasets.data.length + corpora.data.length}` : '') },
             { value: 'dataset', label: t('Golden sets{0}', count(datasets.data)) },
             { value: 'corpus', label: t('Corpora{0}', count(corpora.data)) },
-            { value: 'built-in', label: t('Built-in suites{0}', count(builtIn.data)) },
           ]}
         />
       )}
-      {tab === 'built-in' ? <BuiltIn /> : imports ? <TraceImports /> : <Assets key={tab} kinds={tab === 'all' ? ['dataset', 'corpus'] : [tab]} />}
+      {imports ? <TraceImports /> : <Assets key={tab} kinds={tab === 'all' ? ['dataset', 'corpus'] : [tab]} />}
     </Page>
   );
 }
@@ -61,6 +62,7 @@ function Assets({ kinds }: { kinds: AssetKind[] }) {
   const datasets = useAssets('dataset');
   const corpora = useAssets('corpus');
   const canWrite = useCanWrite('asset.write');
+  const project = useSelectedProject();
   const [uploaded, setUploaded] = useState<AssetDetail | null>(null);
   const lists = kinds.map((kind) => (kind === 'dataset' ? datasets : corpora));
   const error = lists.find((list) => list.error)?.error;
@@ -78,16 +80,23 @@ function Assets({ kinds }: { kinds: AssetKind[] }) {
       return next;
     });
 
+  // An agent page opened the upload: its questions go to that agent.
+  const target = params.get('for')?.split('/');
+  const forAgent = target?.length === 2 && target[0] === project ? target : null;
   const upload = canWrite && (
     // "All" uploads a golden set; the Corpora chip uploads a document.
     <div id="upload" className="scroll-mt-24">
-      <UploadForm
-        kind={kinds[0]}
-        onCreated={(asset) => {
-          setUploaded(asset);
-          select(asset.id);
-        }}
-      />
+      {forAgent ? (
+        <AgentUpload project={forAgent[0]} agent={forAgent[1]} />
+      ) : (
+        <UploadForm
+          kind={kinds[0]}
+          onCreated={(asset) => {
+            setUploaded(asset);
+            select(asset.id);
+          }}
+        />
+      )}
     </div>
   );
   if (error) return <ErrorState error={error} />;
@@ -99,7 +108,7 @@ function Assets({ kinds }: { kinds: AssetKind[] }) {
           <EmptyState title={kinds.length > 1 ? t('No datasets or corpora yet.') : kinds[0] === 'dataset' ? t('No datasets yet.') : t('No corpora yet.')}>
             {kinds.includes('dataset')
               ? t('Upload a JSONL golden set below. An agent can then gate on it (Gate settings on the agent page).')
-              : t('Upload a PDF or text document below. The RAG lab and workflows read it by its sha256.')}
+              : t('Upload a PDF, Word or text document below. The RAG lab and workflows read it by its sha256.')}
           </EmptyState>
         </Card>
         {upload}
@@ -118,7 +127,7 @@ function Assets({ kinds }: { kinds: AssetKind[] }) {
                 <Th>{t('Name')}</Th>
                 <Th>{t('Rows')}</Th>
                 <Th>{t('Newest')}</Th>
-                <Th>{t('Used by')}</Th>
+                <Th>{t('Agents that use it')}</Th>
                 <Th>{t('Ready for a gate')}</Th>
               </tr>
             </thead>
@@ -141,7 +150,7 @@ function Assets({ kinds }: { kinds: AssetKind[] }) {
         </Card>
         {detail.data && detail.data.kind === 'dataset' && number !== null && (
           <div id="rows" className="scroll-mt-24">
-            <RowEditor assetId={detail.data.id} number={number} canWrite={canWrite} onSaved={(version) => select(detail.data.id, version.number)} />
+            <RowEditor assetId={detail.data.id} number={number} latest={detail.data.latest?.number ?? number} canWrite={canWrite} onSaved={(version) => select(detail.data.id, version.number)} />
           </div>
         )}
         {upload}
@@ -153,14 +162,17 @@ function Assets({ kinds }: { kinds: AssetKind[] }) {
 
 /** Says that the upload worked. The form is below the list, so the page goes to this line. */
 function Uploaded({ asset }: { asset: AssetDetail }) {
+  const rows = asset.latest?.rows ?? 0;
   return (
     <p
       role="status"
       ref={(line) => line?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })}
-      className="eb-pop flex items-center gap-2 rounded-xl border border-pass bg-pass-bg/45 px-[18px] py-3 text-sm text-ink"
+      className="eb-pop flex flex-wrap items-center gap-2 rounded-xl border border-pass bg-pass-bg/45 px-[18px] py-3 text-sm text-ink"
     >
       <CircleCheck aria-hidden className="size-5 shrink-0 text-pass" />
-      {asset.kind === 'dataset' ? t('{0} is uploaded: {1} rows, version 1.', asset.name, asset.latest?.rows ?? 0) : t('{0} is uploaded, version 1.', asset.name)}
+      {asset.kind === 'dataset' ? t('{0} is uploaded: {1} rows, version 1.', asset.name, rows) : t('{0} is uploaded, version 1.', asset.name)}
+      {asset.kind === 'dataset' && rows < GATE_ROWS && <span className="text-warn">{t('A gate needs {0} rows: add {1} more.', GATE_ROWS, GATE_ROWS - rows)}</span>}
+      {asset.kind === 'dataset' && <UseInAgent asset={asset} />}
     </p>
   );
 }
@@ -178,12 +190,23 @@ function AssetRow({ asset, chosen, onChoose }: { asset: AssetRecord; chosen: boo
       </Td>
       <Td className="font-mono text-xs">{asset.kind === 'dataset' ? rows : '–'}</Td>
       <Td className="font-mono text-xs">{latest ? `@${latest.number}` : '–'}</Td>
-      <Td className="text-xs text-ink-muted">{latest?.used_by?.join(', ') || '–'}</Td>
+      <Td className="text-xs text-ink-muted">{asset.used_by?.join(', ') || '–'}</Td>
       <Td>
-        {asset.kind === 'dataset' && <StateChip tone={rows >= GATE_ROWS ? 'good' : 'wait'}>{rows >= GATE_ROWS ? t('YES') : t('{0} ROWS MISSING', GATE_ROWS - rows)}</StateChip>}
+        {asset.kind === 'dataset' && <GateReady asset={asset} />}
       </Td>
     </tr>
   );
+}
+
+/** The agent says how many rows it needs, so without an agent the page takes the usual number. */
+function GateReady({ asset }: { asset: AssetRecord }) {
+  const rows = asset.latest?.rows ?? 0;
+  const [project, agent] = (asset.used_by?.[0] ?? '/').split('/');
+  const settings = useGateSettings(project, agent, Boolean(agent)).data;
+  const used = settings && OwnQuestions.of(settings);
+  if (used && !used.none) return <StateChip tone={used.few ? 'wait' : 'good'}>{used.few ? t('{0} MISSING', used.least - used.rows) : t('YES')}</StateChip>;
+  if (rows < GATE_ROWS) return <StateChip tone="wait">{t('{0} ROWS MISSING', GATE_ROWS - rows)}</StateChip>;
+  return <StateChip tone="none">{t('NO AGENT YET')}</StateChip>;
 }
 
 /** The versions of one asset as a timeline (canvas: Datasets aside). */
@@ -256,91 +279,5 @@ function Versions({ asset, selected, onSelect }: { asset: AssetDetail; selected:
       </ol>
       {asset.kind === 'dataset' && <p className="border-t border-line px-[18px] py-3 text-[13px] text-ink-soft">{t('A gate uses the official version. When it changes, the next nightly check runs again.')}</p>}
     </Card>
-  );
-}
-
-/** The golden sets of the suites, reviewed in git with the studio code. */
-function BuiltIn() {
-  const [params, setParams] = useSearchParams();
-  const datasets = useDatasets();
-  const selected = params.get('path') ?? datasets.data?.[0]?.path ?? null;
-  const sample = useDatasetSample(selected);
-  if (datasets.error) return <ErrorState error={datasets.error} />;
-  if (datasets.isPending) return <Spinner />;
-  if (datasets.data.length === 0) {
-    return (
-      <Card>
-        <EmptyState title={t('No built-in datasets.')}>{t('The suites of this install have no dataset files.')}</EmptyState>
-      </Card>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-3.5">
-      <Card className="overflow-hidden">
-        <CardHeader title={t('Built-in datasets')} />
-        <Table>
-          <thead>
-            <tr>
-              <Th>{t('Dataset')}</Th>
-              <Th>{t('Items')}</Th>
-              <Th>{t('Fields')}</Th>
-              <Th>{t('Expected field')}</Th>
-              <Th>{t('Content hash')}</Th>
-              <Th>{t('Used by')}</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {datasets.data.map((dataset) => (
-              <tr
-                key={dataset.path}
-                onClick={() => setParams({ tab: 'built-in', path: dataset.path })}
-                aria-selected={dataset.path === selected}
-                className={cn('cursor-pointer hover:bg-raised/50', dataset.path === selected && 'bg-raised')}
-              >
-                <Td>
-                  <Mono>{dataset.path}</Mono>
-                </Td>
-                <Td>{dataset.items}</Td>
-                <Td>
-                  <Mono className="text-xs">{dataset.fields.join(', ')}</Mono>
-                </Td>
-                <Td>{dataset.expected_field ? <Mono>{dataset.expected_field}</Mono> : '—'}</Td>
-                <Td>
-                  <Mono className="text-xs" title={dataset.sha256}>
-                    sha {dataset.sha256.slice(0, 8)}…
-                  </Mono>
-                </Td>
-                <Td>{dataset.suites.length ? dataset.suites.join(', ') : <span className="text-ink-muted">{t('no suite')}</span>}</Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      </Card>
-      {selected && (
-        <Card>
-          <CardHeader
-            title={t('{0} · sample', selected)}
-            actions={
-              sample.data && (
-                <span className="text-xs text-ink-muted">
-                  {t('first')} {sample.data.rows.length} {t('of')} {sample.data.total}
-                </span>
-              )
-            }
-          />
-          {sample.error ? (
-            <div className="p-4">
-              <ErrorState error={sample.error} />
-            </div>
-          ) : !sample.data ? (
-            <Spinner />
-          ) : (
-            <pre className="max-h-96 overflow-auto p-4 font-mono text-xs leading-relaxed text-ink-soft">
-              {sample.data.rows.map((row) => JSON.stringify(row)).join('\n')}
-            </pre>
-          )}
-        </Card>
-      )}
-    </div>
   );
 }

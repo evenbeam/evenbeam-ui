@@ -41,8 +41,8 @@ export function CompareVersionsCard({ agent, versions }: { agent: Agent; version
     <Card>
       <CardHeader title={t('Compare versions')} />
       <div className="flex flex-wrap items-end gap-3 p-4">
-        {select('Version A', a, setA)}
-        {select('Version B', b, setB)}
+        {select(t('Version A'), a, setA)}
+        {select(t('Version B'), b, setB)}
         <Button variant="primary" disabled={!pair || a === b} onClick={() => pair && navigate(`/gates/compare?a=${pair[0].id}&b=${pair[1].id}`)}>
           <GitCompareArrows aria-hidden className="size-4" /> {t('Compare versions')}
         </Button>

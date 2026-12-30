@@ -67,6 +67,6 @@ class StageHint {
     }
     if (state.rollback) return t('v{0} was in production before. It goes back now, without a new gate. Write why: the note stays with the version and in the audit log.', version.number);
     if (state.override) return t('The latest gate is not PASS: only an admin can do this, and the note is required. It goes to the audit log.');
-    return t('Why this change? Optional; kept with the version and in the audit log.');
+    return t('Why this change? Optional. Kept with the version and in the audit log.');
   }
 }

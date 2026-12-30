@@ -29,9 +29,18 @@ export class Access {
    * role decides (old callers).
    */
   canIn(permission: string, team: string | null, project?: string): boolean {
-    if (team === null || this.me.is_admin) return true;
+    // A role in the project shows that it is a team project, also when the
+    // caller does not know its team.
+    const known = project !== undefined ? this.me.project_permissions?.[project] : undefined;
+    if (team === null) return known !== undefined ? known.includes(permission) : project === undefined || this.owns(project);
+    if (this.me.is_admin) return team in this.me.roles;
     if (project === undefined || this.me.roles[team] === 'lead') return this.can(permission, team);
     return (this.me.project_permissions?.[project] ?? []).includes(permission);
+  }
+
+  /** Is it one of the user's own projects? */
+  private owns(project: string): boolean {
+    return this.me.own_projects?.includes(project) || project === this.me.personal_project || this.me.personal_project == null;
   }
 
   /** The user's role in a team project; undefined: the name only. */

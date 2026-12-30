@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { useAgents } from '../api/queries';
+import { useAgents, useOpenWork } from '../api/queries';
 import { useWritableProjects } from '../projects/ProjectContext';
-import { Card, EmptyState, ErrorState, Mono, PageHeader, Pager, SearchBox, Spinner } from '../components/ui';
+import { Card, EmptyState, ErrorState, Mono, PageHeader, Pager, SearchBox, Spinner, StateChip } from '../components/ui';
 import { Page } from '../layout/AppShell';
 import { RegisterAgent } from './AgentForms';
 import { t } from '../i18n';
@@ -11,6 +11,7 @@ const PAGE = 24;
 
 export function AgentsPage() {
   const { data: agents = [], isPending, error } = useAgents();
+  const work = useOpenWork().data ?? [];
   const writable = useWritableProjects('agent.create');
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
@@ -60,6 +61,15 @@ export function AgentsPage() {
                       <p className="text-xs text-ink-muted">{agent.type}</p>
                     </div>
                   </div>
+                  {work
+                    .filter((item) => item.agent === `${agent.project}/${agent.slug}`)
+                    .slice(0, 1)
+                    .map((item) => (
+                      <p key={item.run.id} className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+                        <StateChip tone={item.state.tone}>{item.state.text}</StateChip>
+                        {item.title} · {item.progress}
+                      </p>
+                    ))}
                   {agent.description && <p className="line-clamp-2 text-sm text-ink-soft">{agent.description}</p>}
                   <dl className="mt-auto grid grid-cols-2 gap-2 border-t border-line pt-3 text-xs">
                     <div>

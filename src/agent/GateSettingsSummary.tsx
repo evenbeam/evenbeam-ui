@@ -3,6 +3,7 @@ import type { Agent } from '../api/types';
 import { useAccess } from '../auth/session';
 import { Card, Spinner } from '../components/ui';
 import { t } from '../i18n';
+import { OwnQuestions } from './OwnQuestions';
 
 /** The gate settings in four lines; Edit opens the full form below. */
 export function GateSettingsSummary({ agent, onEdit, editing }: { agent: Agent; onEdit: () => void; editing: boolean }) {
@@ -13,7 +14,7 @@ export function GateSettingsSummary({ agent, onEdit, editing }: { agent: Agent; 
   const margin = settings?.margin ?? view.data?.suite_margin;
   const rows: [string, string][] = [
     [t('Suite'), view.data?.suite ?? '–'],
-    [t('Dataset'), view.data?.dataset ?? t('built-in')],
+    [t('Dataset'), (view.data && OwnQuestions.nameOf(view.data)) ?? t('none yet')],
     [t('Threshold'), threshold !== undefined ? String(threshold) : t('suite default')],
     [t('Margin'), margin !== undefined && margin !== null ? String(margin) : t('suite default')],
   ];

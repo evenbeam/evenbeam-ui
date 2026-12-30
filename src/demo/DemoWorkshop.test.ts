@@ -14,6 +14,8 @@ describe('the workshop of the demo', () => {
   it('takes a new agent from the first gate to live', () => {
     expect(call<Agent>('POST', '/agents', { slug: 'faq-bot', type: 'chat' }).latest).toBeNull();
     call('POST', '/agents/faq-bot/versions', spec('groq-gpt-oss-120b'));
+    expect(call('POST', '/agents/faq-bot/versions/1/gates')).toBeInstanceOf(DemoRefusal);
+    demoSettings.answer('PUT', '/api/v1/agents/faq-bot/gate-settings', new URL('https://demo/?project=support'), { suite: 'chat', dataset: 'refund-golden' });
     const gate = call<GateRun>('POST', '/agents/faq-bot/versions/1/gates');
     expect(gate.verdict).toBeNull();
     expect(call<DemoRefusal>('POST', '/agents/faq-bot/versions/1/stage', { stage: 'production' })).toBeInstanceOf(DemoRefusal);

@@ -232,6 +232,11 @@
   animation: eb-pop 160ms ease-out;
 }
 
+/* The lit element of the tour: the page around it is dark. */
+@utility eb-light {
+  box-shadow: 0 0 0 2px var(--eb-amber), 0 0 22px 4px rgb(245 158 11 / 0.45), 0 0 0 9999px rgb(2 6 23 / 0.72);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .eb-motion,
   .eb-pop {

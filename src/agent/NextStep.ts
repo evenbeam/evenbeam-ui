@@ -1,7 +1,8 @@
 import type { GateRun, Stage, Version } from '../api/types';
 import { t } from '../i18n';
+import type { OwnQuestions } from './OwnQuestions';
 
-export type NextAction = { kind: 'gate' } | { kind: 'version' } | { kind: 'move'; to: Stage } | { kind: 'open'; gate: number };
+export type NextAction = { kind: 'gate' } | { kind: 'questions' } | { kind: 'version' } | { kind: 'move'; to: Stage } | { kind: 'open'; gate: number };
 
 interface Situation {
   version: Version;
@@ -9,6 +10,8 @@ interface Situation {
   /** The newest gate run of the version, if any. */
   gate: GateRun | undefined;
   can: (permission: string) => boolean;
+  /** Undefined while they load. */
+  questions?: OwnQuestions;
 }
 
 /** What to do now with a version: one action, or who the version waits for. */
@@ -19,7 +22,7 @@ export class NextStep {
     readonly action: NextAction | null = null,
   ) {}
 
-  static of({ version, production, gate, can }: Situation): NextStep {
+  static of({ version, production, gate, can, questions }: Situation): NextStep {
     if (version.stage === 'production') return new NextStep(t('This version is live.'));
     if (gate && gate.verdict === null) return new NextStep(t('Gate #{0} runs.', gate.id), t('Follow the gate'), { kind: 'open', gate: gate.id });
     if (version.stage === 'retired') {
@@ -29,6 +32,7 @@ export class NextStep {
         : new NextStep(t('It was live before. A lead can roll back to it.'));
     }
     if (version.last_gate === 'PASS') return NextStep.passed(version, can);
+    if (questions?.warning && (!version.last_gate || version.last_gate === 'NOT_ENOUGH_DATA')) return new NextStep(questions.short, t('Add questions'), { kind: 'questions' });
     if (!version.last_gate) {
       return can('gate.run')
         ? new NextStep(t('No gate yet.'), t('Run gate'), { kind: 'gate' })

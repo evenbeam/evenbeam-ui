@@ -1,3 +1,4 @@
+import { OpenWork } from '../agent/OpenWork';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { projectSelection } from '../projects/selection';
 import { api } from './client';
@@ -279,6 +280,7 @@ export function useAgent(project: string, agent: string) {
 export function useVersions(project: string, agent: string) {
   return useQuery({
     queryKey: keys.versions(project, agent),
+    enabled: agent !== '',
     queryFn: async (): Promise<Version[]> =>
       (await api.GET('/api/v1/agents/{agent}/versions', { params: { path: { agent }, query: { project } } })).data ?? [],
   });
@@ -407,15 +409,6 @@ export function useDatasets() {
   });
 }
 
-export function useDatasetSample(path: string | null) {
-  return useQuery({
-    queryKey: keys.datasetSample(path ?? ''),
-    enabled: Boolean(path),
-    queryFn: async (): Promise<DatasetSample> =>
-      (await api.GET('/api/v1/datasets/sample', { params: { query: { path: path ?? '', limit: 10 } } })).data!,
-  });
-}
-
 /** The prompts in the specs of agent versions. */
 export function usePromptsInUse() {
   return useQuery({
@@ -464,6 +457,8 @@ export interface PromptText {
   system: string;
   template: string;
   note?: string;
+  /** The newest version that the editor saw: a newer one refuses the save. */
+  known_version?: number;
 }
 
 /** Saves a prompt text: a new prompt, or a new version of the one with that name. */
@@ -535,18 +530,21 @@ export interface AssetUpload {
   file: File;
   description?: string;
   suite?: string;
+  /** Each row must have these. */
+  fields?: string[];
 }
 
 /** Uploads a dataset or corpus as version 1 (multipart form). */
 export function useCreateAsset() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ kind, name, file, description = '', suite }: AssetUpload): Promise<AssetDetail> => {
+    mutationFn: async ({ kind, name, file, description = '', suite, fields = [] }: AssetUpload): Promise<AssetDetail> => {
       const form = new FormData();
       form.set('kind', kind);
       form.set('name', name);
       form.set('description', description);
       if (suite) form.set('suite', suite);
+      for (const field of fields) form.append('fields', field);
       form.set('file', file);
       return (
         await api.POST('/api/v1/assets', {
@@ -584,11 +582,11 @@ export function useAddAssetFile() {
 export function useAddAssetRows() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, rows, note }: { id: number; rows: Record<string, unknown>[]; note: string }): Promise<AssetVersionCreated> =>
+    mutationFn: async ({ id, rows, note, known }: { id: number; rows: Record<string, unknown>[]; note: string; known?: number }): Promise<AssetVersionCreated> =>
       (
         await api.POST('/api/v1/assets/{asset_id}/rows', {
           params: { path: { asset_id: id } },
-          body: { rows, note },
+          body: { rows, note, known_version: known },
         })
       ).data!,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['assets'] }),
@@ -619,8 +617,9 @@ export function useAppendAssetRows() {
   });
 }
 
-export function useGateSettings(project: string, agent: string) {
+export function useGateSettings(project: string, agent: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: keys.gateSettings(project, agent),
     retry: false,
     queryFn: async (): Promise<GateSettingsView> =>
@@ -644,6 +643,7 @@ export function useSaveGateSettings(project: string, agent: string) {
       ).data!,
     onSuccess: (view) => {
       queryClient.setQueryData(keys.gateSettings(project, agent), view);
+      void queryClient.invalidateQueries({ queryKey: keys.agentDatasets(project, agent) });
       void queryClient.invalidateQueries({ queryKey: ['assets'] });
     },
   });
@@ -703,7 +703,7 @@ export function useCopyWithModel(agent: { project: string; slug: string }) {
       (
         await api.POST('/api/v1/agents/{agent}/versions', {
           params: { path: { agent: agent.slug }, query: { project: agent.project } },
-          body: { ...spec, model },
+          body: { ...spec, model, label: '' },
         })
       ).data!,
     onSuccess: () => {
@@ -764,8 +764,8 @@ export function useStartRun() {
   const queryClient = useQueryClient();
   return useMutation({
     /** ``versionId``: the saved workflow version that ``workflow`` is equal to. */
-    mutationFn: async ({ workflow, versionId = null }: { workflow: Workflow; versionId?: number | null }) =>
-      (await api.POST('/api/v1/runs', { body: { workflow, params: {}, workflow_version_id: versionId } })).data!,
+    mutationFn: async ({ workflow, versionId = null, startedFrom = null }: { workflow: Workflow; versionId?: number | null; startedFrom?: string | null }) =>
+      (await api.POST('/api/v1/runs', { body: { workflow, params: {}, workflow_version_id: versionId, started_from: startedFrom } })).data!,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['runs', 'list'] }),
   });
 }
@@ -787,6 +787,36 @@ export function useRuns(workflowId: number | null, offset: number, limit: number
     // A run that has not ended changes: the list follows it.
     refetchInterval: (query) => (query.state.data?.runs.some((run) => run.status === 'queued' || run.status === 'running') ? 2_000 : false),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** The run that is open now for an agent version ("support/triage@v2"): a try from Studio, else its gate; null: none. */
+export function useOpenRun(project: string, version: string, gateRunId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['runs', 'open', version, gateRunId ?? ''],
+    // Always asked again: a run of a minute ago can have ended.
+    gcTime: 0,
+    enabled: gateRunId !== undefined,
+    queryFn: async (): Promise<Run | null> => {
+      const { data } = await api.GET('/api/v1/runs', { params: { query: { project, limit: 100 } } });
+      const id = data?.find((run) => run.started_from === version && ['queued', 'running', 'paused'].includes(run.status))?.id ?? gateRunId;
+      return id ? (await api.GET('/api/v1/runs/{run_id}', { params: { path: { run_id: id } } })).data! : null;
+    },
+  });
+}
+
+/** What works on the agents now: gates and tries from Studio. Without `project`: in the selected project. */
+export function useOpenWork(project?: string) {
+  return useQuery({
+    queryKey: ['runs', 'work', project ?? ''],
+    // Always asked again: the user comes here right after a start.
+    staleTime: 0,
+    queryFn: async (): Promise<OpenWork[]> => {
+      const query = project ? { project } : {};
+      const [runs, gates] = await Promise.all([api.GET('/api/v1/runs', { params: { query: { ...query, limit: 100 } } }), api.GET('/api/v1/gates', { params: { query: { ...query, limit: 50 } } })]);
+      return OpenWork.of(runs.data ?? [], gates.data ?? []);
+    },
+    refetchInterval: (query) => (query.state.data?.some((work) => work.run.status !== 'paused') ? 2_000 : 10_000),
   });
 }
 
@@ -895,13 +925,15 @@ export interface WorkflowToSave {
   workflow: Workflow;
   layout: Record<string, { x: number; y: number }>;
   note: string;
+  /** The version on the canvas: a newer one refuses the save. */
+  known?: number;
 }
 
 /** Saves a version: the same workflow gives the existing version. */
 export function useSaveWorkflow() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, workflow, layout, note }: WorkflowToSave): Promise<{ workflowId: number; version: SavedWorkflowVersionCreated }> => {
+    mutationFn: async ({ id, workflow, layout, note, known }: WorkflowToSave): Promise<{ workflowId: number; version: SavedWorkflowVersionCreated }> => {
       if (id === null) {
         const created = (await api.POST('/api/v1/workflows', { body: { workflow, layout, note, description: '' } })).data!;
         return { workflowId: created.id, version: { ...created.latest, created: true } };
@@ -909,7 +941,7 @@ export function useSaveWorkflow() {
       const version = (
         await api.POST('/api/v1/workflows/{workflow_id}/versions', {
           params: { path: { workflow_id: id } },
-          body: { workflow, layout, note },
+          body: { workflow, layout, note, known_version: known },
         })
       ).data!;
       return { workflowId: id, version };
@@ -962,7 +994,8 @@ export function useCreateProject() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (body: ProjectCreate): Promise<Project> => (await api.POST('/api/v1/projects', { body })).data!,
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: keys.projects }),
+    // The rights of the user name the new project too.
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: keys.projects }), queryClient.invalidateQueries({ queryKey: ['me'] })]),
   });
 }
 
@@ -980,25 +1013,6 @@ export function useAgentDatasets(project: string, agent: string) {
     queryKey: keys.agentDatasets(project, agent),
     queryFn: async (): Promise<AgentDatasets> =>
       (await api.GET('/api/v1/agents/{agent}/datasets', { params: { path: { agent }, query: { project } } })).data!,
-  });
-}
-
-/** A copy of the suite's dataset; the agent's gates read it from now on. */
-export function useNewGoldenSet(project: string, agent: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (name: string): Promise<AgentDatasets> =>
-      (
-        await api.POST('/api/v1/agents/{agent}/datasets', {
-          params: { path: { agent }, query: { project } },
-          body: { name, description: '' },
-        })
-      ).data!,
-    onSuccess: (datasets) => {
-      queryClient.setQueryData(keys.agentDatasets(project, agent), datasets);
-      void queryClient.invalidateQueries({ queryKey: keys.gateSettings(project, agent) });
-      void queryClient.invalidateQueries({ queryKey: ['assets'] });
-    },
   });
 }
 

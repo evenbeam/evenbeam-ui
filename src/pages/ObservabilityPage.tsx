@@ -22,8 +22,8 @@ export function ObservabilityPage() {
         title={t('Observability')}
         description={
           report.data?.reachable
-            ? t('Every model call goes through the gateway. Figures {0}.', report.data.window)
-            : t('Every model call goes through the gateway. Latency is shown as percentiles with n; means are not shown.')
+            ? t('Every model call goes through the gateway. Figures {0}.', t(report.data.window))
+            : t('Every model call goes through the gateway. Latency is shown as percentiles with n. Means are not shown.')
         }
       />
       {report.error ? (
@@ -37,7 +37,7 @@ export function ObservabilityPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
-            <Kpi label={t('Requests')} value={report.data.totals.n.toLocaleString()} hint={report.data.window} />
+            <Kpi label={t('Requests')} value={report.data.totals.n.toLocaleString()} hint={t(report.data.window)} />
             <Kpi label="p50" value={seconds(report.data.totals.p50_s)} hint={t('all models')} />
             <Kpi label="p95" value={seconds(report.data.totals.p95_s)} hint={t('95% of calls are faster')} help="p95" />
             <Kpi label={t('Tokens')} value={compact(report.data.rows.reduce((sum, row) => sum + row.tokens, 0))} hint={t('{0} key and model pairs', report.data.rows.length)} />

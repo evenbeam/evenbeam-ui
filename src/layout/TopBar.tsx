@@ -8,13 +8,13 @@ import { BrandMark } from '../components/ui';
 import { InboxButton } from '../inbox/InboxButton';
 import { useInstalledLabs } from '../labs/installed';
 import { cn } from '../lib/utils';
-import { GettingStartedCard } from '../onboarding/GettingStarted';
 import { HelpIcons, useHelpIcons } from '../onboarding/HelpIcons';
 import { PageHelp } from '../onboarding/pageHelp';
 import { ProjectPicker } from '../projects/ProjectPicker';
 import { Theme, useTheme } from '../theme/theme';
 import { isInside, NAVIGATION, type NavGroup, type NavItem } from './navigation';
 import { SystemStatusBadge } from './SystemStatusBadge';
+import { MenuTour } from '../tour/MenuTour';
 import { t } from '../i18n';
 import { LanguageButton } from '../i18n/LanguageButton';
 
@@ -56,6 +56,7 @@ export function TopBar() {
         <UserBadge />
         <button
           type="button"
+          data-tour="menu"
           aria-expanded={open}
           aria-controls="mobile-menu"
           aria-label={open ? t('Close menu') : t('Open menu')}
@@ -151,7 +152,7 @@ function MobileMenu() {
 
 function TopLink({ item }: { item: NavItem }) {
   return (
-    <NavLink to={item.to} className={({ isActive }) => cn(NAV_ITEM, isActive ? NAV_ON : NAV_OFF)}>
+    <NavLink to={item.to} data-tour={item.to} className={({ isActive }) => cn(NAV_ITEM, isActive ? NAV_ON : NAV_OFF)}>
       {item.label}
     </NavLink>
   );
@@ -162,7 +163,7 @@ function TopMenu({ group, open, active, onToggle }: { group: NavGroup; open: boo
   const { pathname } = useLocation();
   return (
     <div className="relative">
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} className={cn(NAV_ITEM, active ? NAV_ON : NAV_OFF)}>
+      <button type="button" data-tour={group.items[0].to} aria-expanded={open} aria-controls={id} onClick={onToggle} className={cn(NAV_ITEM, active ? NAV_ON : NAV_OFF)}>
         {group.label}
         <ChevronDown aria-hidden className={cn('size-3.5 transition-transform duration-200', open && 'rotate-180')} />
       </button>
@@ -281,11 +282,12 @@ function HelpMenu() {
             type="button"
             className={item}
             onClick={() => {
-              GettingStartedCard.show();
+              setOpen(false);
               navigate('/fleet');
+              MenuTour.set(true);
             }}
           >
-            {t('Take the 5-step tour again')}
+            {t('Show the menus again')}
           </button>
           <Link to="/help" className={item}>
             {t('Documentation')}

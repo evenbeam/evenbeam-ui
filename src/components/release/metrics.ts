@@ -15,6 +15,7 @@ const LABELS: Record<string, string> = {
   service: t('Own service says good'),
   latency_p95: t('Latency p95'),
   latency: t('Latency'),
+  vs_first_live: t('Not worse than the first live version'),
   vs_baseline: t('Non-inferiority vs baseline'),
 };
 
@@ -25,7 +26,7 @@ export function metricLabel(name: string): string {
 
 /** The rate a check is about: rate checks share the name of their rate. */
 export function rateOf(summary: GateSummary, check: CheckSummary): RateSummary | undefined {
-  const name = check.kind === 'paired' ? check.name.split(':')[1] : check.name;
+  const name = check.kind === 'paired' ? (check.name.split(':')[1] ?? 'match') : check.name;
   return summary.rates.find((rate) => rate.name === name);
 }
 
@@ -59,7 +60,7 @@ export function thresholdRule(threshold: Record<string, unknown>): string {
   if (typeof threshold.min_ci_lower === 'number') parts.push(t('95% lower bound ≥ {0}%', (threshold.min_ci_lower * 100).toFixed(0)));
   if (typeof threshold.p95_max_s === 'number') parts.push(`p95 ≤ ${threshold.p95_max_s} s`);
   if (typeof threshold.margin === 'number') {
-    const alpha = typeof threshold.alpha === 'number' ? threshold.alpha : 0.05;
+    const alpha = typeof threshold.alpha === 'number' ? threshold.alpha : 0.025;
     parts.push(t('at most {0} points worse than the baseline at α = {1}', (threshold.margin * 100).toFixed(0), alpha));
   } else if (typeof threshold.alpha === 'number') parts.push(t('not worse at α = {0}', threshold.alpha));
   return parts.join(' · ') || JSON.stringify(threshold);

@@ -6,9 +6,7 @@ import { Button } from '../components/ui';
 import { t } from '../i18n';
 import { cn } from '../lib/utils';
 import type { StudioEdge, StudioNode } from './model';
-import { NODE_WIDTH, nodeHeight, portTop } from './nodeSize';
-import { nodeSay } from './nodeArt';
-import { NodePicture } from './NodePicture';
+import { NODE_WIDTH, portTop } from './nodeSize';
 import { nodeTag } from './nodeTag';
 import type { Link, Refusal } from './Wiring';
 
@@ -27,29 +25,6 @@ export function OnCanvas({ at, children }: { at: Point; children: ReactNode }) {
         {children}
       </div>
     </ViewportPortal>
-  );
-}
-
-/** The next node, drawn where it will stand. A click adds it with its lines. */
-export function NextNodeGhost({ spec, at, onAdd }: { spec: NodeDescription; at: Point; onAdd: () => void }) {
-  return (
-    <OnCanvas at={at}>
-      <button
-        type="button"
-        aria-label={t('Add {0}', spec.title)}
-        onClick={onAdd}
-        className="eb-art-play eb-art-host flex cursor-pointer flex-col gap-[3px] rounded-xl border-2 border-dashed border-primary-500 bg-primary-500/[.07] px-3 py-2.5 text-left"
-        style={{ width: NODE_WIDTH, minHeight: nodeHeight(spec) }}
-      >
-        <span className="flex justify-between text-[11px] leading-[14px] font-bold tracking-[.04em] uppercase" style={{ color: nodeTag(spec.category).colour }}>
-          {nodeTag(spec.category).label}
-          <span className="text-link">+ {t('add')}</span>
-        </span>
-        <span className="text-[13px] leading-[18px] font-semibold text-strong">{spec.title}</span>
-        <NodePicture type={spec.type} className="my-0.5" />
-        <span className="text-xs leading-[1.35] text-ink-soft">{nodeSay(spec.type)}</span>
-      </button>
-    </OnCanvas>
   );
 }
 

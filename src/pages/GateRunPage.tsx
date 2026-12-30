@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { keys, useGate, useProjects, useRun, useStartGate } from '../api/queries';
 import { useContinueGate } from '../api/suites';
 import { useRunEvents } from '../api/runEvents';
+import { ServerText } from '../api/serverText';
 import type { GateRun, Run } from '../api/types';
 import { useAccess } from '../auth/session';
 import { CheckTable, InputChanges, Kpi, ResolvedInputs, UsageCard, headlineRate, metricLabel } from '../components/release';
@@ -28,6 +29,7 @@ import {
   useToast,
   type StateTone,
 } from '../components/ui';
+import { FlowSteps } from '../gates/FlowSteps';
 import { GateProgress } from '../gates/GateProgress';
 import { GateEvents, GateProgressCard } from '../gates/GateStory';
 import { Page } from '../layout/AppShell';
@@ -89,14 +91,29 @@ export function GateRunPage() {
           paused ? (
             t('{0} of {1} answers are kept. Resume it to get the verdict.', count?.done ?? 0, count?.total ?? '?')
           ) : silent > 0 ? (
-            t('for {0} min. The model does not answer. Wait, or stop the gate; the answers so far stay.', silent)
+            t('for {0} min. The model does not answer. Wait, or stop the gate. The answers so far stay.', silent)
           ) : (
-            <VerdictReason gate={gate.data} count={run.data && GateProgress.answers(run.data)} />
+            <VerdictReason gate={gate.data} count={run.data && GateProgress.answers(run.data)} error={run.data?.error ?? run.data?.nodes.find((node) => node.status === 'failed')?.error_message} />
           )
         }
       >
         <GateActions gate={gate.data} status={run.data?.status ?? 'running'} left={count ? count.total - count.done : undefined} />
       </StateBar>
+      {gate.data.own_data === false && (
+        <p role="note" className="rounded-xl border border-line bg-surface px-[18px] py-3 text-sm text-warn">
+          {t('This gate asked sample questions, not the questions of {0}. It is not a result of this agent and cannot make it live.', agent)}
+        </p>
+      )}
+      {Boolean(gate.data.summary?.cut_answers) && (
+        <p role="note" className="rounded-xl border border-line bg-surface px-[18px] py-3 text-sm text-warn">
+          {t('{0} answers were cut at the token limit of the version. Raise max_tokens in a new version, or ask for shorter answers.', gate.data.summary!.cut_answers)}
+        </p>
+      )}
+      {(gate.data.tries ?? 0) >= MANY_TRIES && (
+        <p role="note" className="rounded-xl border border-line bg-surface px-[18px] py-3 text-sm text-warn">
+          {t('{0} versions were tested with these questions. A version that wins now may only fit them. Add new questions.', gate.data.tries)}
+        </p>
+      )}
       <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-3.5">
           {gate.data.summary && (
@@ -110,6 +127,7 @@ export function GateRunPage() {
         </div>
         <GateCard gate={gate.data} />
       </div>
+      <FlowSteps gate={gate.data} run={run.data} />
       <GateFigures gate={gate.data} />
       <UsageCard latency={gate.data.summary?.latency} usage={gate.data.usage} />
       {gate.data.changes && <InputChanges changes={gate.data.changes} />}
@@ -120,6 +138,8 @@ export function GateRunPage() {
   );
 }
 
+/** From here on, a win can be luck with these questions. */
+const MANY_TRIES = 10;
 const BAR_TONE: Record<string, StateTone> = { PASS: 'good', FAIL: 'bad', ERROR: 'bad', NOT_ENOUGH_DATA: 'wait', RUNNING: 'wait' };
 const TONE = { PASS: 'pass', FAIL: 'fail', NOT_ENOUGH_DATA: 'nd', ERROR: 'fail', STOPPED: 'nd' } as const;
 
@@ -180,7 +200,7 @@ function GateCard({ gate }: { gate: GateRun }) {
   );
 }
 
-function VerdictReason({ gate, count }: { gate: GateRun; count: { done: number; total: number } | undefined }) {
+function VerdictReason({ gate, count, error }: { gate: GateRun; count: { done: number; total: number } | undefined; /** Why its run broke or stopped. */ error?: string | null }) {
   const checks = gate.summary?.checks ?? [];
   const failed = checks.filter((check) => check.verdict !== 'PASS');
   const short = checks.find((check) => check.n_needed);
@@ -189,9 +209,9 @@ function VerdictReason({ gate, count }: { gate: GateRun; count: { done: number; 
   let text: string;
   if (gate.verdict === null) text = count ? t('{0} of {1} answers', count.done, count.total) : t('The gate runs. The page follows its nodes and shows the checks when it ends.');
   else if (gate.verdict === 'PASS') text = t('All {0} checks passed. The version can go to production.', checks.length);
-  else if (gate.verdict === 'STOPPED' && gate.can_continue && count) text = t('{0} answers are kept, no verdict.', count.done);
-  else if (gate.verdict === 'STOPPED') text = t('The gate was stopped before it ended. It gives no verdict; an earlier verdict of this version stays. Re-run it to get one.');
-  else if (gate.verdict === 'ERROR') text = t('The run stopped with an error before the gate node. Look at the failed node below.');
+  else if (gate.verdict === 'STOPPED' && gate.can_continue && count) text = [t('{0} answers are kept, no verdict.', count.done), error && ServerText.say(error)].filter(Boolean).join(' ');
+  else if (gate.verdict === 'STOPPED') text = t('The gate was stopped before it ended. It gives no verdict. An earlier verdict of this version stays. Re-run it to get one.');
+  else if (gate.verdict === 'ERROR') text = error ? ServerText.say(error) : t('The run stopped with an error before the gate node. Look at the failed node below.');
   else {
     const bound =
       rate && check?.threshold !== null && check?.threshold !== undefined && rate.lower < check.threshold
@@ -231,7 +251,7 @@ function GateFigures({ gate }: { gate: GateRun }) {
       <Kpi label={t('Tokens')} value={tokens !== null ? k(tokens) : '–'} hint={usage ? t('in {0} · out {1}', k(usage.prompt_tokens), k(usage.completion_tokens)) : t('no usage yet')} />
       <Kpi
         label={t('Dataset')}
-        value={gate.resolved?.dataset_sha256 ? 'pinned' : 'built-in'}
+        value={gate.own_data === false ? t('sample questions') : t('own questions')}
         hint={gate.resolved?.dataset_sha256 ? t('sha256 {0}…{1}', gate.resolved.dataset_sha256.slice(0, 4), gate.resolved.dataset_sha256.slice(-4)) : t('suite {0}', gate.suite)}
       />
     </div>
@@ -258,13 +278,18 @@ function GateActions({ gate, status, left }: { gate: GateRun; status: Run['statu
   return (
     <div className="flex flex-wrap gap-2.5">
       {gate.run_id && gate.verdict === null && <RunControls runId={gate.run_id} project={project} status={status} stopLabel={t('Stop gate {0}', gate.id)} />}
+      {gate.verdict === 'FAIL' && Boolean(gate.summary?.steps?.[0]?.wrong_answers) && (
+        <a href="#wrong" className={cn(BUTTON_BASE, BUTTON_SIZES.sm, 'min-h-9', BUTTON_VARIANTS.primary)}>
+          {t('See the {0} wrong questions', gate.summary!.steps![0].wrong_answers)}
+        </a>
+      )}
       {gate.verdict === 'PASS' && (
         <Link to={`/agents/${project}/${agent}?v=${number}`} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, 'min-h-9', BUTTON_VARIANTS.primary)}>
           {t('Go to v{0}', number)}
         </Link>
       )}
       {gate.run_id && (
-        <Link to={`/studio?run=${gate.run_id}`} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, 'min-h-9', BUTTON_VARIANTS.secondary)}>
+        <Link to={gate.summary?.steps?.length ? `/studio/flow?agent=${project}/${agent}&v=${number}` : `/studio?run=${gate.run_id}`} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, 'min-h-9', BUTTON_VARIANTS.secondary)}>
           <Workflow aria-hidden className="size-4" /> {t('Open in Studio')}
         </Link>
       )}
@@ -324,9 +349,9 @@ function NodeTable({ run, live, lost }: { run: Run | undefined; live: Record<str
                   <Mono>{node.node_id}</Mono>
                 </Td>
                 <Td className="text-xs">{node.node_type}</Td>
-                <Td className={cn('text-xs font-medium', NODE_STATUS[status])}>{status}</Td>
+                <Td className={cn('text-xs font-medium', NODE_STATUS[status])}>{t(status)}</Td>
                 <Td>{node.duration_s === null || node.duration_s === undefined ? '–' : <Mono>{formatSeconds(node.duration_s)}</Mono>}</Td>
-                <Td className="max-w-md text-xs text-fail">{node.error_message}</Td>
+                <Td className="max-w-md text-xs text-fail">{node.error_message && ServerText.say(node.error_message)}</Td>
               </tr>
             );
           })}

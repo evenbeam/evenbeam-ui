@@ -91,12 +91,12 @@ function ProjectRow({ project, chosen, onChoose, onOpen }: { project: Project; c
         {project.description && <span className="block text-xs text-ink-muted">{project.description}</span>}
         {editing && <EditProject project={project} onClose={() => setEditing(false)} />}
       </Td>
-      <Td className={cn(['lead', 'owner'].includes(role) && 'text-link')}>{role}</Td>
+      <Td className={cn(['lead', 'owner'].includes(role) && 'text-link')}>{t(role)}</Td>
       <Td title={members.join(', ')}>{members.length}</Td>
       <Td className="text-xs text-ink-muted">
         {inside.length ? inside.map(([count, name]) => `${count} ${name}`).join(' · ') : t('empty')}
       </Td>
-      <Td>{project.member ? <Use project={project} /> : <span className="text-xs text-warn">{t('You have no role in this project. Ask a project lead to add you.')}</span>}</Td>
+      <Td>{project.member ? <Use project={project} /> : <span className="text-xs text-warn">{project.ask?.length ? t('Ask for access: {0}', project.ask.join(', ')) : t('You have no role in this project. Ask a project lead to add you.')}</span>}</Td>
       <Td>
         <span className="flex justify-end">
           {project.member && (

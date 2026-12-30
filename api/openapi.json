@@ -124,27 +124,6 @@
         "title": "AgentCreate",
         "type": "object"
       },
-      "AgentDatasetCreate": {
-        "description": "A new golden set of an agent: a copy of its suite's dataset, then\nthe dataset of its gates.",
-        "properties": {
-          "description": {
-            "default": "",
-            "maxLength": 2000,
-            "title": "Description",
-            "type": "string"
-          },
-          "name": {
-            "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$",
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "AgentDatasetCreate",
-        "type": "object"
-      },
       "AgentDatasetUse": {
         "description": "One dataset version that the gates of an agent read.",
         "properties": {
@@ -251,6 +230,10 @@
             "title": "Agent",
             "type": "string"
           },
+          "min_rows": {
+            "title": "Min Rows",
+            "type": "integer"
+          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -271,9 +254,43 @@
           "agent",
           "project",
           "suite",
+          "min_rows",
           "versions"
         ],
         "title": "AgentDatasets",
+        "type": "object"
+      },
+      "AgentFlow": {
+        "description": "The steps in their order. The last one gives the answer.",
+        "properties": {
+          "steps": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "model": "#/components/schemas/ModelStep",
+                  "search": "#/components/schemas/SearchStep"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SearchStep"
+                },
+                {
+                  "$ref": "#/components/schemas/ModelStep"
+                }
+              ]
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "title": "AgentFlow",
         "type": "object"
       },
       "AgentRecord": {
@@ -810,6 +827,13 @@
             "title": "Project",
             "type": "string"
           },
+          "used_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Used By",
+            "type": "array"
+          },
           "versions": {
             "title": "Versions",
             "type": "integer"
@@ -883,6 +907,13 @@
           "project": {
             "title": "Project",
             "type": "string"
+          },
+          "used_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Used By",
+            "type": "array"
           },
           "versions": {
             "title": "Versions",
@@ -1193,6 +1224,21 @@
             "maxLength": 2000,
             "title": "Description",
             "type": "string"
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields"
           },
           "file": {
             "contentMediaType": "application/octet-stream",
@@ -1997,6 +2043,84 @@
         "title": "FleetEntry",
         "type": "object"
       },
+      "FlowAnswer": {
+        "description": "The answer of the last step; None when a step failed.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "latency_s": {
+            "title": "Latency S",
+            "type": "number"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepResult"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "ttft_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttft S"
+          }
+        },
+        "required": [
+          "output",
+          "latency_s",
+          "steps"
+        ],
+        "title": "FlowAnswer",
+        "type": "object"
+      },
+      "FlowTrial": {
+        "description": "A flow of the Studio, also one that nobody saved yet, and the fields\nof one question.",
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 50,
+            "title": "Fields",
+            "type": "object"
+          },
+          "flow": {
+            "$ref": "#/components/schemas/AgentFlow"
+          }
+        },
+        "required": [
+          "flow",
+          "fields"
+        ],
+        "title": "FlowTrial",
+        "type": "object"
+      },
       "GateComparison": {
         "description": "Two gate runs side by side: their version specs and their results.",
         "properties": {
@@ -2124,6 +2248,11 @@
             "title": "Id",
             "type": "integer"
           },
+          "own_data": {
+            "default": true,
+            "title": "Own Data",
+            "type": "boolean"
+          },
           "resolved": {
             "anyOf": [
               {
@@ -2167,6 +2296,17 @@
                 "type": "null"
               }
             ]
+          },
+          "tries": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tries"
           },
           "trigger": {
             "$ref": "#/components/schemas/GateTrigger",
@@ -2311,9 +2451,54 @@
       },
       "GateSettingsView": {
         "properties": {
+          "counts_lines": {
+            "default": false,
+            "title": "Counts Lines",
+            "type": "boolean"
+          },
           "dataset": {
-            "title": "Dataset",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset"
+          },
+          "dataset_rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Rows"
+          },
+          "dataset_samples": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Samples"
+          },
+          "dataset_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dataset Warnings",
+            "type": "array"
+          },
+          "min_rows": {
+            "title": "Min Rows",
+            "type": "integer"
           },
           "required_fields": {
             "items": {
@@ -2324,6 +2509,11 @@
           },
           "settings": {
             "$ref": "#/components/schemas/GateSettings"
+          },
+          "strictest": {
+            "default": 0.0,
+            "title": "Strictest",
+            "type": "number"
           },
           "suite": {
             "title": "Suite",
@@ -2385,7 +2575,8 @@
           "suite_rates",
           "suite_p95_max_s",
           "required_fields",
-          "dataset"
+          "dataset",
+          "min_rows"
         ],
         "title": "GateSettingsView",
         "type": "object"
@@ -2399,6 +2590,11 @@
             },
             "title": "Checks",
             "type": "array"
+          },
+          "cut_answers": {
+            "default": 0,
+            "title": "Cut Answers",
+            "type": "integer"
           },
           "latency": {
             "anyOf": [
@@ -2415,6 +2611,13 @@
               "$ref": "#/components/schemas/RateSummary"
             },
             "title": "Rates",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepSummary"
+            },
+            "title": "Steps",
             "type": "array"
           }
         },
@@ -2628,6 +2831,14 @@
             },
             "title": "Paths",
             "type": "array"
+          },
+          "personal_data": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Personal Data",
+            "type": "object"
           },
           "project": {
             "title": "Project",
@@ -3121,7 +3332,18 @@
         "type": "object"
       },
       "JudgeAgreement": {
+        "description": "A judge counts only when it says the same as a person: at least\n``LEAST`` answers, and ``SHARE`` of them alike.",
         "properties": {
+          "model": {
+            "default": "",
+            "title": "Model",
+            "type": "string"
+          },
+          "question": {
+            "default": "",
+            "title": "Question",
+            "type": "string"
+          },
           "same": {
             "minimum": 0.0,
             "title": "Same",
@@ -3577,6 +3799,100 @@
         "title": "LatencyThreshold",
         "type": "object"
       },
+      "LiveAnswer": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer",
+          "version"
+        ],
+        "title": "LiveAnswer",
+        "type": "object"
+      },
+      "LiveQuestion": {
+        "additionalProperties": true,
+        "description": "The fields that the prompts of the agent use. Most agents need\n``question`` only.",
+        "example": {
+          "question": "Can I return it?"
+        },
+        "properties": {
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          }
+        },
+        "title": "LiveQuestion",
+        "type": "object"
+      },
+      "LiveUse": {
+        "description": "What the live address did today (UTC). No text is kept, only counts.",
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "p95_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 S"
+          },
+          "project_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Limit"
+          },
+          "project_requests": {
+            "title": "Project Requests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "answers",
+          "errors",
+          "p95_s",
+          "project_requests",
+          "project_limit"
+        ],
+        "title": "LiveUse",
+        "type": "object"
+      },
       "LoginRequest": {
         "properties": {
           "password": {
@@ -3608,6 +3924,14 @@
             "title": "Admin Permissions",
             "type": "array"
           },
+          "admins": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Admins",
+            "type": "array"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -3615,6 +3939,19 @@
           "is_admin": {
             "title": "Is Admin",
             "type": "boolean"
+          },
+          "is_auditor": {
+            "default": false,
+            "title": "Is Auditor",
+            "type": "boolean"
+          },
+          "own_projects": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Own Projects",
+            "type": "array"
           },
           "permissions": {
             "additionalProperties": {
@@ -3625,6 +3962,17 @@
             },
             "title": "Permissions",
             "type": "object"
+          },
+          "personal_project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personal Project"
           },
           "project_permissions": {
             "additionalProperties": {
@@ -3651,6 +3999,11 @@
             },
             "title": "Roles",
             "type": "object"
+          },
+          "tour_seen": {
+            "default": true,
+            "title": "Tour Seen",
+            "type": "boolean"
           },
           "user_id": {
             "title": "User Id",
@@ -3942,6 +4295,61 @@
           "added"
         ],
         "title": "ModelStatus",
+        "type": "object"
+      },
+      "ModelStep": {
+        "description": "Asks a model.",
+        "properties": {
+          "kind": {
+            "const": "model",
+            "default": "model",
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_tokens": {
+            "default": 512,
+            "maximum": 32768.0,
+            "minimum": 1.0,
+            "title": "Max Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[^\\W\\d]\\w{0,39}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "system": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "System",
+            "type": "string"
+          },
+          "temperature": {
+            "default": 0.0,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Temperature",
+            "type": "number"
+          },
+          "template": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "model",
+          "template"
+        ],
+        "title": "ModelStep",
         "type": "object"
       },
       "ModelUsage": {
@@ -4668,6 +5076,15 @@
             "title": "Max Running Per Project",
             "type": "integer"
           },
+          "message_language": {
+            "default": "en",
+            "enum": [
+              "en",
+              "tr"
+            ],
+            "title": "Message Language",
+            "type": "string"
+          },
           "morning_hour_utc": {
             "default": 6,
             "maximum": 23.0,
@@ -4735,6 +5152,15 @@
             "minimum": 0.0,
             "title": "Max Running Per Project",
             "type": "integer"
+          },
+          "message_language": {
+            "default": "en",
+            "enum": [
+              "en",
+              "tr"
+            ],
+            "title": "Message Language",
+            "type": "string"
           },
           "morning_hour_utc": {
             "default": 6,
@@ -4999,7 +5425,7 @@
         "description": "Non-inferiority against the baseline: the candidate may be at most\n``margin`` worse (one-sided lower bound at level 1 - alpha).",
         "properties": {
           "alpha": {
-            "default": 0.05,
+            "default": 0.025,
             "exclusiveMaximum": 0.5,
             "exclusiveMinimum": 0.0,
             "title": "Alpha",
@@ -5613,6 +6039,14 @@
             "title": "Archived",
             "type": "boolean"
           },
+          "ask": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Ask",
+            "type": "array"
+          },
           "counts": {
             "$ref": "#/components/schemas/ProjectCounts"
           },
@@ -5748,6 +6182,18 @@
             "maxLength": 2000,
             "title": "Description",
             "type": "string"
+          },
+          "known_version": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Version"
           },
           "name": {
             "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$",
@@ -6006,6 +6452,18 @@
       },
       "PromptText": {
         "properties": {
+          "known_version": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Version"
+          },
           "note": {
             "default": "",
             "maxLength": 2000,
@@ -6618,6 +7076,13 @@
             ],
             "title": "Dataset Sha256"
           },
+          "documents": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Documents",
+            "type": "object"
+          },
           "judge": {
             "anyOf": [
               {
@@ -6638,6 +7103,13 @@
               }
             ],
             "title": "Prompt Ref"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ResolvedModel"
+            },
+            "title": "Steps",
+            "type": "array"
           }
         },
         "required": [
@@ -6778,6 +7250,18 @@
       "RowsVersion": {
         "description": "A new dataset version from rows, e.g. a golden set edited in the UI.",
         "properties": {
+          "known_version": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Version"
+          },
           "note": {
             "default": "",
             "maxLength": 2000,
@@ -6925,6 +7409,17 @@
       },
       "RunRecord": {
         "properties": {
+          "answered": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered"
+          },
           "can_continue": {
             "default": false,
             "title": "Can Continue",
@@ -6958,6 +7453,17 @@
             ],
             "title": "Finished At"
           },
+          "gate_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Id"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -6985,8 +7491,30 @@
             ],
             "title": "Project"
           },
+          "started_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started From"
+          },
           "status": {
             "$ref": "#/components/schemas/RunStatus"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
           },
           "usage": {
             "anyOf": [
@@ -6997,6 +7525,17 @@
                 "type": "null"
               }
             ]
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
           },
           "workflow": {
             "$ref": "#/components/schemas/Workflow"
@@ -7050,6 +7589,18 @@
             "title": "Params",
             "type": "object"
           },
+          "started_from": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started From"
+          },
           "workflow": {
             "$ref": "#/components/schemas/Workflow"
           },
@@ -7085,6 +7636,17 @@
       },
       "RunSummary": {
         "properties": {
+          "answered": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -7102,6 +7664,17 @@
             ],
             "title": "Finished At"
           },
+          "gate_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Id"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -7117,8 +7690,41 @@
             ],
             "title": "Project"
           },
+          "started_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started From"
+          },
           "status": {
             "$ref": "#/components/schemas/RunStatus"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
           },
           "workflow_id": {
             "anyOf": [
@@ -7196,7 +7802,7 @@
         "type": "object"
       },
       "ScorerConfig": {
-        "description": "Scorer choice and its options.\n\n- ``contains``: the expected output occurs in the answer (case-insensitive).\n- ``exact``: the answer equals the expected output after trimming\n  whitespace (case-insensitive).\n- ``label_set``: the expected label occurs in the answer and no other\n  label from ``labels`` occurs (case-insensitive, whole words).\n- ``regex``: ``pattern`` matches the answer. If ``pattern`` is empty,\n  the expected output is used as the pattern.\n- ``json_field``: the answer holds a JSON object and ``field`` equals\n  the expected output (compared as trimmed, case-insensitive strings).",
+        "description": "Scorer choice and its options.\n\nTexts compare as words (``AnswerText``): without case and punctuation,\nand numbers by value.\n\n- ``contains``: the expected output occurs in the answer as whole words.\n  It does not see a wrong answer that also names the right one.\n- ``exact``: the answer equals the expected output.\n- ``label_set``: the expected label occurs in the answer and no other\n  label from ``labels`` occurs.\n- ``regex``: ``pattern`` matches the answer. If ``pattern`` is empty,\n  the expected output is used as the pattern.\n- ``json_field``: the answer holds a JSON object and ``field`` equals\n  the expected output.",
         "properties": {
           "field": {
             "default": "",
@@ -7230,6 +7836,62 @@
           }
         },
         "title": "ScorerConfig",
+        "type": "object"
+      },
+      "SearchStep": {
+        "description": "Finds the pieces of a document that fit a text.",
+        "properties": {
+          "chunk_overlap": {
+            "default": 30,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Chunk Overlap",
+            "type": "integer"
+          },
+          "chunk_size": {
+            "default": 300,
+            "maximum": 4000.0,
+            "minimum": 50.0,
+            "title": "Chunk Size",
+            "type": "integer"
+          },
+          "corpus_ref": {
+            "description": "sha256 of one corpus version, or the name of a corpus",
+            "pattern": "^([0-9a-f]{64}|[a-z0-9][a-z0-9._-]{0,99})$",
+            "title": "Corpus Ref",
+            "type": "string"
+          },
+          "kind": {
+            "const": "search",
+            "default": "search",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[^\\W\\d]\\w{0,39}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "query": {
+            "default": "{question}",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          },
+          "top_k": {
+            "default": 2,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "corpus_ref"
+        ],
+        "title": "SearchStep",
         "type": "object"
       },
       "ServiceCheck": {
@@ -7375,6 +8037,179 @@
           "stage"
         ],
         "title": "StageChange",
+        "type": "object"
+      },
+      "StepResult": {
+        "description": "What one step gave for one question.",
+        "properties": {
+          "completion_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Tokens"
+          },
+          "cut": {
+            "default": false,
+            "title": "Cut",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "kind": {
+            "enum": [
+              "search",
+              "model"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "latency_s": {
+            "default": 0.0,
+            "title": "Latency S",
+            "type": "number"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output"
+          },
+          "pieces": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pieces",
+            "type": "array"
+          },
+          "prompt_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Tokens"
+          },
+          "source_found": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Found"
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ],
+        "title": "StepResult",
+        "type": "object"
+      },
+      "StepSummary": {
+        "description": "What one step did in all questions of a gate.",
+        "properties": {
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "p95_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 S"
+          },
+          "wrong_answers": {
+            "default": 0,
+            "title": "Wrong Answers",
+            "type": "integer"
+          },
+          "wrong_here": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wrong Here"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "n",
+          "errors"
+        ],
+        "title": "StepSummary",
         "type": "object"
       },
       "Suite": {
@@ -7577,6 +8412,20 @@
       },
       "SuiteDataset": {
         "properties": {
+          "asks": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asks"
+          },
           "expected_field": {
             "anyOf": [
               {
@@ -7805,7 +8654,7 @@
                 "type": "null"
               }
             ],
-            "description": "Username of the first lead; none: no member",
+            "description": "Username of the first lead. None: no member",
             "title": "Lead"
           },
           "name": {
@@ -8124,6 +8973,11 @@
             "title": "Is Admin",
             "type": "boolean"
           },
+          "is_auditor": {
+            "default": false,
+            "title": "Is Auditor",
+            "type": "boolean"
+          },
           "password": {
             "anyOf": [
               {
@@ -8138,7 +8992,7 @@
             "title": "Password"
           },
           "username": {
-            "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,62}[a-z0-9]$",
             "title": "Username",
             "type": "string"
           }
@@ -8165,6 +9019,11 @@
           },
           "is_admin": {
             "title": "Is Admin",
+            "type": "boolean"
+          },
+          "is_auditor": {
+            "default": false,
+            "title": "Is Auditor",
             "type": "boolean"
           },
           "username": {
@@ -8206,6 +9065,17 @@
               }
             ],
             "title": "Is Admin"
+          },
+          "is_auditor": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Auditor"
           }
         },
         "title": "UserUpdate",
@@ -8364,6 +9234,134 @@
         "title": "Verdict",
         "type": "object"
       },
+      "VersionCreate": {
+        "description": "A new version. Without ``prompt.version`` the registry gives the number\nof the prompt text; ``label`` is a name for people and changes nothing.",
+        "properties": {
+          "corpus_ref": {
+            "anyOf": [
+              {
+                "pattern": "^([0-9a-f]{64}|[a-z0-9][a-z0-9._-]{0,99})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "sha256 of one corpus version, or the name of a corpus: the gate then reads its official version, else its latest",
+            "title": "Corpus Ref"
+          },
+          "judge": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Gateway model name of the judge",
+            "title": "Judge"
+          },
+          "known_version": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Version"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Label",
+            "type": "string"
+          },
+          "model": {
+            "description": "Gateway model name or alias",
+            "title": "Model",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "prompt": {
+            "$ref": "#/components/schemas/PromptSpec"
+          },
+          "prompt_ref": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Id of the saved prompt version of the prompt",
+            "title": "Prompt Ref"
+          },
+          "rag": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RagSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "discriminator": {
+                    "mapping": {
+                      "model": "#/components/schemas/ModelStep",
+                      "search": "#/components/schemas/SearchStep"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchStep"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ModelStep"
+                    }
+                  ]
+                },
+                "maxItems": 9,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The steps before the answer, in order. The last step is ``model`` with ``prompt``: it gives the answer",
+            "title": "Steps"
+          },
+          "tools": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model",
+          "prompt"
+        ],
+        "title": "VersionCreate",
+        "type": "object"
+      },
       "VersionCreated": {
         "properties": {
           "can_roll_back": {
@@ -8404,6 +9402,11 @@
                 "type": "null"
               }
             ]
+          },
+          "label": {
+            "default": "",
+            "title": "Label",
+            "type": "string"
           },
           "last_gate": {
             "anyOf": [
@@ -8481,6 +9484,11 @@
                 "type": "null"
               }
             ]
+          },
+          "label": {
+            "default": "",
+            "title": "Label",
+            "type": "string"
           },
           "last_gate": {
             "anyOf": [
@@ -8585,6 +9593,36 @@
               }
             ]
           },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "discriminator": {
+                    "mapping": {
+                      "model": "#/components/schemas/ModelStep",
+                      "search": "#/components/schemas/SearchStep"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchStep"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ModelStep"
+                    }
+                  ]
+                },
+                "maxItems": 9,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The steps before the answer, in order. The last step is ``model`` with ``prompt``: it gives the answer",
+            "title": "Steps"
+          },
           "tools": {
             "items": {
               "additionalProperties": true,
@@ -8675,6 +9713,18 @@
             "maxLength": 2000,
             "title": "Description",
             "type": "string"
+          },
+          "known_version": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Version"
           },
           "layout": {
             "additionalProperties": true,
@@ -8847,6 +9897,18 @@
       "WorkflowSave": {
         "description": "A workflow to save as a version.",
         "properties": {
+          "known_version": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Version"
+          },
           "layout": {
             "additionalProperties": true,
             "title": "Layout",
@@ -10220,73 +11282,6 @@
         "tags": [
           "datasets"
         ]
-      },
-      "post": {
-        "description": "A new golden set for the agent: a copy of its suite's dataset in\nthe agent's project. The agent's gates read it from now on.",
-        "operationId": "create_api_v1_agents__agent__datasets_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agent",
-            "required": true,
-            "schema": {
-              "title": "Agent",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "project",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Project"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AgentDatasetCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDatasets"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Create",
-        "tags": [
-          "datasets"
-        ]
       }
     },
     "/api/v1/agents/{agent}/gate-settings": {
@@ -10638,7 +11633,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VersionSpec"
+                "$ref": "#/components/schemas/VersionCreate"
               }
             }
           },
@@ -11127,7 +12122,7 @@
         ]
       },
       "post": {
-        "description": "Upload a JSONL dataset or a PDF/TXT corpus as version 1 into\n``?project=`` (default: the user's personal project). With ``suite``,\nevery row must have the fields of that suite.",
+        "description": "Upload a JSONL dataset or a PDF/DOCX/TXT corpus as version 1 into\n``?project=`` (default: the user's personal project). With ``suite``,\nevery row must have the fields of that suite. ``fields`` names them\ndirectly, for the questions of one agent.",
         "operationId": "create_api_v1_assets_post",
         "parameters": [
           {
@@ -11850,7 +12845,7 @@
             "required": false,
             "schema": {
               "default": 20,
-              "maximum": 50,
+              "maximum": 100,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -12738,6 +13733,120 @@
         ]
       }
     },
+    "/api/v1/live/{project}/{agent}": {
+      "post": {
+        "description": "The live version of the agent answers. Use an API key of the\nproject. 409: no version is live. 429: the project used its daily\nlimit. 503: a provider does not answer now. The texts are not\nstored.",
+        "operationId": "ask_api_v1_live__project___agent__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "agent",
+            "required": true,
+            "schema": {
+              "title": "Agent",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask",
+        "tags": [
+          "live"
+        ]
+      }
+    },
+    "/api/v1/live/{project}/{agent}/use": {
+      "get": {
+        "description": "Answers, errors and time of the live address today (UTC).",
+        "operationId": "use_api_v1_live__project___agent__use_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "agent",
+            "required": true,
+            "schema": {
+              "title": "Agent",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveUse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Use",
+        "tags": [
+          "live"
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "me_api_v1_me_get",
@@ -12983,6 +14092,21 @@
           }
         },
         "summary": "Links Seen",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/me/tour-seen": {
+      "post": {
+        "description": "The tour of the menus opened: it opens one time for each user.",
+        "operationId": "tour_seen_api_v1_me_tour_seen_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Tour Seen",
         "tags": [
           "auth"
         ]
@@ -14792,6 +15916,59 @@
         ]
       }
     },
+    "/api/v1/projects/{slug}/try-flow": {
+      "post": {
+        "description": "One question through a flow, with what every step gave. Nothing is\nstored; the model calls count in the daily limit of the project.",
+        "operationId": "try_flow_api_v1_projects__slug__try_flow_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlowTrial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Try Flow",
+        "tags": [
+          "live"
+        ]
+      }
+    },
     "/api/v1/prompts": {
       "get": {
         "description": "The saved prompts of ``?project=`` (without it, of every project)\nwith their newest version.",
@@ -16376,73 +17553,6 @@
         "tags": [
           "datasets"
         ]
-      },
-      "post": {
-        "description": "A new golden set for the agent: a copy of its suite's dataset in\nthe agent's project. The agent's gates read it from now on.",
-        "operationId": "create_api_v1_teams__team__agents__agent__datasets_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agent",
-            "required": true,
-            "schema": {
-              "title": "Agent",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "project",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Project"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AgentDatasetCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDatasets"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Create",
-        "tags": [
-          "datasets"
-        ]
       }
     },
     "/api/v1/teams/{team}/agents/{agent}/gate-settings": {
@@ -16794,7 +17904,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VersionSpec"
+                "$ref": "#/components/schemas/VersionCreate"
               }
             }
           },
@@ -17565,7 +18675,7 @@
     },
     "/api/v1/users/{username}": {
       "patch": {
-        "description": "Deactivate or activate a user, or give and take admin rights.\nDeactivation ends the sessions and revokes the API keys.",
+        "description": "Deactivate or activate a user, or give and take admin or auditor rights.\nDeactivation ends the sessions and revokes the API keys.",
         "operationId": "update_user_api_v1_users__username__patch",
         "parameters": [
           {

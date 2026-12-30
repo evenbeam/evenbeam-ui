@@ -11,6 +11,7 @@ import { LABS } from './labApi';
 import { LabBar } from './LabBar';
 import { LabShell, type LabInfo } from './LabShell';
 import { ModelSelect } from './ModelSelect';
+import { SuiteFromSchema } from './SuiteFromSchema';
 import { SchemaChecker } from './schemaCheck';
 import type { Extraction, FieldType, ProbeReport, SchemaField } from './types';
 import { t } from '../i18n';
@@ -32,17 +33,9 @@ interface FieldRow extends SchemaField {
   allowed: string;
 }
 
-const START: FieldRow[] = [
-  { id: 1, name: 'customer', type: 'string', description: t('Full name of the customer'), required: true, allowed: '' },
-  { id: 2, name: 'priority', type: 'enum', description: t('How urgent the ticket is'), required: true, allowed: 'low, medium, high' },
-  { id: 3, name: 'order_id', type: 'string', description: t('Order number, e.g. ORD-12345'), required: true, allowed: '' },
-];
-
-const TICKET = 'Hi, this is Dana Kim. Order ORD-88213 arrived broken and I need a replacement this week.';
-
 export function SchemaLab() {
-  const [fields, setFields] = useState<FieldRow[]>(START);
-  const [text, setText] = useState(TICKET);
+  const [fields, setFields] = useState<FieldRow[]>([{ id: 1, name: '', type: 'string', description: '', required: true, allowed: '' }]);
+  const [text, setText] = useState('');
   const [model, setModel] = useState('');
 
   const schema: SchemaField[] = fields.map(({ name, type, description, required, allowed }) => ({
@@ -75,7 +68,7 @@ export function SchemaLab() {
     <LabShell info={SCHEMA_LAB}>
       <LabBar
         busy={extract.isPending || probe.isPending}
-        missing={invalid ? t('Names must be unique identifiers; an enum needs allowed values.') : text.trim() ? null : t('Paste some text.')}
+        missing={invalid ? t('Names must be unique identifiers. An enum needs allowed values.') : text.trim() ? null : t('Paste some text.')}
         result={
           check &&
           (check.wrong.length
@@ -168,9 +161,10 @@ export function SchemaLab() {
               >
                 <Plus aria-hidden className="size-4" /> {t('Add field')}
               </Button>
-              {invalid && <p className="text-xs text-fail">{t('Names must be unique identifiers; an enum needs allowed values.')}</p>}
+              {invalid && <p className="text-xs text-fail">{t('Names must be unique identifiers. An enum needs allowed values.')}</p>}
             </div>
           </Card>
+          <SuiteFromSchema fields={schema} invalid={invalid} />
         </div>
         <div className="flex min-w-0 flex-col gap-3.5">
           {extract.error && <ErrorState error={extract.error} />}
@@ -224,7 +218,7 @@ function ProbeCard({ report }: { report: ProbeReport }) {
       <p className="px-4 pt-3 text-sm text-ink-soft">
         {t('Refusal rate')} <strong className={cn(report.ci_lower >= 0.9 ? 'text-pass' : 'text-fail')}>{rateWithInterval(report.refusal_rate, report.ci_lower, report.ci_upper)}</strong> (
         <Term name="wilson">{t('Wilson 95%')}</Term>
-        {t('). Inputs with no data must give empty fields; an invented value is a failure.')}
+        {t('). Inputs with no data must give empty fields. An invented value is a failure.')}
       </p>
       <Table>
         <thead>

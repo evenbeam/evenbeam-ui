@@ -11,6 +11,7 @@ import { cn } from '../lib/utils';
 import { QueuePlace } from '../runs/QueuePlace';
 import { RunQueueCard } from '../runs/RunQueueCard';
 import { RunControls } from '../runs/RunControls';
+import { RunStory } from '../studio/RunStory';
 import { t } from '../i18n';
 
 const PILL = {
@@ -22,7 +23,24 @@ const PILL = {
   queued: { label: t('QUEUED'), className: 'bg-nd-bg text-nd', tone: 'nd', value: 0 },
 } as const;
 
+/** A run with a gate node shows what the gate decided, not only that the run ended. */
+const VERDICTS: Record<string, { label: string; className: string; tone: 'pass' | 'fail' | 'nd'; value: number }> = {
+  PASS: { label: t('PASS'), className: 'bg-pass-bg text-pass', tone: 'pass', value: 1 },
+  FAIL: { label: t('FAIL'), className: 'bg-fail-bg text-fail', tone: 'fail', value: 1 },
+  NOT_ENOUGH_DATA: { label: t('NOT ENOUGH DATA'), className: 'bg-nd-bg text-nd', tone: 'nd', value: 1 },
+};
+
 const PAGE = 24;
+
+/** The agent version that a try in Studio came from. */
+function TryOf({ version }: { version: string }) {
+  const [ref, number] = version.split('@v');
+  return (
+    <Link to={`/agents/${ref}?v=${number}`} className="text-link hover:underline">
+      {t('try of {0}', version.split('/').pop()!)}
+    </Link>
+  );
+}
 
 /** Workflow runs as cards; two chosen runs open the compare page (canvas: Runs). */
 export function RunsPage() {
@@ -86,7 +104,7 @@ export function RunsPage() {
       ) : (
         <ul aria-label={t('Runs')} className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
           {runs.data.runs.map((run) => {
-            const pill = PILL[run.status];
+            const pill = (run.status === 'succeeded' && VERDICTS[run.verdict ?? '']) || PILL[run.status];
             const on = chosen.includes(run.id);
             const short = run.id.slice(0, 8);
             return (
@@ -100,23 +118,29 @@ export function RunsPage() {
                   <span className="flex-1" />
                   <span className={cn('rounded-full px-2.5 py-[3px] text-[11px] font-bold', pill.className)}>{pill.label}</span>
                 </div>
-                <Progress value={pill.value} tone={pill.tone} label={t('Run {0}: {1}', short, run.status)} />
+                <Progress value={run.total && (run.status === 'running' || run.status === 'paused') ? (run.answered ?? 0) / run.total : pill.value} tone={pill.tone} label={t('Run {0}: {1}', short, pill.label)} />
                 <div className="flex flex-wrap gap-3 text-xs text-ink-muted">
                   <span>
                     <Mono className="text-xs">{run.workflow_version ?? run.workflow_name}</Mono>
                     {!run.workflow_version && <span className="ml-1.5">{t('not saved')}</span>}
                   </span>
+                  {run.started_from && <TryOf version={run.started_from} />}
                   <span>
                     {formatAgo(run.created_at)}
                     {run.finished_at && ` · ${formatSeconds((Date.parse(run.finished_at) - Date.parse(run.created_at)) / 1000)}`}
                   </span>
                 </div>
-                <div className="text-[13px]">{run.status === 'queued' ? <QueuePlace runId={run.id} /> : run.status === 'running' ? t('running now') : run.status === 'paused' ? t('waits until someone resumes it') : run.status === 'failed' ? t('stopped with an error') : run.status === 'stopped' ? t('stopped by a user') : t('finished')}</div>
+                <div className="text-[13px]">{run.status === 'queued' ? <QueuePlace runId={run.id} /> : run.status === 'running' ? RunStory.progress(run.created_at, run.answered, run.total) : run.status === 'paused' ? [run.total && t('{0} of {1} answers', run.answered ?? 0, run.total), t('waits until someone resumes it')].filter(Boolean).join(' · ') : run.status === 'failed' ? t('stopped with an error') : run.status === 'stopped' ? t('stopped by a user') : t('finished')}</div>
                 <div className="mt-auto flex flex-wrap items-center justify-end gap-3 border-t border-line pt-2.5">
                   {(run.status === 'queued' || run.status === 'running' || run.status === 'paused') && <RunControls runId={run.id} project={run.project ?? ''} status={run.status} name={short} stopLabel={t('Stop run {0}', short)} />}
                   {canVersion && run.status === 'succeeded' && (
                     <Link to={`/runs/${run.id}/version`} className="text-xs text-link hover:underline">
                       {t('Create version')}
+                    </Link>
+                  )}
+                  {run.gate_id && (
+                    <Link to={`/gates/${run.gate_id}`} className="text-xs text-link hover:underline">
+                      {t('Gate #{0}', run.gate_id)}
                     </Link>
                   )}
                   <Link
@@ -138,7 +162,7 @@ export function RunsPage() {
         className={cn('flex flex-wrap items-center gap-4 rounded-[14px] border bg-surface px-5 py-[18px] backdrop-blur-sm', picked.length === 2 ? 'border-primary-500' : 'border-line')}
       >
         <span className="text-[15px] font-semibold text-strong">
-          {picked.length} {t('run')}{picked.length === 1 ? '' : 's'} {t('chosen')}
+          {picked.length === 1 ? t('1 run chosen') : t('{0} runs chosen', picked.length)}
         </span>
         <span className="text-[13px] text-ink-muted">
           {picked.length === 2 ? picked.map((run) => run.workflow_version ?? run.workflow_name).join(' and ') : t('Choose two runs to compare their settings and results.')}

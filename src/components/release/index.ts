@@ -1,6 +1,7 @@
 export { DiffLines, type DiffPart } from './DiffLines';
 export { CheckTable } from './CheckTable';
 export { GateLink } from './GateLink';
+export { GateVerdict } from './GateVerdict';
 export { InputChanges } from './InputChanges';
 export { IntervalBar } from './IntervalBar';
 export { Kpi } from './Kpi';

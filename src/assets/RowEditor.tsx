@@ -21,11 +21,13 @@ interface Draft {
 export function RowEditor({
   assetId,
   number,
+  latest,
   canWrite,
   onSaved,
 }: {
   assetId: number;
   number: number;
+  latest: number;
   canWrite: boolean;
   onSaved: (version: AssetVersionCreated) => void;
 }) {
@@ -38,6 +40,7 @@ export function RowEditor({
       key={`${assetId}-${number}`}
       assetId={assetId}
       number={number}
+      latest={latest}
       initial={rows.data.rows}
       complete={rows.data.total === rows.data.rows.length}
       total={rows.data.total}
@@ -50,6 +53,7 @@ export function RowEditor({
 function EditableRows({
   assetId,
   number,
+  latest,
   initial,
   complete,
   total,
@@ -58,6 +62,7 @@ function EditableRows({
 }: {
   assetId: number;
   number: number;
+  latest: number;
   initial: Row[];
   complete: boolean;
   total: number;
@@ -69,6 +74,8 @@ function EditableRows({
   const [rows, setRows] = useState<Row[]>(initial);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [note, setNote] = useState('');
+  // The newest version when the edit began: a newer one is work of somebody else.
+  const [known] = useState(latest);
   const changed = rows !== initial;
   const editable = canWrite && complete;
   const open = Object.keys(drafts).length > 0;
@@ -82,7 +89,7 @@ function EditableRows({
     const draft = drafts[index];
     try {
       const value: unknown = JSON.parse(draft.text);
-      if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('A row must be a JSON object.');
+      if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error(t('A row must be a JSON object.'));
       setRows((current) => current.map((row, at) => (at === index ? (value as Row) : row)));
       setDrafts(({ [index]: _, ...rest }) => rest);
     } catch (error) {
@@ -107,7 +114,7 @@ function EditableRows({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate(
-      { id: assetId, rows, note },
+      { id: assetId, rows, note, known },
       {
         onSuccess: (version) => {
           toast(version.created ? t('Version {0} saved.', version.number) : t('Same rows as version {0}: no new version.', version.number), 'success');
@@ -125,7 +132,7 @@ function EditableRows({
       />
       {canWrite && !complete && (
         <p className="px-4 pt-3 text-xs text-ink-muted">
-          {t('This version has')} {total} {t('rows; the editor shows the first')} {initial.length}{t('. Upload a new file to change it.')}
+          {t('This version has')} {total} {t('rows. The editor shows the first')} {initial.length}{t('. Upload a new file to change it.')}
         </p>
       )}
       <ol className="max-h-[32rem] divide-y divide-line overflow-auto">

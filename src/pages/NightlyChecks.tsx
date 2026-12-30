@@ -119,7 +119,7 @@ function NextCheck() {
           ))
         )}
         <span className="text-xs leading-normal text-ink-muted">
-          {t('A version runs again only when an input changed (model, suite, dataset, corpus) or its last gate is old; otherwise the last result stays.')}
+          {t('A version runs again only when an input changed (model, suite, dataset, corpus) or its last gate is old. Otherwise the last result stays.')}
         </span>
       </div>
     </Card>

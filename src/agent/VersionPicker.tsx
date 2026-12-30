@@ -21,7 +21,9 @@ export function VersionPicker({ versions, selected, onChoose }: { versions: Vers
           onClick={() => onChoose(version.number)}
           className={cn('flex min-h-9 items-center gap-2 rounded-lg px-3 text-[13px] transition-colors', version.number === selected ? 'bg-chip text-chip-ink' : 'text-ink-muted hover:text-ink')}
         >
-          <span className="font-semibold">v{version.number}</span>
+          <span className="font-semibold" title={version.label || undefined}>
+            v{version.number}
+          </span>
           {version.last_gate && <VerdictBadge verdict={version.last_gate} />}
         </button>
       ))}

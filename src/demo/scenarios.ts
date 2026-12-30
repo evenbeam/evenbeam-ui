@@ -40,7 +40,7 @@ export const SCENARIOS: Scenario[] = [
     steps: [
       { path: agent('refund-bot', 'v=1'), say: t('refund-bot answers refund questions. Its first prompt only says: answer with yes or no.') },
       { path: agent('refund-bot', 'v=1&tab=gates'), say: t('Is it good enough? The gate asks 40 questions, two times each.'), press: [t('Run gate')] },
-      { say: t('The model answers 80 times. This took 2 min 40 s; you see it faster.'), gate: true },
+      { say: t('The model answers 80 times. This took 2 min 40 s. You see it faster.'), gate: true },
       { say: t('29 of 40 look fine. But the model said “No” all 80 times and refused 11 customers who had the right to a refund.'), answers: Recording.answers(2, REFUSED), press: [t('Open in Studio')] },
       { say: t('The same gate as a workflow: each node shows what it gave.') },
       { path: agent('refund-bot', 'v=2'), say: t('Version 2 gives the model the rule: compare the day with 14, then the calls with 500.') },
@@ -73,7 +73,7 @@ export const SCENARIOS: Scenario[] = [
     source: t('{0} · {1} · {2} real time', '2026-12-15', 'llama3.2:3b', t('{0} min', 29)),
     gates: [10],
     steps: [
-      { path: agent('code-reviewer', 'v=1'), say: t('This agent looks for security issues in 50 pieces of Python code.') },
+      { path: agent('code-reviewer', 'v=1'), say: t('This agent looks for security issues in 60 pieces of Python code.') },
       { path: agent('code-reviewer', 'v=1&tab=gates'), say: t('The gate knows the lines with an issue: 36 of them.'), press: [t('Run gate')] },
       { say: t('The review of 50 files took 29 minutes with the local model.'), gate: true },
       { say: t('It found 20 of the 36 issues. Each one that it named was real, but it missed almost half.') },

@@ -9,6 +9,7 @@ import { formatSeconds } from '../lib/format';
 import { cn } from '../lib/utils';
 import { CorpusPicker } from './CorpusPicker';
 import { parseNumbers, score } from './format';
+import { ServerText } from '../api/serverText';
 import { LABS } from './labApi';
 import { LabBar } from './LabBar';
 import { LabShell, type LabInfo } from './LabShell';
@@ -20,21 +21,19 @@ const lab = LABS.rag;
 
 export const RAG_LAB: LabInfo = {
   title: t('RAG lab'),
-  description: t('Grid-searches chunk size, overlap and model. A judge scores the answers; latency is shown as percentiles.'),
+  description: t('Grid-searches chunk size, overlap and model. A judge scores the answers. Latency is shown as percentiles.'),
   node: 'rag_benchmark',
   standalone: 'rag',
   api: lab,
 };
 
 const MAX_BYTES = 10_000_000;
-const KNOWLEDGE =
-  'Refund policy. A customer gets a full refund when they cancel within 14 days and made at most 500 API calls. After 14 days, or after more than 500 calls, no refund is given. Refunds go back to the original card within 5 business days.';
 
 export function RagLab() {
   const file = useRef<HTMLInputElement>(null);
-  const [knowledge, setKnowledge] = useState(KNOWLEDGE);
-  const [source, setSource] = useState('sample policy text');
-  const [queries, setQueries] = useState('How long is the refund window?\nWhere does the refund money go?');
+  const [knowledge, setKnowledge] = useState('');
+  const [source, setSource] = useState('');
+  const [queries, setQueries] = useState('');
   const [model, setModel] = useState('');
   const [judge, setJudge] = useState('');
   const [sizes, setSizes] = useState('200, 400');
@@ -50,12 +49,12 @@ export function RagLab() {
 
   const upload = useMutation({
     mutationFn: ({ picked }: { picked: File; label?: string }) => {
-      if (picked.size > MAX_BYTES) throw new Error('The file is larger than 10 MB.');
+      if (picked.size > MAX_BYTES) throw new Error(t('The file is larger than 10 MB.'));
       return lab.upload<ExtractedDocument>('/extract-document', picked);
     },
     onSuccess: (document, { label }) => {
       setKnowledge(document.text);
-      setSource(`${label ?? document.filename} · ${document.characters.toLocaleString()} characters`);
+      setSource(t('{0} · {1} characters', label ?? document.filename, document.characters.toLocaleString()));
     },
   });
   const benchmark = useMutation({
@@ -96,7 +95,7 @@ export function RagLab() {
       <div className="grid items-start gap-3.5 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3.5">
           <Card>
-            <CardHeader title={t('Document')} note={`${t('Loaded:')} ${source}`} />
+            <CardHeader title={t('Document')} note={source ? `${t('Loaded:')} ${source}` : undefined} />
             <div className="flex flex-col gap-4 px-[18px] pb-4">
               <div className="space-y-1.5">
                 <input ref={file} type="file" accept=".pdf,.txt" hidden onChange={(event) => event.target.files?.[0] && upload.mutate({ picked: event.target.files[0] })} />
@@ -124,6 +123,15 @@ export function RagLab() {
         </div>
         <div className="flex min-w-0 flex-col gap-3.5">
           {benchmark.error && <ErrorState error={benchmark.error} />}
+          {Object.keys(benchmark.data?.failed ?? {}).length > 0 && (
+            <Card className="p-4 text-sm text-warn">
+              <ul>
+                {Object.entries(benchmark.data?.failed ?? {}).map(([name, reason]) => (
+                  <li key={name}>{t('{0} did not finish: {1}', name, ServerText.say(reason))}</li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {!benchmark.data && (
             <Card className="overflow-hidden">
               <CardHeader title={t('Result')} />
@@ -133,7 +141,7 @@ export function RagLab() {
           {benchmark.data &&
             (benchmark.data.results.length === 0 ? (
               <Card>
-                <EmptyState title={t('No configuration finished.')}>{t('Check the lab log: the model may be missing or out of memory.')}</EmptyState>
+                <EmptyState title={t('No configuration finished.')}>{t('Choose another model and try again.')}</EmptyState>
               </Card>
             ) : (
               <>
@@ -223,7 +231,7 @@ function TradeOffChart({ rows }: { rows: RagRow[] }) {
           <ScatterChart margin={{ top: 8, right: 16, bottom: 24, left: 8 }}>
             <CartesianGrid stroke="var(--color-line)" />
             <XAxis type="number" dataKey="x" stroke="var(--color-ink-muted)" tickFormatter={(value: number) => `${value.toFixed(1)} s`}>
-              <Label value="p95 latency" position="bottom" fill="var(--color-ink-muted)" />
+              <Label value={t('Latency p95')} position="bottom" fill="var(--color-ink-muted)" />
             </XAxis>
             <YAxis type="number" dataKey="y" domain={[0, 1]} stroke="var(--color-ink-muted)" />
             <Tooltip formatter={(value) => Number(value).toFixed(2)} labelFormatter={() => ''} />

@@ -10,7 +10,7 @@ import { ProjectSelection } from '../projects/selection';
 import { ProjectTable } from '../projects/ProjectTable';
 import { t } from '../i18n';
 
-const SLUG = '[a-z0-9][a-z0-9-]*';
+const SLUG = '[a-z0-9][a-z0-9\\-]*';
 
 /** Personal projects of the user and the projects of the user's teams, one line each (canvas: Teams, Projects). */
 export function ProjectsPage() {

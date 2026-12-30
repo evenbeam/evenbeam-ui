@@ -8,6 +8,8 @@ import { nodeValue } from './nodeValue';
 import { NodePicture } from './NodePicture';
 import { t } from '../i18n';
 
+const TONE = { good: 'text-pass', bad: 'text-fail', wait: 'text-run', late: 'text-late', none: 'text-ink' } as const;
+
 const STATUS: Record<string, string> = {
   succeeded: 'bg-pass-bar',
   failed: 'bg-fail-bar',
@@ -23,7 +25,7 @@ export function StudioNodeCard({ data, selected }: NodeProps<StudioNode>) {
   return (
     <div
       className={cn(
-        'eb-art-host rounded-xl border bg-pop text-left shadow-[0_6px_16px_rgba(2,6,23,.3)] transition-colors',
+        'eb-art-host relative rounded-xl border bg-pop text-left shadow-[0_6px_16px_rgba(2,6,23,.3)] transition-colors',
         (selected || status === 'running') && 'eb-art-play',
         issues.length ? 'border-fail-bar' : selected || status === 'running' ? 'border-primary-500' : 'border-line-strong',
       )}
@@ -44,9 +46,14 @@ export function StudioNodeCard({ data, selected }: NodeProps<StudioNode>) {
         <NodePicture type={spec.type} className="my-0.5" />
         <span className="flex h-[15px] min-w-0 items-center gap-1.5">
           {spec.type === 'model_ref' && <NodePlace alias={String(config.alias ?? '')} />}
-          <span className={cn('truncate font-mono text-[11px] leading-[15px]', result ? (result === 'FAIL' ? 'text-fail' : 'text-pass') : 'text-ink-muted')}>{result ?? nodeValue(spec.type, config)}</span>
+          <span className={cn('truncate font-mono text-[11px] leading-[15px]', result ? TONE[result.tone] : 'text-ink-muted')}>{result?.text ?? nodeValue(spec.type, config)}</span>
         </span>
       </div>
+      {result?.done !== undefined && (
+        <span aria-hidden className="absolute inset-x-3 bottom-1.5 h-1 overflow-hidden rounded-[3px] bg-track">
+          <span className="block h-1 rounded-[3px] bg-primary-500 transition-[width] duration-500" style={{ width: `${result.done * 100}%` }} />
+        </span>
+      )}
       {spec.inputs.map((port, index) => (
         <PortHandle key={`in-${port.name}`} kind="target" name={port.name} type={port.type} index={index} />
       ))}

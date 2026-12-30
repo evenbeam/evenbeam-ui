@@ -122,7 +122,7 @@ export function TeamInvites({ team }: { team: Team }) {
           <tbody>
             {active.map((invite) => (
               <tr key={invite.prefix}>
-                <Td title={invite.prefix}>{invite.role}</Td>
+                <Td title={invite.prefix}>{t(invite.role)}</Td>
                 <Td>{invite.project ? `${invite.project}: ${invite.project_role}` : '–'}</Td>
                 <Td>{t('{0} of {1}', invite.uses, invite.max_uses)}</Td>
                 <Td className="whitespace-nowrap">{formatDate(invite.expires_at)}</Td>

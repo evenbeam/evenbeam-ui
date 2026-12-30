@@ -11,6 +11,9 @@ export interface Fill {
   value: string;
 }
 
+/** The agent types whose gate is a straight line of nodes. */
+export const PLAIN = ['chat', 'extraction'];
+
 const SHOWN: [type: string, label: string][] = [
   ['dataset_loader', t('Dataset')],
   ['model_ref', t('Model')],
@@ -25,25 +28,40 @@ export class WorkflowStart {
 
   private constructor(private readonly suite: Suite) {}
 
-  /** False for the suites that need nodes outside the usual line, like retrieval or code review. */
+  /** False for the versions and suites that need nodes outside the usual line, like more steps, retrieval or code review. */
   static fits(version: Version, suite: Suite): boolean {
-    return !version.spec.rag && !suite.review;
+    return !version.spec.rag && !version.spec.steps?.length && !suite.review;
   }
 
   static ofVersion(version: Version, suite: Suite, settings?: GateSettingsView, datasets?: AgentDatasets): Workflow {
-    const { spec } = version;
-    const upload = datasets?.versions.find((item) => item.current && item.source !== 'suite');
-    const dataset = upload ? { ...WorkflowStart.dataset(suite), path: '', sha256: upload.sha256, name: upload.label.replace(/ v\d+$/, ''), version: String(upload.number) } : WorkflowStart.dataset(suite);
-    const params = spec.params ?? {};
-    const model = { alias: spec.model, model: '', temperature: params.temperature ?? 0, max_tokens: params.max_tokens ?? 512 };
-    const prompt = { name: spec.prompt.name, version: spec.prompt.version ?? '1', system: spec.prompt.system ?? '', template: spec.prompt.template };
-    const slug = version.ref.split('/').pop()!.split('@')[0];
+    const { slug, dataset, model, prompt } = WorkflowStart.values(version, suite, datasets);
     return new WorkflowStart(suite).build(`${slug}-gate`, dataset, model, prompt, settings);
   }
 
-  /** A suite without an agent: the caller gives a model and a prompt. */
-  static ofSuite(suite: Suite, model: Config, prompt: Config): Workflow {
-    return new WorkflowStart(suite).build(`${suite.name}-gate`, WorkflowStart.dataset(suite), model, prompt);
+  /** Only the questions, the model and the prompt of a version. The user builds the rest. */
+  static partsOf(version: Version, suite: Suite, datasets?: AgentDatasets): Workflow {
+    const { slug, dataset, model, prompt } = WorkflowStart.values(version, suite, datasets);
+    const nodes = [
+      { id: 'dataset', type: 'dataset_loader', config: dataset },
+      { id: 'model', type: 'model_ref', config: model },
+      { id: 'prompt', type: 'prompt_template', config: prompt },
+    ];
+    return { name: slug, nodes, edges: [] };
+  }
+
+  private static values(version: Version, suite: Suite, datasets?: AgentDatasets): { slug: string; dataset: Config; model: Config; prompt: Config } {
+    const { spec } = version;
+    const upload = datasets?.versions.find((item) => item.current);
+    const dataset = upload ? { ...WorkflowStart.dataset(suite), sha256: upload.sha256, name: upload.label.replace(/(@| v)\d+$/, ''), version: String(upload.number) } : WorkflowStart.dataset(suite);
+    const params = spec.params ?? {};
+    const model = { alias: spec.model, model: '', temperature: params.temperature ?? 0, max_tokens: params.max_tokens ?? 512 };
+    const prompt = { name: spec.prompt.name, version: spec.prompt.version ?? '1', system: spec.prompt.system ?? '', template: spec.prompt.template };
+    return { slug: version.ref.split('/').pop()!.split('@')[0], dataset, model, prompt };
+  }
+
+  /** A suite without an agent: the caller gives a dataset of the project, a model and a prompt. */
+  static ofSuite(suite: Suite, dataset: Config | undefined, model: Config, prompt: Config): Workflow {
+    return new WorkflowStart(suite).build(`${suite.name}-gate`, { ...WorkflowStart.dataset(suite), ...dataset }, model, prompt);
   }
 
   static fills(workflow: Workflow): Fill[] {
@@ -60,9 +78,10 @@ export class WorkflowStart {
     return { rates, p95: settings?.settings.p95_max_s ?? suite.checks.latency?.p95_max_s ?? null };
   }
 
+  /** The fields that the suite reads. The sample file of the suite stays out: its result says nothing about an agent. */
   private static dataset(suite: Suite): Config {
-    const { path, sha256, expected_field: expected, fields } = suite.dataset;
-    return { path, sha256: sha256 ?? null, name: '', version: '1', id_field: 'id', expected_field: expected ?? null, fields: fields ?? [] };
+    const { expected_field: expected, fields } = suite.dataset;
+    return { path: '', sha256: null, name: '', version: '1', id_field: 'id', expected_field: expected ?? null, fields: fields ?? [] };
   }
 
   private build(name: string, dataset: Config, model: Config, prompt: Config, settings?: GateSettingsView): Workflow {

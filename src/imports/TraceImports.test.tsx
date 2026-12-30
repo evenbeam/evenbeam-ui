@@ -101,7 +101,7 @@ describe('trace import', () => {
     await userEvent.selectOptions(within(form).getByLabelText('Check fields of'), 'tickets');
     await userEvent.click(within(form).getByRole('button', { name: 'Add 1 to dataset' }));
 
-    expect(await screen.findByText('1 rows added: version 1 of the dataset.')).toBeInTheDocument();
+    expect(await screen.findByText('1 row added: version 1 of the dataset.')).toBeInTheDocument();
     const accept = fetch.requests.find((request) => request.url.includes('/accept'))!;
     expect(await accept.clone().json()).toMatchObject({ candidate_ids: [1], new_dataset_name: 'from-traces', suite: 'tickets', dataset_id: null });
   });

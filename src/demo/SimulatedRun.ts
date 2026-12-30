@@ -15,7 +15,7 @@ export class SimulatedRun {
   private static readonly STEP_MS = 450;
   private static readonly ASK_MS = 16_000;
   /** The nodes that ask a model for each row. */
-  private static readonly ASKING = /^(generate|rag_benchmark|prompt_evaluate|model_judge|service_check|code_review|.*_set|memory_.*)$/;
+  private static readonly ASKING = /^(generate|agent_flow|rag_benchmark|prompt_evaluate|model_judge|service_check|code_review|.*_set|memory_.*)$/;
 
   private readonly started = Date.now();
   private readonly parts: Part[];
@@ -27,7 +27,7 @@ export class SimulatedRun {
   constructor(
     readonly id: string,
     readonly workflow: Workflow,
-    readonly about: Pick<Run, 'project' | 'workflow_id' | 'workflow_version'>,
+    readonly about: Pick<Run, 'project' | 'workflow_id' | 'workflow_version' | 'started_from'>,
     /** The figures that the run gives when it is done. */
     readonly figures: GateRun,
     readonly rows: number,

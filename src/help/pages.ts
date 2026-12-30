@@ -36,7 +36,7 @@ export const HELP: HelpFolder[] = [
         lead: t('You need one agent, one dataset and one gate. The page of the agent always shows the next step.'),
         sections: [
           [t('1. Register the agent'), t('Give a name and choose a type. The type chooses the checks: chat, extraction, rag or code.')],
-          [t('2. Make a version'), t('A version is a model plus a prompt. It never changes; an edit makes a new version.')],
+          [t('2. Make a version'), t('A version is a model plus a prompt. It never changes. An edit makes a new version.')],
           [t('3. Run the gate'), t('FAIL is normal at first. Open the gate, find the cause, correct it and make a new version.')],
           [t('4. Put it live'), t('After a PASS, make the version a candidate. A lead promotes it to production.')],
         ],
@@ -113,10 +113,10 @@ export const HELP: HelpFolder[] = [
         sections: [
           [t('Where the checks come from'), t('The type of the agent chooses a suite, and the suite is the list of checks. Open Suites to see each check and what makes it fail.')],
           [t('When a gate runs'), t('When a person presses Run gate, when CI calls it, and each night for the live versions.')],
-          [t('A gate that hangs'), t('Press Stop on its page. A stopped gate gives no verdict; an earlier verdict stays.')],
+          [t('A gate that hangs'), t('Press Stop on its page. A stopped gate gives no verdict. An earlier verdict stays.')],
           [t('The signs of the models'), t('Green: the model runs on this computer. Blue: it runs on your Ollama on another computer. Violet: it runs at a cloud provider, and the text leaves this computer.')],
-          [t('Tokens left'), t('The top bar shows what the project may still use today. An admin sets the limit in Projects. It is the limit of Evenbeam; a provider can have its own.')],
-          [t('Pause or stop'), t('Pause holds a run or a gate; Resume goes on with the same run and the answers it has. Stop ends it. After a stop, a new run can take over the answers.')],
+          [t('Tokens left'), t('The top bar shows what the project may still use today. An admin sets the limit in Projects. It is the limit of Evenbeam. A provider can have its own.')],
+          [t('Pause or stop'), t('Pause holds a run or a gate. Resume goes on with the same run and the answers it has. Stop ends it. After a stop, a new run can take over the answers.')],
         ],
         open: { to: '/suites', label: t('Open Suites') },
       },
@@ -135,6 +135,17 @@ export const HELP: HelpFolder[] = [
   {
     title: t('Build'),
     topics: [
+      {
+        id: 'steps',
+        title: t('Steps of an agent'),
+        lead: t('An agent can search documents or ask another model before it answers. The gate tests all steps together.'),
+        demo: 'nodes',
+        sections: [
+          [t('Use an earlier step'), t('Write the name of the step in braces. The output of that step goes there.')],
+          [t('Save as a version'), t('The flow is locked and becomes the next version of the agent. Then run its gate.')],
+        ],
+        open: { to: '/studio/flow', label: t('Open the agent flow') },
+      },
       {
         id: 'nodes',
         title: t('Nodes'),
@@ -163,7 +174,7 @@ export const HELP: HelpFolder[] = [
       {
         id: 'roles',
         title: t('Roles'),
-        lead: t('A person has a role in the team and a role in each project. A team lead is a lead in every project. The others need a role in a project; without one they see only its name.'),
+        lead: t('A person has a role in the team and a role in each project. A team lead is a lead in every project. The others need a role in a project. Without one they see only its name.'),
         demo: 'roles',
         sections: [
           [t('Admin'), t('An admin adds people and teams, controls the providers and reads the audit log.')],
@@ -175,7 +186,7 @@ export const HELP: HelpFolder[] = [
       {
         id: 'ci',
         title: t('CI and the API'),
-        lead: t('Run the same gate from GitHub Actions or any terminal. Exit code 0 is PASS; 1 is FAIL or NOT_ENOUGH_DATA.'),
+        lead: t('Run the same gate from GitHub Actions or any terminal. Exit code 0 is PASS. 1 is FAIL or NOT_ENOUGH_DATA.'),
         demo: 'ci',
         sections: [[t('What you need'), t('An API key from Access. Make one key for one project, with the role engineer.')]],
         open: { to: '/access', label: t('Open Access') },

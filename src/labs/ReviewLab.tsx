@@ -22,18 +22,10 @@ export const REVIEW_LAB: LabInfo = {
   api: lab,
 };
 
-const SAMPLE = `import sqlite3
-
-def get_user(name):
-    conn = sqlite3.connect('app.db')
-    q = f"SELECT * FROM users WHERE name = '{name}'"
-    return conn.execute(q).fetchall()
-`;
-
 const SEVERITY = { high: 'bg-fail-bg text-fail', medium: 'bg-warn/10 text-warn', low: 'bg-raised text-ink-muted' } as const;
 
 export function ReviewLab() {
-  const [code, setCode] = useState(SAMPLE);
+  const [code, setCode] = useState('');
   const [model, setModel] = useState('');
   const review = useMutation({
     mutationFn: () => lab.post<ReviewResult>('/review', { code_snippet: code, model: model || null }),
@@ -72,7 +64,7 @@ export function ReviewLab() {
           <Card>
             <CardHeader title={t('Steps')} />
             {!review.data ? (
-              <EmptyState title={review.isPending ? t('The analyzers and the model are working. A 3B model takes about 15 s.') : t('No review yet.')} />
+              <EmptyState title={review.isPending ? t('The analyzers and the model are working.') : t('No review yet.')} />
             ) : (
               <ul className="divide-y divide-line">
                 {review.data.steps.map((step) => (

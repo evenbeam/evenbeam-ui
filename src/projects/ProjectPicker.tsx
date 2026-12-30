@@ -1,9 +1,10 @@
 import { Check, ChevronDown, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useProjects } from '../api/queries';
 import { cn } from '../lib/utils';
 import { useProjectChoice } from './ProjectContext';
+import { PageOfProject } from './pageOfProject';
 import { ProjectSelection } from './selection';
 import { TokensLeft } from './TokensLeft';
 import { t } from '../i18n';
@@ -15,6 +16,8 @@ export function ProjectPicker() {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const panel = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   useEffect(() => {
     if (!open) return;
@@ -31,7 +34,7 @@ export function ProjectPicker() {
 
   const all = selected === ProjectSelection.ALL;
   const current = projects.data?.find((project) => project.slug === selected);
-  const label = all ? 'All projects' : (current?.name ?? selected ?? 'No project');
+  const label = all ? t('All projects') : (current?.name ?? selected ?? t('No project'));
   const term = search.trim().toLowerCase();
   // A project without a role of the user shows on the Projects page only.
   const shown = (projects.data ?? [])
@@ -40,6 +43,8 @@ export function ProjectPicker() {
     .sort((a, b) => Number(b.slug === term) - Number(a.slug === term));
   const choose = (project: string) => {
     select(project);
+    const list = project === selected ? null : PageOfProject.listFor(pathname);
+    if (list !== null) void navigate(list);
     setOpen(false);
     setSearch('');
   };

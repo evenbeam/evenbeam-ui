@@ -29,6 +29,7 @@ export function CheckTable({ summary }: { summary: GateSummary }) {
               <Td>
                 <p className="text-ink">{metricLabel(check.name)}</p>
                 <p className="text-xs text-ink-muted">{checkRule(check)}</p>
+                {check.kind !== 'paired' && Boolean(check.n_needed) && <p className="text-xs text-ink-muted">{t('Good so far, but not proven: about {0} questions would decide.', check.n_needed)}</p>}
                 {check.kind === 'paired' && check.difference !== null && check.difference !== undefined && (
                   <p className="text-xs text-ink-muted">
                     {t('Observed difference')} {(check.difference * 100).toFixed(1)} {t('points')}

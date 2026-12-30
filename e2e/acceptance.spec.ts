@@ -172,7 +172,7 @@ test.describe('stage 1 acceptance', () => {
     }
     const rates = Object.fromEntries(record.summary.rates.map((rate: { name: string; n: number }) => [rate.name, rate]));
     // The 50 snippets have 36 unsafe lines; a small set has its own count.
-    const lines = rows ? rows.reduce((sum, row) => sum + String(row.security_lines).split(',').filter(Boolean).length, 0) : 36;
+    const lines = rows.reduce((sum, row) => sum + String(row.security_lines).split(',').filter(Boolean).length, 0);
     expect(rates.security_recall.n).toBe(lines);
     await expect(page.getByText('Security recall').first()).toBeVisible();
     await expect(page.getByText('Finding precision').first()).toBeVisible();
@@ -183,7 +183,7 @@ test.describe('stage 1 acceptance', () => {
     await session.signIn(ADMIN, ADMIN_PASSWORD);
     const api = new Api(page.request, page);
     const gates: { id: number; summary: { latency: { ttft_n: number } | null } | null; resolved: unknown }[] = await api.get('/api/v1/gates?limit=50');
-    const gate = gates.find((item) => item.resolved && (item.summary?.latency?.ttft_n ?? 0) > 0);
+    const gate = gates.find((item) => JSON.stringify(item.resolved ?? '').includes(MODEL) && (item.summary?.latency?.ttft_n ?? 0) > 0);
     expect(gate, 'run demo.spec.ts first: it makes gates of this build').toBeTruthy();
 
     await page.goto(`/gates/${gate!.id}`);

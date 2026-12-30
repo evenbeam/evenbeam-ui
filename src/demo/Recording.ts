@@ -67,7 +67,7 @@ export class Recording {
     owner: null,
     description: t('Gates that ran on real models, played again.'),
     counts: { agents: 3, datasets: 0, corpora: 0, prompts: 0, workflows: 0 },
-    archived: false,
+    ask: [], archived: false,
     created_at: Recording.GATES[0].gate.created_at,
     member: true,
     role: 'lead',
@@ -209,6 +209,7 @@ export class Recording {
       baseline: null,
       run_id: `recorded-${id}`,
       created_by: 'lena',
+      own_data: true,
       reused: false,
       can_continue: false,
       changes: null,
@@ -259,6 +260,7 @@ export class Recording {
       return {
         ref,
         number: item.number,
+        label: '',
         stage: (decision?.stage as Stage | undefined) ?? 'dev',
         spec: item.spec,
         content_hash: item.gate.suite_hash,
@@ -297,7 +299,7 @@ export class Recording {
 
   private settings(agent: Agent): GateSettingsView {
     const own = agent.slug === 'support-bot';
-    return { ...DemoData.gateSettings(agent), ...(own ? { dataset: 'golden@1' } : {}) };
+    return { ...DemoData.gateSettings(agent), dataset: `${own ? 'golden' : `${agent.slug}-questions`}@1`, dataset_rows: this.rows(agent) };
   }
 
   private datasets(agent: Agent): AgentDatasets {
@@ -305,8 +307,8 @@ export class Recording {
     const { suite, dataset } = this.settings(agent);
     const own = agent.slug === 'support-bot';
     const sha256 = own ? Recording.source(7).gate.resolved!.dataset_sha256! : DemoData.builtIn.find((item) => item.path.endsWith(`/${suite}.jsonl`))!.sha256;
-    const version = { label: dataset, source: own ? 'uploaded' : 'suite', asset_id: null, number: 1, rows: this.rows(agent), sha256, current: true, gates: gates.length, last_gate_id: gates[0]?.id ?? null, last_verdict: gates[0]?.verdict ?? null, last_at: gates[0]?.created_at ?? null };
-    return { agent: agent.slug, project: Recording.PROJECT, suite, versions: [version] } as AgentDatasets;
+    const version = { label: dataset, source: 'uploaded', asset_id: null, number: 1, rows: this.rows(agent), sha256, current: true, gates: gates.length, last_gate_id: gates[0]?.id ?? null, last_verdict: gates[0]?.verdict ?? null, last_at: gates[0]?.created_at ?? null };
+    return { agent: agent.slug, project: Recording.PROJECT, suite, min_rows: this.settings(agent).min_rows, versions: [version] } as AgentDatasets;
   }
 }
 

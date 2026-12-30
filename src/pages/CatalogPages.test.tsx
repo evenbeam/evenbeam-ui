@@ -47,19 +47,6 @@ const VERSION_1 = {
 const GOLDEN = { id: 3, project: 'personal', kind: 'dataset', name: 'refund-golden', description: '', created_at: '2026-12-08T10:00:00Z', latest: VERSION_1, versions: 1 };
 
 describe('datasets', () => {
-  it('lists the built-in files with hash and suites and shows a sample', async () => {
-    stub()
-      .on('GET', '/api/v1/datasets', 200, [
-        { path: 'suites/chat.jsonl', items: 40, size_bytes: 10, sha256: 'abcdef0123456789'.padEnd(64, '0'), fields: ['question'], expected_field: 'label', suites: ['chat@1'] },
-      ])
-      .on('GET', '/api/v1/datasets/sample', 200, { path: 'suites/chat.jsonl', total: 40, rows: [{ id: 'refund-000', label: 'no' }] })
-      .install();
-    renderRoutes(routes, '/datasets?tab=built-in');
-    expect(await screen.findByText('chat@1')).toBeInTheDocument();
-    expect(screen.getByText('sha abcdef01…')).toBeInTheDocument();
-    expect(await screen.findByText(/refund-000/)).toBeInTheDocument();
-  });
-
   it('edits rows of a version and saves them as a new version', async () => {
     const fetch = new FetchStub()
       .on('GET', '/api/v1/me', 200, WRITER)
@@ -87,7 +74,7 @@ describe('datasets', () => {
 
     expect(await screen.findByText('Version 2 saved.')).toBeInTheDocument();
     const request = fetch.requests.find((item) => item.method === 'POST')!;
-    expect(await request.clone().json()).toEqual({ rows: [{ question: 'Refund after 10 days?', label: 'yes' }], note: 'drop a wrong row' });
+    expect(await request.clone().json()).toEqual({ rows: [{ question: 'Refund after 10 days?', label: 'yes' }], note: 'drop a wrong row', known_version: 1 });
   });
 
   it('refuses a row that is not a JSON object before it is saved', async () => {
@@ -218,25 +205,12 @@ describe('observability', () => {
   });
 });
 
-describe('getting started', () => {
-  it('ticks the steps from the data and links the next one', async () => {
-    window.localStorage.clear();
-    stub()
-      .on('GET', '/api/v1/teams', 200, [{ slug: 'support', name: 'Support', members: {} }])
-      .on('GET', '/api/v1/agents', 200, [])
-      .on('GET', '/api/v1/fleet', 200, [])
-      .on('GET', '/api/v1/gates', 200, [])
-      .install();
+describe('setup', () => {
+  it('names the next step in the header, without a card', async () => {
+    stub().on('GET', '/api/v1/agents', 200, []).on('GET', '/api/v1/fleet', 200, []).on('GET', '/api/v1/gates', 200, []).install();
     renderRoutes(routes, '/fleet');
-    // The header names the next step; the tour item of the ? menu opens the card.
     expect(await screen.findByRole('link', { name: 'next: register an agent' })).toHaveAttribute('href', '/agents');
-    expect(screen.queryByText('Getting started · 1 of 5 done')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Help' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Take the 5-step tour again' }));
-    expect(await screen.findByText('Getting started · 1 of 5 done')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /2\. Register an agent/ })).toHaveAttribute('href', '/agents');
-    expect(screen.getByRole('link', { name: /1\. Choose a project/ })).toHaveAttribute('href', '/projects');
-    expect(screen.getByRole('link', { name: 'register an agent' })).toBeInTheDocument();
+    expect(screen.queryByText(/Getting started/)).not.toBeInTheDocument();
   });
 });
 
@@ -251,11 +225,11 @@ describe('help', () => {
   it('lets the reader change the answers and see the verdict', async () => {
     stub().install();
     renderRoutes(routes, '/help/pass');
-    // 36 of 40 right clears the limit; five more wrong answers do not.
-    expect(await screen.findByText('36 of 40 right')).toBeInTheDocument();
+    // 71 of 75 right clears the limit; five more wrong answers do not.
+    expect(await screen.findByText('71 of 75 right')).toBeInTheDocument();
     expect(screen.getByText('PASS')).toBeInTheDocument();
     for (const number of [1, 2, 3, 6, 7]) await userEvent.click(screen.getByRole('button', { name: `Question ${number}` }));
-    expect(screen.getByText('31 of 40 right')).toBeInTheDocument();
+    expect(screen.getByText('66 of 75 right')).toBeInTheDocument();
     expect(screen.getByText('FAIL')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: '10 rows' }));
     expect(screen.getByText('NOT ENOUGH DATA')).toBeInTheDocument();

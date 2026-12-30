@@ -13,7 +13,7 @@ import { Page } from '../layout/AppShell';
 import { cn } from '../lib/utils';
 
 /** This share of the verdicts must be the same as the person's. */
-const ENOUGH = 5 / 6;
+const ENOUGH = 0.8;
 const QUESTION = 'Is the answer correct and does it name the reason? Answer yes or no.';
 
 /** Choose a judge model, prove that it says the same as a person, then use it in the gate (canvas: Judge). */
@@ -90,7 +90,7 @@ function JudgeForm({ agent, view }: { agent: Agent; view: GateSettingsView }) {
       {
         ...settings,
         judge: on ? { model: judge, question: question.trim(), min_ci_lower: low } : null,
-        judge_agreement: !on ? null : all ? { same, total: rows.length } : (settings.judge_agreement ?? null),
+        judge_agreement: !on ? null : all ? { same, total: rows.length, model: judge, question: question.trim() } : (settings.judge_agreement ?? null),
       },
       { onSuccess: () => toast(t('Gate settings saved. The next gate uses them.'), 'success'), onError: (error) => toast(error.message, 'error') },
     );

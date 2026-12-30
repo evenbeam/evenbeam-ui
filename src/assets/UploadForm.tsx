@@ -7,12 +7,19 @@ import { Button, Card, CardHeader, ErrorState, FileField, SelectField, TextField
 import { t } from '../i18n';
 
 const ACCEPT: Record<AssetKind, string> = {
-  dataset: '.jsonl',
-  corpus: '.pdf,.txt',
+  dataset: '.jsonl,.csv',
+  corpus: '.pdf,.docx,.txt',
 };
 
+interface UploadFormProps {
+  kind: AssetKind;
+  onCreated: (asset: AssetDetail) => void;
+  /** The agent that gets the questions: its gate says which fields a row needs. */
+  agent?: { slug: string; fields: string[] };
+}
+
 /** Uploads a new dataset (JSONL) or corpus (PDF/TXT) as version 1. */
-export function UploadForm({ kind, onCreated }: { kind: AssetKind; onCreated: (asset: AssetDetail) => void }) {
+export function UploadForm({ kind, onCreated, agent }: UploadFormProps) {
   const toast = useToast();
   const create = useCreateAsset();
   const suites = useSuites();
@@ -23,7 +30,7 @@ export function UploadForm({ kind, onCreated }: { kind: AssetKind; onCreated: (a
     event.preventDefault();
     if (!file) return;
     create.mutate(
-      { kind, name, file, suite: suite || undefined },
+      { kind, name, file, suite: agent ? undefined : suite || undefined, fields: agent?.fields },
       {
         onSuccess: (asset) => {
           toast(t('{0} v1 uploaded.', asset.name), 'success');
@@ -36,7 +43,7 @@ export function UploadForm({ kind, onCreated }: { kind: AssetKind; onCreated: (a
   };
   return (
     <Card>
-      <CardHeader title={kind === 'dataset' ? t('Upload a dataset') : t('Upload a corpus')} actions={<WritesTo />} />
+      <CardHeader title={agent ? t('Questions for {0}', agent.slug) : kind === 'dataset' ? t('Upload a dataset') : t('Upload a corpus')} actions={<WritesTo />} />
       <form onSubmit={submit} className="grid gap-4 p-4 sm:grid-cols-3">
         <TextField label={t('Name')} required value={name} onChange={(event) => setName(event.target.value)} hint={t('e.g. refund-golden')} />
         <FileField
@@ -44,14 +51,15 @@ export function UploadForm({ kind, onCreated }: { kind: AssetKind; onCreated: (a
           accept={ACCEPT[kind]}
           file={file}
           onFile={setFile}
-          hint={kind === 'dataset' ? t('JSONL: one JSON object per line, UTF-8, at most 10 MB.') : t('PDF or plain text, at most 10 MB.')}
+          hint={kind === 'dataset' ? t('CSV with the field names in the first line, or JSONL. UTF-8, at most 10 MB.') : t('PDF, Word (.docx) or plain text, at most 10 MB.')}
         />
-        {kind === 'dataset' && (
+        {agent && <p className="text-xs text-ink-muted sm:pt-7">{t('Each row needs {0}. After the upload you go back to {1}.', agent.fields.join(', '), agent.slug)}</p>}
+        {kind === 'dataset' && !agent && (
           <SelectField
-            label={t('Check for suite')}
+            label={t('Check for suite (optional)')}
             value={suite}
             onChange={(event) => setSuite(event.target.value)}
-            hint={t('Every row must have the fields of this suite.')}
+            hint={suite ? t('Every row must have the fields of this suite.') : t('Without a check, a missing field shows only when an agent takes the file.')}
           >
             <option value="">{t('(no check)')}</option>
             {suites.data?.map((name) => (

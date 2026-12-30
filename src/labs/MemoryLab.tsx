@@ -36,7 +36,7 @@ export function MemoryLab() {
   const [model, setModel] = useState('');
   const [session, setSession] = useState(newSession);
   const [turns, setTurns] = useState<Turn[]>([]);
-  const [message, setMessage] = useState('My name is Elif and I live in Izmir.');
+  const [message, setMessage] = useState('');
 
   const chat = useMutation({
     mutationFn: (text: string) => lab.post<ChatReply>('/chat', { message: text, session_id: session, model: model || null }),

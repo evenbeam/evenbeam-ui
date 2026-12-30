@@ -145,5 +145,5 @@ function ProjectRoles({ team, member }: { team: string; member: string }) {
 function ProjectRoleOf({ project, member }: { project: Project; member: string }) {
   const members = useProjectMembers(project.slug);
   const role = members.data?.find((item) => item.username === member)?.role;
-  return role ? <span>{`${project.name}: ${role}`}</span> : null;
+  return role ? <span>{`${project.name}: ${t(role)}`}</span> : null;
 }

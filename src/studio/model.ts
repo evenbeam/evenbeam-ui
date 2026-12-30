@@ -1,5 +1,6 @@
 import type { Edge, Node } from '@xyflow/react';
 import type { NodeDescription, ValidationIssue } from '../api/types';
+import type { NodeResult } from './nodeResult';
 
 /** The data of one node on the canvas. */
 export interface StudioNodeData extends Record<string, unknown> {
@@ -8,8 +9,8 @@ export interface StudioNodeData extends Record<string, unknown> {
   /** Status in the run that the canvas shows, if any. */
   status?: string;
   issues: ValidationIssue[];
-  /** What it gave in that run. */
-  result?: string;
+  /** What it gave in that run, or how far it is. */
+  result?: NodeResult;
   /** No other node reads its result. */
   unused?: boolean;
 }

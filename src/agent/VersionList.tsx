@@ -22,6 +22,7 @@ export function VersionList({ versions, selected, onChoose }: { versions: Versio
               )}
             >
               <Mono className="w-8 font-semibold text-strong">v{version.number}</Mono>
+              {version.label && <span className="max-w-40 truncate font-semibold text-strong">{version.label}</span>}
               <span className="flex min-w-48 flex-1 flex-col gap-0.5">
                 <span className="flex min-w-0 items-center gap-1.5 text-[13px]">
                   <VersionPlace version={version} />

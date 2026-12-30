@@ -35,7 +35,7 @@ export function UsageCard({ latency, usage }: { latency?: LatencySummary | null;
             value={latency.ttft_p50 != null && latency.ttft_p95 != null ? `${formatSeconds(latency.ttft_p50)} / ${formatSeconds(latency.ttft_p95)}` : '—'}
           />
           <Figure label={t('Output tokens per second')} value={latency.tokens_per_s != null ? latency.tokens_per_s.toFixed(1) : '—'} />
-          <Figure label={t('Cost')} value={usage?.cost != null ? formatCost(usage.cost) : 'no price set'} />
+          <Figure label={t('Cost')} value={usage?.cost != null ? formatCost(usage.cost) : t('no price set')} />
         </dl>
       )}
       {usage && (

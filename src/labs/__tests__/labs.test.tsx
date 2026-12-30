@@ -7,7 +7,10 @@ import { RagLab } from '../RagLab';
 import { ReviewLab } from '../ReviewLab';
 import { SchemaLab } from '../SchemaLab';
 import { parseNumbers } from '../format';
+import type { Suite } from '../../api/types';
+import { LineDiff } from '../LineDiff';
 import { SchemaChecker } from '../schemaCheck';
+import { SchemaSuite } from '../SchemaSuite';
 import { ME } from '../../test/fixtures';
 
 const MODELS = { models: ['llama3.2:3b'], reachable: true };
@@ -21,13 +24,20 @@ function lastBody(fetch: FetchStub, path: string): Promise<Record<string, unknow
   return request.clone().json();
 }
 
+const CODE = "import sqlite3\nprint('x')";
+
 describe('lab shell', () => {
-  it('links the API docs and the Studio node', async () => {
-    stub().on('POST', '/api/v1/labs/review/review', 200, {}).install();
+  it('opens the lab as a Studio node', () => {
+    stub().install();
     renderRoutes([{ path: '/', element: <ReviewLab /> }], '/');
-    expect(screen.getByRole('link', { name: /API docs/ })).toHaveAttribute('href', 'http://localhost:8005/docs');
     expect(screen.getByRole('link', { name: /Open as Studio node/ })).toHaveAttribute('href', '/studio?add=code_review');
-    expect(screen.getByText('LAB_ONLY=review')).toBeInTheDocument();
+  });
+
+  it('has no run button for a user who may only look', async () => {
+    stub().on('GET', '/api/v1/me', 200, { ...ME, roles: { support: 'viewer' }, permissions: { support: ['agent.read'] } }).install();
+    renderRoutes([{ path: '/', element: <ReviewLab /> }], '/');
+    expect(await screen.findByText('READ ONLY')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Run review/ })).not.toBeInTheDocument();
   });
 });
 
@@ -49,6 +59,7 @@ describe('review lab', () => {
     renderRoutes([{ path: '/', element: <ReviewLab /> }], '/');
     await screen.findByRole('option', { name: 'llama3.2:3b' });
     await userEvent.selectOptions(screen.getByLabelText('Model'), 'llama3.2:3b');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Source' }), CODE);
     await userEvent.click(screen.getByRole('button', { name: /Run review/ }));
 
     const row = (await screen.findByText(/Possible SQL injection/)).closest('tr')!;
@@ -64,74 +75,78 @@ describe('review lab', () => {
 
   it('says so when the lab does not answer', async () => {
     stub().install();
+    const answer = globalThis.fetch;
     vi.stubGlobal('fetch', async (input: Request) => {
       if (new URL(input.url).pathname.startsWith('/api/v1/labs/review')) throw new TypeError('Failed to fetch');
-      return new Response(JSON.stringify(MODELS), { status: 200 });
+      return answer(input);
     });
     renderRoutes([{ path: '/', element: <ReviewLab /> }], '/');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Source' }), CODE);
     await userEvent.click(screen.getByRole('button', { name: /Run review/ }));
-    expect(await screen.findByText(/does not answer\. Is it running\?/)).toBeInTheDocument();
+    expect(await screen.findByText(/does not answer\. Try again in a minute/)).toBeInTheDocument();
   });
 });
 
 describe('prompt lab', () => {
-  const VERSIONS = [
-    { version: 'v1', name: 'support_agent', description: '', input_variables: ['context', 'question'], template: 'A {context} {question}', source: 'builtin' },
-    { version: 'v2', name: 'support_agent', description: '', input_variables: ['context', 'question'], template: 'B {context} {question}', source: 'builtin' },
-  ];
+  const version = (number: number, template: string) => ({ number, system: '', template, variables: ['context', 'question'], content_hash: `h${number}`, note: '', created_by: 'lead', created_at: '2026-12-08T10:00:00Z' });
+  const PROMPT = { id: 7, project: 'support', name: 'refund-answer', description: '', created_at: '2026-12-08T10:00:00Z', versions: 2, latest: version(2, 'B {context} {question}') };
 
-  it('runs the stored version five times and shows how many outputs match', async () => {
-    const fetch = stub()
-      .on('GET', '/api/v1/labs/prompt/prompts', 200, VERSIONS)
+  function prompts(): FetchStub {
+    return stub()
+      .on('GET', '/api/v1/prompts', 200, [PROMPT])
+      .on('GET', '/api/v1/prompts/7', 200, { ...PROMPT, history: [version(2, 'B {context} {question}'), version(1, 'A {context} {question}')] })
       .on('GET', '/api/v1/labs/prompt/leaderboard', 200, [])
-      .on('GET', '/api/v1/labs/prompt/diff', 200, { base: 'v1', head: 'v2', lines: [{ op: '-', text: 'A' }, { op: '+', text: 'B' }] })
-      .on('POST', '/api/v1/labs/prompt/run', 200, { outputs: ['No.', 'No.', 'No.', 'No.', 'Yes.'], identical: 4, latency_p50_s: 0.71, model: 'llama3.2:3b' });
+      .on('GET', '/api/v1/assets', 200, [{ id: 3, project: 'support', kind: 'dataset', name: 'golden', description: '', created_at: '', latest: { number: 1 }, versions: 1 }])
+      .on('GET', '/api/v1/assets/3/versions/1/rows', 200, { total: 2, rows: [{ context: 'c', question: 'q', label: 'x' }, { question: 'no context' }] });
+  }
+
+  async function fill(): Promise<void> {
+    await userEvent.type(await screen.findByLabelText('Context'), 'policy');
+    await userEvent.type(screen.getByLabelText('Question'), 'how long?');
+  }
+
+  it('starts empty and runs a saved prompt five times', async () => {
+    const fetch = prompts().on('POST', '/api/v1/labs/prompt/run', 200, { outputs: ['No.', 'No.', 'No.', 'No.', 'Yes.'], identical: 4, latency_p50_s: 0.71, model: 'llama3.2:3b' });
     fetch.install();
     renderRoutes([{ path: '/', element: <PromptLab /> }], '/');
-
-    await userEvent.click(await screen.findByRole('button', { name: /Run 5×/ }));
+    expect(await screen.findByLabelText('Context')).toHaveValue('');
+    expect(screen.getByRole('button', { name: /Run 5×/ })).toBeDisabled();
+    await fill();
+    await userEvent.click(screen.getByRole('button', { name: /Run 5×/ }));
     expect(await screen.findByText('4 / 5 identical')).toBeInTheDocument();
-    expect(await lastBody(fetch, '/api/v1/labs/prompt/run')).toMatchObject({ version: 'v2', repeats: 5 });
-    expect(screen.getByText('No scores yet.')).toBeInTheDocument();
-    expect(await screen.findByText('+ B')).toBeInTheDocument();
+    expect(await lastBody(fetch, '/api/v1/labs/prompt/run')).toMatchObject({ template: 'B {context} {question}', repeats: 5 });
+    // The two saved versions, line by line.
+    expect(await screen.findByText('- A {context} {question}')).toBeInTheDocument();
+    expect(screen.getByText('+ B {context} {question}')).toBeInTheDocument();
   });
 
-  it('runs an edited template as text and saves it to the prompt store', async () => {
-    const saved = {
-      id: 7,
-      project: 'personal',
-      name: 'rag-answer',
-      description: '',
-      created_at: '2026-12-08T10:00:00Z',
-      versions: 1,
-      latest: { number: 1, system: '', template: 'B {context} {question} Be short.', variables: ['context', 'question'], content_hash: 'h', note: '', created_by: 'admin', created_at: '2026-12-08T10:00:00Z' },
-    };
-    const fetch = stub()
-      .on('GET', '/api/v1/labs/prompt/prompts', 200, VERSIONS)
-      .on('GET', '/api/v1/labs/prompt/leaderboard', 200, [])
-      .on('GET', '/api/v1/labs/prompt/diff', 200, { base: 'v1', head: 'v2', lines: [] })
-      .on('POST', '/api/v1/labs/prompt/run', 200, { outputs: ['x'], identical: 1, latency_p50_s: 0.5, model: 'm' })
-      .on('GET', '/api/v1/prompts', 200, [])
-      .on('POST', '/api/v1/prompts', 201, { ...saved, history: [saved.latest] });
+  it('scores with the rows of a dataset that have both fields', async () => {
+    const fetch = prompts().on('POST', '/api/v1/labs/prompt/evaluate', 200, {});
     fetch.install();
     renderRoutes([{ path: '/', element: <PromptLab /> }], '/');
-    const template = await screen.findByLabelText('Template');
-    await userEvent.type(template, ' Be short.');
-    await userEvent.click(screen.getByRole('button', { name: /Run once/ }));
-    await screen.findByText('1 / 1 identical');
-    const body = await lastBody(fetch, '/api/v1/labs/prompt/run');
-    expect(body.version).toBeUndefined();
-    expect(body.template).toBe('B {context} {question} Be short.');
+    const score = await screen.findByRole('button', { name: /Score with a dataset/ });
+    expect(score).toBeDisabled();
+    await screen.findByRole('option', { name: 'golden' });
+    await userEvent.selectOptions(screen.getByLabelText('Dataset for the score'), 'golden');
+    await screen.findByText('1 question, each one with a judge model');
+    await userEvent.click(score);
+    expect(await lastBody(fetch, '/api/v1/labs/prompt/evaluate')).toMatchObject({ prompt_version: 'refund-answer@v2', questions: [{ context: 'c', question: 'q' }] });
+  });
+});
 
-    await userEvent.click(screen.getByRole('button', { name: /Save to Prompts/ }));
-    expect(await screen.findByText(/Saved as rag-answer v1 in Prompts/)).toBeInTheDocument();
-    const post = fetch.requests.find((request) => request.method === 'POST' && new URL(request.url).pathname === '/api/v1/prompts')!;
-    expect(await post.clone().json()).toMatchObject({ name: 'rag-answer', template: 'B {context} {question} Be short.' });
-    expect(fetch.requests.some((request) => request.method === 'POST' && new URL(request.url).pathname === '/api/v1/labs/prompt/prompts')).toBe(false);
+describe('LineDiff', () => {
+  it('keeps the common lines', () => {
+    expect(LineDiff.of('a\nb\nc', 'a\nx\nc\nd').map((line) => line.op + line.text)).toEqual([' a', '-b', '+x', ' c', '+d']);
   });
 });
 
 describe('schema lab', () => {
+  async function addPriority(): Promise<void> {
+    await userEvent.type(screen.getByLabelText('Field name'), 'priority');
+    await userEvent.selectOptions(screen.getByLabelText('Field type'), 'enum');
+    await userEvent.type(screen.getByLabelText('Allowed values'), 'low, medium, high');
+  }
+
   it('extracts with the built schema and checks the output against it', async () => {
     const fetch = stub().on('POST', '/api/v1/labs/schema/extract', 200, {
       extracted_data: { customer: 'Dana Kim', priority: 'urgent', order_id: 'ORD-88213' },
@@ -140,6 +155,8 @@ describe('schema lab', () => {
     });
     fetch.install();
     renderRoutes([{ path: '/', element: <SchemaLab /> }], '/');
+    await addPriority();
+    await userEvent.type(screen.getByLabelText('Input text'), 'It is urgent.');
     await userEvent.click(screen.getByRole('button', { name: /Extract/ }));
 
     expect(await screen.findByText('Wrong or missing: priority')).toBeInTheDocument();
@@ -163,9 +180,17 @@ describe('schema lab', () => {
       })
       .install();
     renderRoutes([{ path: '/', element: <SchemaLab /> }], '/');
+    await addPriority();
     await userEvent.click(screen.getByRole('button', { name: /Empty-input probe/ }));
     expect(await screen.findByText('50.0% [9.5, 90.5]')).toBeInTheDocument();
     expect(screen.getByText('invents data')).toBeInTheDocument();
+  });
+
+  it('gives a test suite with the schema', () => {
+    const base = { name: 'extraction', description: 'x', dataset: { path: 'p', fields: ['text'], expected_field: 'category' }, checks: { enum_valid: { min_ci_lower: 0.8 }, match: { min_ci_lower: 0.7 } }, scorer: { name: 'json_field', field: 'category' } } as unknown as Suite;
+    const suite = new SchemaSuite([{ name: 'city', type: 'string', description: 'Where', required: true }]).from(base, 'cities', 'city');
+    expect(suite).toMatchObject({ name: 'cities', dataset: { expected_field: 'city', fields: ['text'] }, scorer: { field: 'city' }, json_schema: { type: 'object', required: ['city'], properties: { city: { type: 'string', description: 'Where' } } } });
+    expect(suite.checks.enum_valid).toBeUndefined();
   });
 
   it('checks types and allowed values', () => {
@@ -185,6 +210,7 @@ describe('memory lab', () => {
       .on('POST', '/api/v1/labs/memory/feedback', 200, { id: 1, session_id: 's', rating: 1 });
     fetch.install();
     renderRoutes([{ path: '/', element: <MemoryLab /> }], '/');
+    await userEvent.type(screen.getByLabelText('Message'), 'My name is Elif and I live in Izmir.');
     await userEvent.click(screen.getByRole('button', { name: /Send/ }));
 
     expect(await screen.findByText('Nice to meet you, Elif.')).toBeInTheDocument();
@@ -194,7 +220,7 @@ describe('memory lab', () => {
   });
 
   it('adds turns marked wrong to a dataset as a new version', async () => {
-    const writer = { ...ME, permissions: { support: [...ME.permissions.support, 'asset.write'] } };
+    const writer = { ...ME, permissions: { support: [...ME.permissions.support, 'asset.write', 'lab.use'] } };
     const golden = { id: 4, project: 'personal', kind: 'dataset', name: 'memory-golden', description: '', created_at: '', latest: { number: 2 }, versions: 2 };
     const fetch = stub()
       .on('GET', '/api/v1/me', 200, writer)
@@ -204,6 +230,7 @@ describe('memory lab', () => {
       .on('POST', '/api/v1/assets/4/rows:append', 201, { number: 3, rows: 5, created: true });
     fetch.install();
     renderRoutes([{ path: '/', element: <MemoryLab /> }], '/');
+    await userEvent.type(screen.getByLabelText('Message'), 'My name is Elif and I live in Izmir.');
     await userEvent.click(screen.getByRole('button', { name: /Send/ }));
     await userEvent.click(await screen.findByRole('button', { name: /Wrong/ }));
     await userEvent.selectOptions(await screen.findByLabelText('Dataset'), 'memory-golden · v2');
@@ -262,11 +289,13 @@ describe('rag lab', () => {
       quality,
       pareto,
     });
-    const fetch = stub().on('POST', '/api/v1/labs/rag/benchmark', 200, { experiment_name: 'x', best_run: 'chunk_400', results: [row(200, 0.7, false), row(400, 0.9, true)] });
+    const fetch = stub().on('POST', '/api/v1/labs/rag/benchmark', 200, { experiment_name: 'x', best_run: 'chunk_400', results: [row(200, 0.7, false), row(400, 0.9, true)], failed: { 'big:70b': 'the model does not exist. Choose another model' } });
     fetch.install();
     renderRoutes([{ path: '/', element: <RagLab /> }], '/');
     const run = screen.getByRole('button', { name: /Run grid · 2 configs/ });
     expect(run).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Knowledge text'), 'Refunds take 5 days.');
+    await userEvent.type(screen.getByLabelText(/Test questions/), 'How long?');
     await screen.findAllByRole('option', { name: 'llama3.2:3b' });
     await userEvent.selectOptions(screen.getByLabelText('Model'), 'llama3.2:3b');
     await userEvent.selectOptions(screen.getByLabelText('Judge model'), 'llama3.2:3b');
@@ -281,6 +310,8 @@ describe('rag lab', () => {
       models: ['llama3.2:3b'],
       judge_model: 'llama3.2:3b',
     });
+    // One model that did not finish does not hide the others.
+    expect(screen.getByText('big:70b did not finish: The model does not exist. Choose another model.')).toBeInTheDocument();
     // The judge has its own time and tokens.
     expect(screen.getAllByText(/0\.50 s \/ 0\.90 s · 1,240/)).toHaveLength(2);
   });
