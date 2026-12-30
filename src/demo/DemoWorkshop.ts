@@ -284,7 +284,7 @@ export class DemoWorkshop {
     const saved = DemoData.workflows().find((item) => item.history.some((version) => version.id === body.workflow_version_id));
     const number = saved?.history.find((version) => version.id === body.workflow_version_id)?.number;
     const dataset = config('dataset_loader') as { sha256?: string | null; path?: string };
-    const rows = DemoData.assets.flatMap((asset) => asset.history).find((version) => version.sha256 === dataset.sha256)?.rows ?? DemoData.builtIn.find((item) => item.path === dataset.path)?.items ?? 40;
+    const rows = DemoData.assets.flatMap((asset) => asset.history).find((version) => version.sha256 === dataset.sha256)?.rows ?? DemoData.builtIn.find((item) => item.path === dataset.path)?.items ?? 75;
     const scorers = workflow.nodes.filter((node) => /scorer|judge|determinism|schema_check|service_check/.test(node.type));
     const rates = Object.keys(gate.rates ?? {}).length ? gate.rates! : Object.fromEntries(scorers.map((node) => [({ schema_check: 'json_valid', determinism_check: 'determinism', model_judge: 'judge', service_check: 'service', findings_scorer: 'security_recall' } as Record<string, string>)[node.type] ?? 'match', 0.7]));
     const prompt = config('prompt_template') as unknown as VersionSpec['prompt'];
@@ -359,7 +359,7 @@ export class DemoWorkshop {
 
   private rowsOf(slug: string): number {
     const asset = DemoData.assets.find((item) => item.id === DemoData.agentAssets.get(slug));
-    return asset?.latest?.rows ?? 40;
+    return asset?.latest?.rows ?? 75;
   }
 
   private version(number: number, rows: Body[] | null, note: string, size: number): AssetVersion {

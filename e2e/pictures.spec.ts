@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
+import { DemoSession } from './DemoSession';
 
 /**
  * Pictures and a video of the UI for a release: the pages of the demo build
@@ -41,12 +42,28 @@ async function settle(page: Page): Promise<void> {
   await page.waitForTimeout(600);
 }
 
+/** An agent that searches its documents and answers one question. */
+async function fillFlow(page: Page): Promise<void> {
+  await new DemoSession(page).selectModel('llama3.2:3b');
+  await page.getByRole('button', { name: 'Add a step here' }).first().click();
+  await page.getByRole('group', { name: 'Add a step here' }).getByRole('button', { name: 'Document search' }).click();
+  await page.getByLabel('Documents').selectOption({ index: 1 });
+  await page.waitForTimeout(800);
+  await page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: /^Model/ }).click();
+  await page.getByLabel('Prompt', { exact: true }).fill('Policy:\n{search}\n\nQuestion: {question}\nAnswer with yes or no only.');
+  await page.getByLabel('question', { exact: true }).fill('I cancel on day 3 after 20 API calls. Do I get a full refund?');
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: 'Try', exact: true }).click();
+  await expect(page.getByText(/^\d+ pieces?:/).first()).toBeVisible();
+}
+
 for (const [name, address] of PAGES) {
   test(`picture ${name}`, async ({ page }) => {
     await openDemo(page);
     await page.goto(address);
     await settle(page);
     test.skip(await page.getByText(/page not found|does not exist/i).first().isVisible(), `This version has no ${address}.`);
+    if (name === 'flow') await fillFlow(page);
     await page.screenshot({ path: path.join(OUT, `${name}.png`) });
   });
 }
@@ -61,11 +78,8 @@ test('walk from the agent to its gate', async ({ page }) => {
   await page.goto('/studio/flow');
   await settle(page);
   await look(1500);
-  const attempt = page.getByRole('button', { name: 'Try', exact: true });
-  if (await attempt.isEnabled()) {
-    await attempt.click();
-    await look(4000);
-  }
+  await fillFlow(page);
+  await look(3000);
   await page.goto(`${AGENT}?v=2&tab=gates`);
   await settle(page);
   await look(1200);

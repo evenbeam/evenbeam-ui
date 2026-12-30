@@ -229,7 +229,7 @@ export class DemoApi {
       a: first,
       b: second,
       duration_s: [seconds(first), seconds(second)],
-      metrics: [{ metric: 'match', node_id: 'match', a: { value: 0.95, lower: 0.835, upper: 0.986, n: 40 }, b: { value: 0.925, lower: 0.801, upper: 0.974, n: 40 } }],
+      metrics: [{ metric: 'match', node_id: 'match', a: { value: 0.947, lower: 0.871, upper: 0.979, n: 75 }, b: { value: 0.933, lower: 0.853, upper: 0.971, n: 75 } }],
       only_a: [],
       only_b: [],
       settings: [{ node_id: 'model', field: 'alias', a: 'llama3.2:3b', b: 'llama3.2:1b' }],

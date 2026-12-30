@@ -170,13 +170,13 @@ export class DemoData {
   // Gates -------------------------------------------------------------
 
   static readonly gates: GateRun[] = [
-    DemoData.gate(7, 'code-reviewer', 1, 'code@1', 'ci', 'can', 10, [DemoData.rate('security_recall', 41, 50), DemoData.rate('finding_precision', 39, 50)], [0.6, 0.6], { p50: 18.2, p95: 41.5 }),
-    DemoData.gate(6, 'refund-bot', 3, 'chat@1', 'manual', 'can', 4, [DemoData.rate('match', 25, 40), DemoData.rate('determinism', 37, 40)], [0.7, 0.8], { p50: 0.38, p95: 0.91 }, 'support/refund-bot@v1'),
+    DemoData.gate(7, 'code-reviewer', 1, 'code@1', 'ci', 'can', 10, [DemoData.rate('security_recall', 36, 42), DemoData.rate('finding_precision', 36, 45)], [0.6, 0.6], { p50: 18.2, p95: 41.5 }),
+    DemoData.gate(6, 'refund-bot', 3, 'chat@1', 'manual', 'can', 4, [DemoData.rate('match', 47, 75), DemoData.rate('determinism', 70, 75)], [0.7, 0.8], { p50: 0.38, p95: 0.91 }, 'support/refund-bot@v1'),
     DemoData.gate(5, 'ticket-triage', 2, 'extraction@1', 'nightly', null, 19, [DemoData.rate('json_valid', 18, 18), DemoData.rate('schema_valid', 17, 18), DemoData.rate('match', 15, 18)], [0.9, 0.85, 0.7], { p50: 0.72, p95: 1.6 }),
-    DemoData.gate(4, 'refund-bot', 2, 'chat@1', 'manual', 'lena', 29, [DemoData.rate('match', 38, 40), DemoData.rate('determinism', 40, 40)], [0.7, 0.8], { p50: 0.41, p95: 0.88 }, 'support/refund-bot@v1'),
-    DemoData.gate(3, 'docs-qa', 1, 'rag@1', 'manual', 'ece', 47, [DemoData.rate('match', 27, 40)], [0.7], { p50: 1.9, p95: 4.2 }),
-    DemoData.gate(2, 'ticket-triage', 1, 'extraction@1', 'ci', 'can', 24 * 6 - 1, [DemoData.rate('json_valid', 40, 40), DemoData.rate('schema_valid', 39, 40), DemoData.rate('match', 36, 40)], [0.9, 0.85, 0.7], { p50: 0.66, p95: 1.4 }),
-    DemoData.gate(1, 'refund-bot', 1, 'chat@1', 'manual', 'lena', 24 * 9 - 1, [DemoData.rate('match', 37, 40), DemoData.rate('determinism', 39, 40)], [0.7, 0.8], { p50: 0.82, p95: 1.7 }),
+    DemoData.gate(4, 'refund-bot', 2, 'chat@1', 'manual', 'lena', 29, [DemoData.rate('match', 71, 75), DemoData.rate('determinism', 75, 75)], [0.7, 0.8], { p50: 0.41, p95: 0.88 }, 'support/refund-bot@v1'),
+    DemoData.gate(3, 'docs-qa', 1, 'rag@1', 'manual', 'ece', 47, [DemoData.rate('match', 50, 75)], [0.7], { p50: 1.9, p95: 4.2 }),
+    DemoData.gate(2, 'ticket-triage', 1, 'extraction@1', 'ci', 'can', 24 * 6 - 1, [DemoData.rate('json_valid', 75, 75), DemoData.rate('schema_valid', 73, 75), DemoData.rate('match', 68, 75)], [0.9, 0.85, 0.7], { p50: 0.66, p95: 1.4 }),
+    DemoData.gate(1, 'refund-bot', 1, 'chat@1', 'manual', 'lena', 24 * 9 - 1, [DemoData.rate('match', 70, 75), DemoData.rate('determinism', 73, 75)], [0.7, 0.8], { p50: 0.82, p95: 1.7 }),
   ];
 
   /** The dataset that each gate read. */
@@ -344,13 +344,13 @@ export class DemoData {
 
   static readonly assets: AssetDetail[] = [
     DemoData.asset(1, 'refund-golden', 'dataset', 'Refund questions with the policy answer (yes / no).', [
-      DemoData.assetVersion(1, 30, ['question', 'label'], 'First 30 questions from tickets', 24 * 12, []),
-      DemoData.assetVersion(2, 40, ['question', 'label'], 'Ten edge cases: day 14 and exactly 500 calls', 24 * 4, ['support/refund-bot@v2']),
+      DemoData.assetVersion(1, 60, ['question', 'label'], 'First 60 questions from tickets', 24 * 12, []),
+      DemoData.assetVersion(2, 75, ['question', 'label'], 'Fifteen edge cases: day 14 and exactly 500 calls', 24 * 4, ['support/refund-bot@v2']),
     ], 2),
     DemoData.asset(2, 'triage-tickets', 'dataset', 'Tickets with the expected category.', [DemoData.assetVersion(1, 18, ['text', 'category'], 'From the trace import of last week', 24 * 2, ['support/ticket-triage@v2'])], null),
     DemoData.asset(3, 'help-center', 'corpus', 'Help-center articles of the product (PDF).', [DemoData.assetVersion(1, null, [], 'Export of 2026-12', 24 * 3, ['support/docs-qa@v1'])], null),
-    DemoData.asset(4, 'help-questions', 'dataset', 'Questions about the product, with the text that answers them.', [DemoData.assetVersion(1, 40, ['context', 'question', 'answer'], 'Questions from the help desk', 24 * 3, ['support/docs-qa@v1'], 4)], null),
-    DemoData.asset(5, 'review-cases', 'dataset', 'Code of earlier reviews, with the lines that were unsafe.', [DemoData.assetVersion(1, 50, ['code', 'security_lines'], 'Pull requests of the last year', 24 * 2, ['support/code-reviewer@v1'], 5)], null),
+    DemoData.asset(4, 'help-questions', 'dataset', 'Questions about the product, with the text that answers them.', [DemoData.assetVersion(1, 75, ['context', 'question', 'answer'], 'Questions from the help desk', 24 * 3, ['support/docs-qa@v1'], 4)], null),
+    DemoData.asset(5, 'review-cases', 'dataset', 'Code of earlier reviews, with the lines that were unsafe.', [DemoData.assetVersion(1, 60, ['code', 'security_lines'], 'Pull requests of the last year', 24 * 2, ['support/code-reviewer@v1'], 5)], null),
   ];
 
   private static asset(id: number, name: string, kind: 'dataset' | 'corpus', description: string, history: AssetVersion[], official: number | null): AssetDetail {
@@ -562,7 +562,7 @@ export class DemoData {
         error_type: failed && index === 3 ? 'ModelNotFound' : null,
         error_message: failed && index === 3 ? 'the model llama3.2:1b is not on the gateway' : null,
       })),
-      usage: { prompt_tokens: 14_200, completion_tokens: 2_310, cost: null, models: [{ model: 'llama3.2:3b', provider: 'ollama', calls: 80, prompt_tokens: 14_200, completion_tokens: 2_310 }] },
+      usage: { prompt_tokens: 14_200, completion_tokens: 2_310, cost: null, models: [{ model: 'llama3.2:3b', provider: 'ollama', calls: 150, prompt_tokens: 14_200, completion_tokens: 2_310 }] },
     };
   }
 

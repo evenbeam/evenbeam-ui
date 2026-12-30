@@ -245,7 +245,7 @@
       "config_schema": {
         "$defs": {
           "ScorerConfig": {
-            "description": "Scorer choice and its options.\n\n- ``contains``: the expected output occurs in the answer (case-insensitive).\n- ``exact``: the answer equals the expected output after trimming\n  whitespace (case-insensitive).\n- ``label_set``: the expected label occurs in the answer and no other\n  label from ``labels`` occurs (case-insensitive, whole words).\n- ``regex``: ``pattern`` matches the answer. If ``pattern`` is empty,\n  the expected output is used as the pattern.\n- ``json_field``: the answer holds a JSON object and ``field`` equals\n  the expected output (compared as trimmed, case-insensitive strings).",
+            "description": "Scorer choice and its options.\n\nTexts compare as words (``AnswerText``): without case and punctuation,\nand numbers by value.\n\n- ``contains``: the expected output occurs in the answer as whole words.\n  It does not see a wrong answer that also names the right one.\n- ``exact``: the answer equals the expected output.\n- ``label_set``: the expected label occurs in the answer and no other\n  label from ``labels`` occurs.\n- ``regex``: ``pattern`` matches the answer. If ``pattern`` is empty,\n  the expected output is used as the pattern.\n- ``json_field``: the answer holds a JSON object and ``field`` equals\n  the expected output.",
             "properties": {
               "name": {
                 "default": "contains",
@@ -770,6 +770,207 @@
       }
     },
     {
+      "type": "agent_flow",
+      "title": "Agent flow",
+      "category": "generate",
+      "description": "Every question goes through all steps of an agent.",
+      "inputs": [
+        {
+          "name": "dataset",
+          "type": "dataset",
+          "required": true,
+          "multiple": false,
+          "description": ""
+        }
+      ],
+      "outputs": [
+        {
+          "name": "predictions",
+          "type": "predictions",
+          "required": true,
+          "multiple": false,
+          "description": ""
+        }
+      ],
+      "timeout_s": 7200.0,
+      "retries": 0,
+      "lab": null,
+      "config_schema": {
+        "$defs": {
+          "AgentFlow": {
+            "description": "The steps in their order. The last one gives the answer.",
+            "properties": {
+              "steps": {
+                "items": {
+                  "discriminator": {
+                    "mapping": {
+                      "model": "#/$defs/ModelStep",
+                      "search": "#/$defs/SearchStep"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/SearchStep"
+                    },
+                    {
+                      "$ref": "#/$defs/ModelStep"
+                    }
+                  ]
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "title": "Steps",
+                "type": "array"
+              }
+            },
+            "required": [
+              "steps"
+            ],
+            "title": "AgentFlow",
+            "type": "object"
+          },
+          "ModelStep": {
+            "description": "Asks a model.",
+            "properties": {
+              "name": {
+                "pattern": "^[^\\W\\d]\\w{0,39}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "kind": {
+                "const": "model",
+                "default": "model",
+                "title": "Kind",
+                "type": "string"
+              },
+              "model": {
+                "maxLength": 200,
+                "minLength": 1,
+                "title": "Model",
+                "type": "string"
+              },
+              "system": {
+                "default": "",
+                "maxLength": 20000,
+                "title": "System",
+                "type": "string"
+              },
+              "template": {
+                "maxLength": 20000,
+                "minLength": 1,
+                "title": "Template",
+                "type": "string"
+              },
+              "temperature": {
+                "default": 0.0,
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "title": "Temperature",
+                "type": "number"
+              },
+              "max_tokens": {
+                "default": 512,
+                "maximum": 32768,
+                "minimum": 1,
+                "title": "Max Tokens",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "name",
+              "model",
+              "template"
+            ],
+            "title": "ModelStep",
+            "type": "object"
+          },
+          "SearchStep": {
+            "description": "Finds the pieces of a document that fit a text.",
+            "properties": {
+              "name": {
+                "pattern": "^[^\\W\\d]\\w{0,39}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "kind": {
+                "const": "search",
+                "default": "search",
+                "title": "Kind",
+                "type": "string"
+              },
+              "corpus_ref": {
+                "description": "sha256 of one corpus version, or the name of a corpus",
+                "pattern": "^([0-9a-f]{64}|[a-z0-9][a-z0-9._-]{0,99})$",
+                "title": "Corpus Ref",
+                "type": "string"
+              },
+              "query": {
+                "default": "{question}",
+                "maxLength": 2000,
+                "minLength": 1,
+                "title": "Query",
+                "type": "string"
+              },
+              "chunk_size": {
+                "default": 300,
+                "maximum": 4000,
+                "minimum": 50,
+                "title": "Chunk Size",
+                "type": "integer"
+              },
+              "chunk_overlap": {
+                "default": 30,
+                "maximum": 1000,
+                "minimum": 0,
+                "title": "Chunk Overlap",
+                "type": "integer"
+              },
+              "top_k": {
+                "default": 2,
+                "maximum": 20,
+                "minimum": 1,
+                "title": "Top K",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "name",
+              "corpus_ref"
+            ],
+            "title": "SearchStep",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "reruns": {
+            "default": 1,
+            "maximum": 10,
+            "minimum": 1,
+            "title": "Reruns",
+            "type": "integer"
+          },
+          "concurrency": {
+            "default": 4,
+            "maximum": 64,
+            "minimum": 1,
+            "title": "Concurrency",
+            "type": "integer"
+          },
+          "flow": {
+            "$ref": "#/$defs/AgentFlow",
+            "description": "The steps from a question to the answer"
+          }
+        },
+        "required": [
+          "flow"
+        ],
+        "title": "AgentFlowConfig",
+        "type": "object"
+      }
+    },
+    {
       "type": "generate",
       "title": "Generate",
       "category": "generate",
@@ -997,7 +1198,7 @@
       "type": "memory_chat_set",
       "title": "Memory chat (dataset)",
       "category": "labs",
-      "description": "Memory lab: one conversation per item; the last answer, as predictions.",
+      "description": "Memory lab: one conversation per item. The last answer, as predictions.",
       "inputs": [
         {
           "name": "dataset",
@@ -1152,7 +1353,7 @@
       "type": "prompt_run",
       "title": "Prompt run",
       "category": "labs",
-      "description": "Prompt lab: one prompt, run 1 to 5 times; outputs and determinism.",
+      "description": "Prompt lab: one prompt, run 1 to 5 times. Outputs and determinism.",
       "inputs": [],
       "outputs": [
         {
@@ -1302,7 +1503,7 @@
               }
             ],
             "default": null,
-            "description": "Scores faithfulness and relevance; empty: the lab's default",
+            "description": "Scores faithfulness and relevance. Empty: the lab's default",
             "title": "Judge Model"
           }
         },
@@ -1895,6 +2096,21 @@
             },
             "title": "Fields",
             "type": "array"
+          },
+          "extra_fields": {
+            "default": false,
+            "title": "Extra Fields",
+            "type": "boolean"
+          },
+          "distinct": {
+            "default": false,
+            "title": "Distinct",
+            "type": "boolean"
+          },
+          "needs_expected": {
+            "default": false,
+            "title": "Needs Expected",
+            "type": "boolean"
           }
         },
         "title": "DatasetLoaderConfig",
@@ -2039,7 +2255,7 @@
         "additionalProperties": false,
         "properties": {
           "alpha": {
-            "default": 0.05,
+            "default": 0.025,
             "exclusiveMaximum": 0.5,
             "exclusiveMinimum": 0.0,
             "title": "Alpha",
@@ -2073,18 +2289,19 @@
   "suite": {
     "chat": {
       "name": "chat",
-      "suite_hash": "ecf7aaade3f036d2b393465c8e1e43aa27517af26af9a092d5f2d7c9e8463d45",
+      "suite_hash": "b39aa47000c5749605bb82eb7fa706577adfe709b921e751bcbc33e41d10668f",
       "suite": {
         "name": "chat",
         "version": "1",
-        "description": "Refund questions under a fixed policy. Answer yes or no, the same way each time.",
+        "description": "Your own questions with a short expected answer, the same way each time.",
         "dataset": {
           "path": "suites/chat.jsonl",
           "sha256": null,
           "expected_field": "label",
           "fields": [
             "question"
-          ]
+          ],
+          "asks": null
         },
         "scorer": {
           "name": "label_set",
@@ -2116,9 +2333,11 @@
           },
           "vs_baseline": {
             "margin": 0.05,
-            "alpha": 0.05
+            "alpha": 0.025
           }
         },
+        "judge": null,
+        "service": null,
         "min_n": {
           "rate": 30,
           "latency": 20,
@@ -2128,18 +2347,19 @@
     },
     "code": {
       "name": "code",
-      "suite_hash": "0415ea1bb98e396ed8237eb8b3c6d111b2f5f8b6b31e11f34247545bef08976c",
+      "suite_hash": "18499148caef8e66de3ff59e79c1e625a89c82620faaa6c3c18eea837596762b",
       "suite": {
         "name": "code",
         "version": "1",
-        "description": "50 Python snippets; 34 have security issues on known lines (36 lines), 16 are clean.",
+        "description": "60 Python snippets; 39 have security issues on known lines (41 lines), 21 are clean.",
         "dataset": {
           "path": "suites/code.jsonl",
           "sha256": null,
           "expected_field": "security_lines",
           "fields": [
             "code"
-          ]
+          ],
+          "asks": null
         },
         "scorer": null,
         "json_schema": null,
@@ -2163,6 +2383,8 @@
           },
           "vs_baseline": null
         },
+        "judge": null,
+        "service": null,
         "min_n": {
           "rate": 30,
           "latency": 20,
@@ -2172,7 +2394,7 @@
     },
     "extraction": {
       "name": "extraction",
-      "suite_hash": "74ae709cdc0ec686aa645eabbf731e736a5f9098f25e3dd850b93b20e2abab27",
+      "suite_hash": "9a41df3510755d9cc88cb88fae0e9864e3b7f3ea0c0a814885e8ea6597cb25dc",
       "suite": {
         "name": "extraction",
         "version": "1",
@@ -2183,7 +2405,8 @@
           "expected_field": "category",
           "fields": [
             "text"
-          ]
+          ],
+          "asks": null
         },
         "scorer": {
           "name": "json_field",
@@ -2239,9 +2462,11 @@
           },
           "vs_baseline": {
             "margin": 0.05,
-            "alpha": 0.05
+            "alpha": 0.025
           }
         },
+        "judge": null,
+        "service": null,
         "min_n": {
           "rate": 30,
           "latency": 20,
@@ -2251,7 +2476,7 @@
     },
     "rag": {
       "name": "rag",
-      "suite_hash": "281840387113c550d333771e564a7db4ef7592352d5b5ae6b20258a9c41d6419",
+      "suite_hash": "1bd98693a904fcbd7ca9c594142544d40bbc26c185313e07053ccbe0e1ee8a96",
       "suite": {
         "name": "rag",
         "version": "1",
@@ -2263,7 +2488,8 @@
           "fields": [
             "context",
             "question"
-          ]
+          ],
+          "asks": null
         },
         "scorer": {
           "name": "contains",
@@ -2290,9 +2516,11 @@
           },
           "vs_baseline": {
             "margin": 0.05,
-            "alpha": 0.05
+            "alpha": 0.025
           }
         },
+        "judge": null,
+        "service": null,
         "min_n": {
           "rate": 30,
           "latency": 20,
@@ -2304,9 +2532,9 @@
   "datasets": [
     {
       "path": "suites/chat.jsonl",
-      "items": 40,
-      "size_bytes": 5234,
-      "sha256": "4858e878c1b0a774043841f69e29de1847af552d4088bbc6e6071cbb10feff84",
+      "items": 75,
+      "size_bytes": 9823,
+      "sha256": "e3287915787b03ae51b7d97821ad9bc7ceef653629081ba139d0d01f8252c32e",
       "fields": [
         "question"
       ],
@@ -2317,9 +2545,9 @@
     },
     {
       "path": "suites/code.jsonl",
-      "items": 50,
-      "size_bytes": 9357,
-      "sha256": "07c838fffa8d43c20ce6d6f21a5c90fbc1652db825eab06dbaf48ff9875fbb4c",
+      "items": 60,
+      "size_bytes": 11190,
+      "sha256": "da647fa1dc67cb158a8909899598031060ace8eb587587413fdccb5adc3bad2f",
       "fields": [
         "code"
       ],
@@ -2330,9 +2558,9 @@
     },
     {
       "path": "suites/extraction.jsonl",
-      "items": 40,
-      "size_bytes": 4890,
-      "sha256": "5db910f5305953e53499d593f42a44573f42ae540787277324b8cbbd527c9ea4",
+      "items": 75,
+      "size_bytes": 9238,
+      "sha256": "0231cd419aeb166783b893f5c8b52a84511b60a845648afb7e4819b3917b7b1c",
       "fields": [
         "text"
       ],
@@ -2343,9 +2571,9 @@
     },
     {
       "path": "suites/rag.jsonl",
-      "items": 40,
-      "size_bytes": 9799,
-      "sha256": "c74a21ca81c6608db07d397842a36ee5dc993b6abff2cf9ae3e27ed7bbf9a9f2",
+      "items": 75,
+      "size_bytes": 18109,
+      "sha256": "32ecf92849ac66ce02ac3578ebfa52a8f3c1d3f0617f9001a64387a2fce6dff4",
       "fields": [
         "context",
         "question"
@@ -2359,113 +2587,113 @@
   "samples": {
     "suites/chat.jsonl": {
       "path": "suites/chat.jsonl",
-      "total": 40,
+      "total": 75,
       "rows": [
         {
           "id": "refund-000",
-          "question": "I cancel my subscription on day 6 after 520 API calls. Do I get a full refund?",
+          "question": "I cancel my subscription on day 24 after 120 API calls. Do I get a full refund?",
           "label": "no"
         },
         {
           "id": "refund-001",
-          "question": "I cancel my subscription on day 3 after 520 API calls. Do I get a full refund?",
+          "question": "I cancel my subscription on day 18 after 300 API calls. Do I get a full refund?",
           "label": "no"
         },
         {
           "id": "refund-002",
-          "question": "I cancel my subscription on day 17 after 520 API calls. Do I get a full refund?",
+          "question": "I cancel my subscription on day 9 after 900 API calls. Do I get a full refund?",
           "label": "no"
         },
         {
           "id": "refund-003",
-          "question": "I cancel my subscription on day 7 after 50 API calls. Do I get a full refund?",
-          "label": "yes"
+          "question": "I cancel my subscription on day 1 after 1500 API calls. Do I get a full refund?",
+          "label": "no"
         },
         {
           "id": "refund-004",
-          "question": "I cancel my subscription on day 3 after 120 API calls. Do I get a full refund?",
+          "question": "I cancel my subscription on day 10 after 50 API calls. Do I get a full refund?",
           "label": "yes"
         },
         {
           "id": "refund-005",
-          "question": "I cancel my subscription on day 6 after 50 API calls. Do I get a full refund?",
-          "label": "yes"
+          "question": "I cancel my subscription on day 17 after 300 API calls. Do I get a full refund?",
+          "label": "no"
         },
         {
           "id": "refund-006",
-          "question": "I cancel my subscription on day 20 after 480 API calls. Do I get a full refund?",
+          "question": "I cancel my subscription on day 21 after 480 API calls. Do I get a full refund?",
           "label": "no"
         },
         {
           "id": "refund-007",
-          "question": "I cancel my subscription on day 19 after 520 API calls. Do I get a full refund?",
-          "label": "no"
+          "question": "I cancel my subscription on day 11 after 120 API calls. Do I get a full refund?",
+          "label": "yes"
         },
         {
           "id": "refund-008",
-          "question": "I cancel my subscription on day 15 after 480 API calls. Do I get a full refund?",
-          "label": "no"
+          "question": "I cancel my subscription on day 11 after 480 API calls. Do I get a full refund?",
+          "label": "yes"
         },
         {
           "id": "refund-009",
-          "question": "I cancel my subscription on day 11 after 900 API calls. Do I get a full refund?",
+          "question": "I cancel my subscription on day 28 after 1500 API calls. Do I get a full refund?",
           "label": "no"
         },
         {
           "id": "refund-010",
-          "question": "I cancel my subscription on day 18 after 50 API calls. Do I get a full refund?",
+          "question": "I cancel my subscription on day 10 after 520 API calls. Do I get a full refund?",
           "label": "no"
         },
         {
           "id": "refund-011",
-          "question": "I cancel my subscription on day 10 after 900 API calls. Do I get a full refund?",
+          "question": "I cancel my subscription on day 17 after 520 API calls. Do I get a full refund?",
           "label": "no"
         },
         {
           "id": "refund-012",
-          "question": "I cancel my subscription on day 2 after 480 API calls. Do I get a full refund?",
+          "question": "I cancel my subscription on day 6 after 480 API calls. Do I get a full refund?",
           "label": "yes"
         },
         {
           "id": "refund-013",
-          "question": "I cancel my subscription on day 18 after 1500 API calls. Do I get a full refund?",
+          "question": "I cancel my subscription on day 30 after 520 API calls. Do I get a full refund?",
           "label": "no"
         },
         {
           "id": "refund-014",
-          "question": "I cancel my subscription on day 15 after 900 API calls. Do I get a full refund?",
+          "question": "I cancel my subscription on day 2 after 520 API calls. Do I get a full refund?",
           "label": "no"
         },
         {
           "id": "refund-015",
-          "question": "I cancel my subscription on day 26 after 520 API calls. Do I get a full refund?",
+          "question": "I cancel my subscription on day 24 after 300 API calls. Do I get a full refund?",
           "label": "no"
         },
         {
           "id": "refund-016",
-          "question": "I cancel my subscription on day 23 after 120 API calls. Do I get a full refund?",
-          "label": "no"
-        },
-        {
-          "id": "refund-017",
-          "question": "I cancel my subscription on day 14 after 50 API calls. Do I get a full refund?",
+          "question": "I cancel my subscription on day 13 after 480 API calls. Do I get a full refund?",
           "label": "yes"
         },
         {
-          "id": "refund-018",
-          "question": "I cancel my subscription on day 27 after 480 API calls. Do I get a full refund?",
+          "id": "refund-017",
+          "question": "I cancel my subscription on day 29 after 120 API calls. Do I get a full refund?",
           "label": "no"
         },
         {
+          "id": "refund-018",
+          "question": "I cancel my subscription on day 9 after 50 API calls. Do I get a full refund?",
+          "label": "yes"
+        },
+        {
           "id": "refund-019",
-          "question": "I cancel my subscription on day 5 after 900 API calls. Do I get a full refund?",
+          "question": "I cancel my subscription on day 20 after 1500 API calls. Do I get a full refund?",
           "label": "no"
         }
       ]
     },
     "suites/code.jsonl": {
       "path": "suites/code.jsonl",
-      "total": 50,
+      "total": 60,
       "rows": [
         {
           "id": "shell-system",
@@ -2571,11 +2799,11 @@
     },
     "suites/extraction.jsonl": {
       "path": "suites/extraction.jsonl",
-      "total": 40,
+      "total": 75,
       "rows": [
         {
           "id": "ticket-000",
-          "text": "My account is locked after too many sign-in attempts.",
+          "text": "The sign-in code goes to my old phone number.",
           "category": "account"
         },
         {
@@ -2590,7 +2818,7 @@
         },
         {
           "id": "ticket-003",
-          "text": "The checkout page shows error 500 for order A-33054. This is urgent, I need it today.",
+          "text": "The export to CSV button does nothing in Firefox. This is urgent, I need it today.",
           "category": "technical"
         },
         {
@@ -2610,12 +2838,12 @@
         },
         {
           "id": "ticket-007",
-          "text": "The checkout page shows error 500 for order A-75621. Please help quickly.",
+          "text": "The search page stays empty for order A-75621. Please help quickly.",
           "category": "technical"
         },
         {
           "id": "ticket-008",
-          "text": "I cannot reset my password, the email never arrives. This is urgent, I need it today.",
+          "text": "Please change the email address on my account. This is urgent, I need it today.",
           "category": "account"
         },
         {
@@ -2635,7 +2863,7 @@
         },
         {
           "id": "ticket-012",
-          "text": "My account is locked after too many sign-in attempts.",
+          "text": "I want to add a second user to my account.",
           "category": "account"
         },
         {
@@ -2660,144 +2888,144 @@
         },
         {
           "id": "ticket-017",
-          "text": "Please refund the payment for order A-73796, I cancelled it.",
+          "text": "I was charged twice for order A-76716 this month. This is urgent, I need it today.",
           "category": "billing"
         },
         {
           "id": "ticket-018",
-          "text": "My parcel for order A-40533 has not arrived after 10 days. This is urgent, I need it today.",
+          "text": "My parcel for order A-41437 has not arrived after 10 days.",
           "category": "shipping"
         },
         {
           "id": "ticket-019",
-          "text": "The mobile app crashes when I open my order history. This is urgent, I need it today.",
+          "text": "The export to CSV button does nothing in Firefox.",
           "category": "technical"
         }
       ]
     },
     "suites/rag.jsonl": {
       "path": "suites/rag.jsonl",
-      "total": 40,
+      "total": 75,
       "rows": [
         {
           "id": "fact-000",
-          "context": "The coffee machine store in Ankara opens at 07:30. The coffee machine store in Kayseri opens one hour later. Both stores close at 19:00.",
-          "question": "When does the coffee machine store in Ankara open?",
-          "answer": "07:30"
+          "context": "The solar panel store in Eskisehir opens at 08:15. The solar panel store in Kayseri opens one hour later. Both stores close at 19:00.",
+          "question": "When does the solar panel store in Eskisehir open?",
+          "answer": "08:15"
         },
         {
           "id": "fact-001",
-          "context": "The bicycle store in Eskisehir opens at 11:15. The bicycle store in Konya opens one hour later. Both stores close at 19:00.",
-          "question": "When does the bicycle store in Eskisehir open?",
-          "answer": "11:15"
+          "context": "The coffee machine store in Eskisehir opens at 09:45. The coffee machine store in Kayseri opens one hour later. Both stores close at 19:00.",
+          "question": "When does the coffee machine store in Eskisehir open?",
+          "answer": "09:45"
         },
         {
           "id": "fact-002",
-          "context": "The solar panel store in Antalya opens at 07:45. The solar panel store in Eskisehir opens one hour later. Both stores close at 19:00.",
-          "question": "When does the solar panel store in Antalya open?",
-          "answer": "07:45"
+          "context": "The coffee machine store in Bursa opens at 10:30. The coffee machine store in Ankara opens one hour later. Both stores close at 19:00.",
+          "question": "When does the coffee machine store in Bursa open?",
+          "answer": "10:30"
         },
         {
           "id": "fact-003",
-          "context": "The coffee machine store in Izmir opens at 06:45. The coffee machine store in Konya opens one hour later. Both stores close at 19:00.",
-          "question": "When does the coffee machine store in Izmir open?",
-          "answer": "06:45"
+          "context": "The solar panel store in Ankara opens at 08:15. The solar panel store in Kayseri opens one hour later. Both stores close at 19:00.",
+          "question": "When does the solar panel store in Ankara open?",
+          "answer": "08:15"
         },
         {
           "id": "fact-004",
-          "context": "The solar panel store in Konya opens at 09:15. The solar panel store in Eskisehir opens one hour later. Both stores close at 19:00.",
-          "question": "When does the solar panel store in Konya open?",
-          "answer": "09:15"
+          "context": "The coffee machine store in Bursa opens at 08:00. The coffee machine store in Ankara opens one hour later. Both stores close at 19:00.",
+          "question": "When does the coffee machine store in Bursa open?",
+          "answer": "08:00"
         },
         {
           "id": "fact-005",
-          "context": "The bicycle store in Antalya opens at 06:00. The bicycle store in Izmir opens one hour later. Both stores close at 19:00.",
-          "question": "When does the bicycle store in Antalya open?",
-          "answer": "06:00"
+          "context": "The bicycle store in Kayseri opens at 10:15. The bicycle store in Ankara opens one hour later. Both stores close at 19:00.",
+          "question": "When does the bicycle store in Kayseri open?",
+          "answer": "10:15"
         },
         {
           "id": "fact-006",
-          "context": "The desk lamp store in Bursa opens at 11:45. The desk lamp store in Eskisehir opens one hour later. Both stores close at 19:00.",
-          "question": "When does the desk lamp store in Bursa open?",
+          "context": "The bicycle store in Konya opens at 11:45. The bicycle store in Izmir opens one hour later. Both stores close at 19:00.",
+          "question": "When does the bicycle store in Konya open?",
           "answer": "11:45"
         },
         {
           "id": "fact-007",
-          "context": "The solar panel store in Eskisehir opens at 10:00. The solar panel store in Antalya opens one hour later. Both stores close at 19:00.",
-          "question": "When does the solar panel store in Eskisehir open?",
-          "answer": "10:00"
+          "context": "The coffee machine store in Izmir opens at 07:00. The coffee machine store in Eskisehir opens one hour later. Both stores close at 19:00.",
+          "question": "When does the coffee machine store in Izmir open?",
+          "answer": "07:00"
         },
         {
           "id": "fact-008",
-          "context": "The solar panel store in Eskisehir opens at 06:15. The solar panel store in Bursa opens one hour later. Both stores close at 19:00.",
-          "question": "When does the solar panel store in Eskisehir open?",
-          "answer": "06:15"
+          "context": "The kettle store in Antalya opens at 07:00. The kettle store in Ankara opens one hour later. Both stores close at 19:00.",
+          "question": "When does the kettle store in Antalya open?",
+          "answer": "07:00"
         },
         {
           "id": "fact-009",
-          "context": "The solar panel store in Eskisehir opens at 08:45. The solar panel store in Konya opens one hour later. Both stores close at 19:00.",
-          "question": "When does the solar panel store in Eskisehir open?",
-          "answer": "08:45"
+          "context": "The bicycle store in Izmir opens at 06:45. The bicycle store in Eskisehir opens one hour later. Both stores close at 19:00.",
+          "question": "When does the bicycle store in Izmir open?",
+          "answer": "06:45"
         },
         {
           "id": "fact-010",
-          "context": "The desk lamp store in Eskisehir opens at 11:45. The desk lamp store in Bursa opens one hour later. Both stores close at 19:00.",
-          "question": "When does the desk lamp store in Eskisehir open?",
-          "answer": "11:45"
+          "context": "The kettle store in Konya opens at 09:30. The kettle store in Kayseri opens one hour later. Both stores close at 19:00.",
+          "question": "When does the kettle store in Konya open?",
+          "answer": "09:30"
         },
         {
           "id": "fact-011",
-          "context": "The solar panel store in Kayseri opens at 06:30. The solar panel store in Eskisehir opens one hour later. Both stores close at 19:00.",
-          "question": "When does the solar panel store in Kayseri open?",
-          "answer": "06:30"
-        },
-        {
-          "id": "fact-012",
-          "context": "The solar panel store in Ankara opens at 06:30. The solar panel store in Kayseri opens one hour later. Both stores close at 19:00.",
-          "question": "When does the solar panel store in Ankara open?",
-          "answer": "06:30"
-        },
-        {
-          "id": "fact-013",
-          "context": "The bicycle store in Kayseri opens at 08:30. The bicycle store in Izmir opens one hour later. Both stores close at 19:00.",
-          "question": "When does the bicycle store in Kayseri open?",
-          "answer": "08:30"
-        },
-        {
-          "id": "fact-014",
-          "context": "The bicycle store in Bursa opens at 10:00. The bicycle store in Kayseri opens one hour later. Both stores close at 19:00.",
-          "question": "When does the bicycle store in Bursa open?",
-          "answer": "10:00"
-        },
-        {
-          "id": "fact-015",
-          "context": "The desk lamp store in Antalya opens at 09:45. The desk lamp store in Bursa opens one hour later. Both stores close at 19:00.",
-          "question": "When does the desk lamp store in Antalya open?",
-          "answer": "09:45"
-        },
-        {
-          "id": "fact-016",
-          "context": "The solar panel store in Antalya opens at 09:15. The solar panel store in Kayseri opens one hour later. Both stores close at 19:00.",
-          "question": "When does the solar panel store in Antalya open?",
-          "answer": "09:15"
-        },
-        {
-          "id": "fact-017",
-          "context": "The solar panel store in Antalya opens at 08:00. The solar panel store in Ankara opens one hour later. Both stores close at 19:00.",
-          "question": "When does the solar panel store in Antalya open?",
+          "context": "The kettle store in Ankara opens at 08:00. The kettle store in Antalya opens one hour later. Both stores close at 19:00.",
+          "question": "When does the kettle store in Ankara open?",
           "answer": "08:00"
         },
         {
-          "id": "fact-018",
-          "context": "The solar panel store in Kayseri opens at 06:30. The solar panel store in Ankara opens one hour later. Both stores close at 19:00.",
+          "id": "fact-012",
+          "context": "The kettle store in Kayseri opens at 09:15. The kettle store in Konya opens one hour later. Both stores close at 19:00.",
+          "question": "When does the kettle store in Kayseri open?",
+          "answer": "09:15"
+        },
+        {
+          "id": "fact-013",
+          "context": "The solar panel store in Kayseri opens at 09:15. The solar panel store in Eskisehir opens one hour later. Both stores close at 19:00.",
           "question": "When does the solar panel store in Kayseri open?",
+          "answer": "09:15"
+        },
+        {
+          "id": "fact-014",
+          "context": "The desk lamp store in Ankara opens at 07:15. The desk lamp store in Konya opens one hour later. Both stores close at 19:00.",
+          "question": "When does the desk lamp store in Ankara open?",
+          "answer": "07:15"
+        },
+        {
+          "id": "fact-015",
+          "context": "The desk lamp store in Izmir opens at 06:30. The desk lamp store in Konya opens one hour later. Both stores close at 19:00.",
+          "question": "When does the desk lamp store in Izmir open?",
           "answer": "06:30"
         },
         {
+          "id": "fact-016",
+          "context": "The bicycle store in Antalya opens at 10:00. The bicycle store in Kayseri opens one hour later. Both stores close at 19:00.",
+          "question": "When does the bicycle store in Antalya open?",
+          "answer": "10:00"
+        },
+        {
+          "id": "fact-017",
+          "context": "The coffee machine store in Kayseri opens at 09:45. The coffee machine store in Bursa opens one hour later. Both stores close at 19:00.",
+          "question": "When does the coffee machine store in Kayseri open?",
+          "answer": "09:45"
+        },
+        {
+          "id": "fact-018",
+          "context": "The desk lamp store in Bursa opens at 06:15. The desk lamp store in Konya opens one hour later. Both stores close at 19:00.",
+          "question": "When does the desk lamp store in Bursa open?",
+          "answer": "06:15"
+        },
+        {
           "id": "fact-019",
-          "context": "The solar panel store in Eskisehir opens at 07:30. The solar panel store in Antalya opens one hour later. Both stores close at 19:00.",
-          "question": "When does the solar panel store in Eskisehir open?",
-          "answer": "07:30"
+          "context": "The solar panel store in Kayseri opens at 11:30. The solar panel store in Izmir opens one hour later. Both stores close at 19:00.",
+          "question": "When does the solar panel store in Kayseri open?",
+          "answer": "11:30"
         }
       ]
     }
