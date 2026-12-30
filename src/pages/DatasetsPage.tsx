@@ -21,8 +21,6 @@ import { cn } from '../lib/utils';
 import { t } from '../i18n';
 
 type Tab = 'all' | AssetKind | 'imports';
-/** With fewer rows the usual gate does not start. */
-const GATE_ROWS = OwnQuestions.typical;
 const TABS: Tab[] = ['all', 'dataset', 'corpus', 'imports'];
 
 /** Golden sets, corpora and trace imports (canvas: Datasets). */
@@ -163,6 +161,7 @@ function Assets({ kinds }: { kinds: AssetKind[] }) {
 /** Says that the upload worked. The form is below the list, so the page goes to this line. */
 function Uploaded({ asset }: { asset: AssetDetail }) {
   const rows = asset.latest?.rows ?? 0;
+  const needed = OwnQuestions.neededBy(asset.latest?.fields);
   return (
     <p
       role="status"
@@ -171,7 +170,7 @@ function Uploaded({ asset }: { asset: AssetDetail }) {
     >
       <CircleCheck aria-hidden className="size-5 shrink-0 text-pass" />
       {asset.kind === 'dataset' ? t('{0} is uploaded: {1} rows, version 1.', asset.name, rows) : t('{0} is uploaded, version 1.', asset.name)}
-      {asset.kind === 'dataset' && rows < GATE_ROWS && <span className="text-warn">{t('A gate needs {0} rows: add {1} more.', GATE_ROWS, GATE_ROWS - rows)}</span>}
+      {asset.kind === 'dataset' && rows < needed && <span className="text-warn">{t('A gate needs {0} rows: add {1} more.', needed, needed - rows)}</span>}
       {asset.kind === 'dataset' && <UseInAgent asset={asset} />}
     </p>
   );
@@ -205,7 +204,8 @@ function GateReady({ asset }: { asset: AssetRecord }) {
   const settings = useGateSettings(project, agent, Boolean(agent)).data;
   const used = settings && OwnQuestions.of(settings);
   if (used && !used.none) return <StateChip tone={used.few ? 'wait' : 'good'}>{used.few ? t('{0} MISSING', used.least - used.rows) : t('YES')}</StateChip>;
-  if (rows < GATE_ROWS) return <StateChip tone="wait">{t('{0} ROWS MISSING', GATE_ROWS - rows)}</StateChip>;
+  const needed = OwnQuestions.neededBy(asset.latest?.fields);
+  if (rows < needed) return <StateChip tone="wait">{t('{0} ROWS MISSING', needed - rows)}</StateChip>;
   return <StateChip tone="none">{t('NO AGENT YET')}</StateChip>;
 }
 

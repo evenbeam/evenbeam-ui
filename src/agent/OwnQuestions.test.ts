@@ -26,4 +26,10 @@ describe('questions of an agent', () => {
   it('a code review counts lines', () => {
     expect(new OwnQuestions('code@1', 21, 30, 0.6, true).warning).toContain('21 of 30 lines with an issue.');
   });
+
+  it('a dataset of code needs 59 rows, the others 73', () => {
+    expect(OwnQuestions.neededBy(['code', 'security_lines'])).toBe(59);
+    expect(OwnQuestions.neededBy(['question', 'label'])).toBe(73);
+    expect(OwnQuestions.neededBy(undefined)).toBe(73);
+  });
 });

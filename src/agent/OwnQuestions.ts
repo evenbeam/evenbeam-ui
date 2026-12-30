@@ -72,6 +72,8 @@ export class OwnQuestions {
   }
 
   private static readonly usual = 30;
+  /** 0.95 ** 59 is the first power under 5%. */
+  private static readonly inTime = 59;
   private static readonly Z2 = 1.959964 ** 2;
 
   /** The questions that the highest limit needs. */
@@ -88,6 +90,12 @@ export class OwnQuestions {
   /** What a gate with the usual limits needs, for a page that knows no agent. */
   static get typical(): number {
     return OwnQuestions.pairs(0.05);
+  }
+
+  /** The same for one dataset. A code gate has no comparison with the live
+   * version: it needs only what shows that 95% of the reviews come in time. */
+  static neededBy(fields: string[] | undefined): number {
+    return fields?.includes('security_lines') ? OwnQuestions.inTime : OwnQuestions.typical;
   }
 
   /** The questions that show at most ``margin`` worse when every answer is right. */
