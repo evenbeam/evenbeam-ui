@@ -156,6 +156,8 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   // Set before a load: the next graph is the one of the run on the canvas.
   const takeRan = useRef(false);
   const openedVersion = useRef<string | null>(null);
+  // The user opened the version that is open already, to get its saved state back.
+  const [again, setAgain] = useState(0);
   const history = useRef(new UndoHistory());
   const [, setHistoryTick] = useState(0);
   const labs = useInstalledLabs();
@@ -256,7 +258,7 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     load(version.workflow.name, version.workflow, version.layout as Positions);
     setSaved({ id: Number(workflowParam), name: version.workflow.name, number: version.number, versionId: version.id, latest: newest.current(Number(workflowParam)) });
     setRunId(null);
-  }, [runParam, workflowParam, versionParam, savedVersion.data, load, navigate, DRAFT_KEY, openDraft]);
+  }, [runParam, workflowParam, versionParam, savedVersion.data, load, navigate, DRAFT_KEY, openDraft, again]);
 
   // Otherwise, the draft of the last visit.
   useEffect(() => {
@@ -544,6 +546,8 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     keepWork();
     setRunId(null);
     setOrigin(null);
+    openedVersion.current = null;
+    setAgain((count) => count + 1);
     setParams({ workflow: String(id), version: String(number) });
   };
 
