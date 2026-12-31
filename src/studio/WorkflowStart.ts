@@ -28,6 +28,11 @@ export class WorkflowStart {
 
   private constructor(private readonly suite: Suite) {}
 
+  /** How many steps the agent has. The board draws one call of a model. */
+  static steps(version: Version): number {
+    return (version.spec.steps?.length ?? 0) + 1;
+  }
+
   /** False for the versions and suites that need nodes outside the usual line, like more steps, retrieval or code review. */
   static fits(version: Version, suite: Suite): boolean {
     return !version.spec.rag && !version.spec.steps?.length && !suite.review;

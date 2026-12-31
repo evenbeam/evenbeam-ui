@@ -9,6 +9,9 @@ export class ServerText {
   private static readonly PATTERNS: [RegExp, string][] = [
     [/^'.+' may not \S+ in project '(.+)'$/, 'Your role in the project {0} does not allow this. Ask a lead of the project.'],
     [/^'.+' may not \S+ in team '(.+)'$/, 'Your role in the team {0} does not allow this. Ask a lead of the team.'],
+    [/^'(.+)' is the name of a test workflow$/, '“{0}” is the name of a test workflow. Give the agent flow another name.'],
+    [/^'(.+)' is the name of an agent flow$/, '“{0}” is the name of an agent flow. Give the test workflow another name.'],
+    [/^the provider of model '(.+)' failed during the answer$/, 'The provider of the model {0} stopped during the answer. Try again.'],
     [/^'.+' may not [\w.]+$/, 'Only an admin can do this.'],
     [/^project '(.+)' does not exist$/, 'You cannot open the project {0}. It does not exist, or you have no role in it.'],
     [/^the dataset has (\d+) different questions and this gate needs (\d+)\..* Add (\d+) more$/, 'The dataset has {0} different questions and this gate needs {1}. With fewer, even perfect answers prove nothing. Add {2} more.'],

@@ -1,6 +1,6 @@
-import { Check, FilePlus2, FolderOpen, Rocket, Save } from 'lucide-react';
+import { Check, FilePlus2, FolderOpen, Redo2, Rocket, Save, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useSavedWorkflows, useSavedWorkflowVersion, useSaveWorkflow, useVersions } from '../api/queries';
 import type { FlowStep } from '../api/types';
 import { useAccess } from '../auth/session';
@@ -18,6 +18,8 @@ import { useKept } from '../lib/useKept';
 import { usePageTitle } from '../lib/usePageTitle';
 import { useCanWrite, useProjectChoice, useWriteProject } from '../projects/ProjectContext';
 import { SavedList } from '../studio/SavedWorkflows';
+import { UndoHistory } from '../studio/UndoHistory';
+import { useDebounced } from '../studio/useDebounced';
 
 /** What the page keeps while the user looks at another one. */
 interface Kept {
@@ -46,9 +48,10 @@ function FlowBoard() {
   const project = useWriteProject();
   const access = useAccess();
   const toast = useToast();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { selected: chosenProject, select } = useProjectChoice();
-  const [kept, change] = useKept<Kept>(project ? `flow.${project.slug}` : null, EMPTY);
+  const [kept, change] = useKept<Kept>(project ? `flow.${access?.username ?? ''}.${project.slug}` : null, EMPTY);
   const [selected, setSelected] = useState(0);
   const [saving, setSaving] = useState(false);
   const [listed, setListed] = useState(false);
@@ -58,6 +61,7 @@ function FlowBoard() {
 
   const flow = new FlowDraft(kept.steps);
   const problem = flow.problem();
+  const doubt = problem ? null : flow.doubt();
   const unsaved = kept.saved === null || !flow.same(new FlowDraft(kept.saved));
 
   // The addresses: ?agent=project/slug&v=3 and ?workflow=12&version=2.
@@ -69,30 +73,76 @@ function FlowBoard() {
   useEffect(() => {
     if (agentProject && chosenProject !== agentProject) select(agentProject);
   }, [agentProject, chosenProject, select]);
+  const shown = useRef(kept.source);
+  shown.current = kept.source;
+  // The agent went on while the page kept an older version.
+  const own = useVersions(project?.slug ?? '', kept.agent ?? '');
+  const from = Number(kept.source?.match(/@v(\d+)$/)?.[1] ?? 0);
+  const newest = Math.max(0, ...(own.data ?? []).map((item) => item.number));
+
+  // Undo: a flow that stays the same for 300 ms is one step.
+  const history = useRef(new UndoHistory());
+  const [, setTick] = useState(0);
+  const settled = useDebounced(JSON.stringify(kept.steps), 300);
+  useEffect(() => {
+    history.current.push(settled);
+    setTick((tick) => tick + 1);
+  }, [settled]);
+  const restore = useRef((state: string | null) => void state);
+  restore.current = (state) => {
+    if (state === null) return;
+    const steps = JSON.parse(state) as FlowStep[];
+    change({ steps });
+    // The step that came back or changed is the one to look at.
+    const at = steps.findIndex((step, index) => JSON.stringify(step) !== JSON.stringify(kept.steps[index]));
+    setSelected((index) => (at >= 0 ? at : Math.min(index, steps.length - 1)));
+    setTick((tick) => tick + 1);
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const action = UndoHistory.shortcut(event);
+      if (!action || UndoHistory.inTextField(event.target)) return;
+      event.preventDefault();
+      restore.current(action === 'undo' ? history.current.undo() : history.current.redo());
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const load = useRef((next: Partial<Kept>) => void next);
   load.current = (next) => {
     // Work that nobody saved can come back.
     setBefore(unsaved && !flow.same(FlowDraft.blank()) ? kept : null);
     change({ ...EMPTY, ...next });
     setSelected(Math.max(0, (next.steps?.length ?? 1) - 1));
+    history.current.reset();
+    history.current.push(JSON.stringify(next.steps ?? EMPTY.steps));
     setParams({}, { replace: true });
   };
   useEffect(() => {
     if (!agentSlug || !versions.data?.length || project?.slug !== agentProject) return;
     const number = Number(params.get('v'));
     const version = versions.data.find((item) => item.number === number) ?? [...versions.data].sort((a, b) => b.number - a.number)[0];
+    // This version is on the page already, maybe with changes that nobody saved.
+    if (shown.current === version.ref) {
+      setParams({}, { replace: true });
+      return;
+    }
     const { steps } = FlowDraft.ofSpec(version.spec);
     load.current({ name: agentSlug, steps, saved: steps, agent: agentSlug, source: version.ref });
-  }, [agentSlug, agentProject, project?.slug, versions.data, params]);
+  }, [agentSlug, agentProject, project?.slug, versions.data, params, setParams]);
   useEffect(() => {
     const version = workflowVersion.data;
     if (!workflowId || !version) return;
     const opened = FlowDraft.ofWorkflow(version.workflow);
-    if (opened) load.current({ name: version.workflow.name, steps: opened.steps, saved: opened.steps, workflow: { id: workflowId, name: version.workflow.name, number: version.number }, source: `${version.workflow.name} v${version.number}` });
-  }, [workflowId, workflowVersion.data]);
+    // The list has both kinds: a test workflow opens on its own board.
+    if (!opened) navigate(`/studio?workflow=${workflowId}&version=${version.number}`, { replace: true });
+    else load.current({ name: version.workflow.name, steps: opened.steps, saved: opened.steps, workflow: { id: workflowId, name: version.workflow.name, number: version.number }, source: `${version.workflow.name} v${version.number}` });
+  }, [workflowId, workflowVersion.data, navigate]);
 
   const trial = useTryFlow(project?.slug ?? '');
   const inputs = flow.inputs();
+  // After a change the answer is not about this flow any more.
+  const tried = trial.variables?.flow.same(flow) ?? false;
   const saveWorkflow = useSaveWorkflow();
   const save = () => {
     const id = kept.workflow?.name === kept.name ? kept.workflow.id : (list.data?.find((item) => item.name === kept.name)?.id ?? null);
@@ -157,6 +207,14 @@ function FlowBoard() {
             {count === 1 ? t('1 step') : count === 2 ? t('2 steps · 1 link') : t('{0} steps · {1} links', count, count - 1)}
             {kept.source && ` · ${t('from {0}', kept.source)}`}
             {unsaved ? ` · ${t('unsaved changes')}` : ''}
+            {kept.agent && from > 0 && newest > from && (
+              <>
+                {' · '}
+                <button type="button" className="cursor-pointer text-link hover:underline" onClick={() => setParams({ agent: `${project.slug}/${kept.agent}`, v: String(newest) }, { replace: true })}>
+                  {t('v{0} is newer. Open it', newest)}
+                </button>
+              </>
+            )}
             {before && (
               <>
                 {' · '}
@@ -176,6 +234,12 @@ function FlowBoard() {
           </p>
         </div>
         <div className="relative flex flex-wrap gap-2">
+          <Button aria-label={t('Undo')} title={t('Undo (Ctrl+Z)')} disabled={!history.current.canUndo} onClick={() => restore.current(history.current.undo())}>
+            <Undo2 aria-hidden className="size-4" />
+          </Button>
+          <Button aria-label={t('Redo')} title={t('Redo (Ctrl+Shift+Z or Ctrl+Y)')} disabled={!history.current.canRedo} onClick={() => restore.current(history.current.redo())}>
+            <Redo2 aria-hidden className="size-4" />
+          </Button>
           <Button onClick={() => load.current({})}>
             <FilePlus2 aria-hidden className="size-4" /> {t('New')}
           </Button>
@@ -205,9 +269,9 @@ function FlowBoard() {
       {error && <ErrorState error={error} />}
       <StateBar
         label={t('State')}
-        state={problem ? t('NOT READY') : t('READY')}
-        tone={problem ? 'wait' : 'good'}
-        line={problem ?? t('The flow is linked from start to end. The last step is the answer of the agent.')}
+        state={problem ? t('NOT READY') : doubt ? t('CHECK THE FIELD') : t('READY')}
+        tone={problem || doubt ? 'wait' : 'good'}
+        line={problem ?? doubt ?? t('The flow is linked from start to end. The last step is the answer of the agent.')}
       />
       <FlowCards
         flow={flow}
@@ -236,8 +300,8 @@ function FlowBoard() {
           onTry={() => trial.mutate({ flow, fields: Object.fromEntries(inputs.map((name) => [name, kept.fields[name] ?? ''])) })}
           busy={trial.isPending}
           blocked={problem !== null}
-          error={trial.error}
-          answer={trial.data}
+          error={tried ? trial.error : null}
+          answer={tried ? trial.data : undefined}
           asked={trial.variables?.fields ?? {}}
         />
       </div>

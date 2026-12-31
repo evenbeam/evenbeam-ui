@@ -5,6 +5,8 @@
 Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 
 ### Added
+- Studio keeps your work: a reload keeps unsaved changes and the run, and "Bring back" gives back a workflow that New or Open replaced. Drafts belong to one user.
+- Agent flow: undo and redo, a note when the agent has a newer version, and a question about a field that looks like a typing error.
 - A picture that moves explains the gate. You can close it; the Gates tab of the agent brings it back.
 - The pencil of a dataset changes its name too.
 - The tab "Test workflow" starts from the agent version of the flow page.

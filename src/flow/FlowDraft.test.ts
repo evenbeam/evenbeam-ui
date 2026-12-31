@@ -40,6 +40,19 @@ describe('FlowDraft', () => {
     expect(FlowDraft.ofWorkflow(three().toWorkflow('x'))?.same(three())).toBe(true);
   });
 
+  it('gives the same version back when nothing changed', () => {
+    const spec = { model: 'm', prompt: { name: 'iade-cevap', version: '1', system: '', template: '{question}' }, params: { temperature: 0 } } as unknown as VersionSpec;
+    const draft = FlowDraft.ofSpec(spec);
+    expect(draft.last.name).toBe('answer');
+    expect(draft.toSpec(spec).prompt.name).toBe('iade-cevap');
+    expect(draft.toSpec(spec).params).toEqual({ temperature: 0 });
+    expect(draft.change(0, { name: 'reply', max_tokens: 90 }).toSpec(spec)).toMatchObject({ prompt: { name: 'reply' }, params: { temperature: 0, max_tokens: 90 } });
+  });
+
+  it('needs room for the answer', () => {
+    expect(three().change(2, { max_tokens: 0 }).problem()).toContain('longest answer');
+  });
+
   it('shows the documents of an older version as a step', () => {
     const spec = { model: 'm', prompt: { name: 'docs-answer', version: '1', system: '', template: '{context} {question}' }, corpus_ref: 'rules', rag: { chunk_size: 200, chunk_overlap: 0, top_k: 3, embedder: 'x' } } as VersionSpec;
     expect(FlowDraft.ofSpec(spec).steps.map((step) => step.name)).toEqual(['context', 'answer']);

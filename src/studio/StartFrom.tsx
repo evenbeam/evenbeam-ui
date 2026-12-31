@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useFleet, useSavedWorkflowVersion, useSuite, useSuites } from '../api/queries';
 import type { FleetEntry, NodeDescription, SavedWorkflow, Workflow } from '../api/types';
 import { ErrorState } from '../components/ui';
@@ -89,10 +90,21 @@ function BlankCard({ onPick }: { onPick: () => void }) {
 
 /** The parts of the version, or its whole gate. */
 function VersionCards({ specs, version, onStart }: { specs: NodeDescription[]; version: NonNullable<StartFromProps['version']>; onStart: StartFromProps['onStart'] }) {
-  const { parts, workflow, error } = useAgentWorkflow(version.project, version.agent, version.number);
+  const { parts, workflow, steps, error } = useAgentWorkflow(version.project, version.agent, version.number);
   const from = `${version.agent}@v${version.number}`;
   const start = (chosen: Workflow) => onStart(chosen, from, `${version.project}/${version.agent}`);
   if (error) return <ErrorState error={error} />;
+  if (steps > 1) {
+    return (
+      <div className="flex flex-col gap-3 rounded-[14px] border border-line-strong bg-pop p-[18px] text-sm md:col-span-2">
+        <span className="text-[15px] font-semibold text-strong">{t('{0} has {1} steps', from, steps)}</span>
+        <span className="text-ink-soft">{t('This board asks one model. The gate of the agent asks all its steps.')}</span>
+        <Link to={`/agents/${version.project}/${version.agent}?v=${version.number}`} className="text-link hover:underline">
+          {t('Go to its gate')}
+        </Link>
+      </div>
+    );
+  }
   return (
     <>
       <StartCard specs={specs} title={t('Its model, prompt and questions')} workflow={parts} onPick={() => parts && start(parts)} />

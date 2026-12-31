@@ -7,6 +7,10 @@ import type { Me } from '../api/types';
 export class Access {
   constructor(private readonly me: Me) {}
 
+  get username(): string {
+    return this.me.username;
+  }
+
   get isAdmin(): boolean {
     return this.me.is_admin;
   }

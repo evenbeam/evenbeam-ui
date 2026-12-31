@@ -97,11 +97,33 @@ export class FlowDraft {
     return this.unfinished() ?? this.wrongLink() ?? this.unused();
   }
 
+  /** A field of the question that looks like a typing error. It can still be a column of the dataset, so the flow may run. */
+  doubt(): string | null {
+    const known = ['question', ...this.steps.map((step) => step.name)];
+    for (const field of this.inputs()) {
+      const meant = known.includes(field) ? undefined : known.find((name) => name.length > 3 && FlowDraft.distance(field, name) <= 2);
+      if (meant) return t('The flow asks for {0}. Did you mean {1}?', `{${field}}`, `{${meant}}`);
+    }
+    return null;
+  }
+
+  /** How many letters to change, add or remove. */
+  private static distance(from: string, to: string): number {
+    let row: number[] = Array.from({ length: to.length + 1 }, (_, index) => index);
+    for (let i = 1; i <= from.length; i += 1) {
+      const next = [i];
+      for (let j = 1; j <= to.length; j += 1) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (from[i - 1] === to[j - 1] ? 0 : 1));
+      row = next;
+    }
+    return row[to.length];
+  }
+
   private unfinished(): string | null {
     for (const step of this.steps) {
       if (step.kind === 'search' && !step.corpus_ref) return t('Choose the documents of the step “{0}”.', step.name);
       if (step.kind === 'search' && (step.chunk_overlap ?? 0) >= (step.chunk_size ?? 300)) return t('In “{0}” the overlap must be less than the chunk.', step.name);
       if (step.kind === 'model' && !step.model) return t('Choose the model of the step “{0}”.', step.name);
+      if (step.kind === 'model' && (step.max_tokens ?? 512) < 1) return t('In “{0}” the longest answer must be 1 token or more.', step.name);
       if (!(step.kind === 'model' ? step.template : (step.query ?? '')).trim()) return t('The step “{0}” has no text.', step.name);
     }
     return null;
@@ -176,10 +198,16 @@ export class FlowDraft {
   toSpec(before?: VersionSpec): Omit<VersionSpec, 'prompt'> & { prompt: Omit<VersionSpec['prompt'], 'version'> } {
     const answer = this.last as ModelStep;
     const steps = this.steps.slice(0, -1);
+    // A prompt name can have a "-", a step name cannot: the version keeps its own name.
+    const name = before && FlowDraft.ofSpec(before).last.name === answer.name ? before.prompt.name : answer.name;
+    const params: Record<string, unknown> = { ...before?.params, temperature: answer.temperature, max_tokens: answer.max_tokens };
+    // A value that the version did not set stays out, so the same agent is the same version.
+    if (before && before.params?.temperature === undefined && !answer.temperature) delete params.temperature;
+    if (before && before.params?.max_tokens === undefined && answer.max_tokens === FlowDraft.model('').max_tokens) delete params.max_tokens;
     return {
       model: answer.model,
-      prompt: { name: answer.name, system: answer.system ?? '', template: answer.template },
-      params: { temperature: answer.temperature, max_tokens: answer.max_tokens },
+      prompt: { name, system: answer.system ?? '', template: answer.template },
+      params,
       tools: [],
       steps: steps.length ? steps : null,
       judge: before?.judge ?? null,

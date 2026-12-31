@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Me } from '../api/types';
 import { FlowSteps } from '../gates/FlowSteps';
@@ -59,6 +59,32 @@ describe('the flow of an agent', () => {
     const sent = await fetch.requests.find((request) => request.url.endsWith('/try-flow'))!.clone().json();
     expect(sent.fields).toEqual({ question: 'Can I return it?' });
     expect(sent.flow.steps.map((step: { name: string }) => step.name)).toEqual(['short', 'reply']);
+  });
+
+  it('takes the old answer away after a change, and brings a removed step back', async () => {
+    stub();
+    renderRoutes(routes, '/studio/flow?agent=support/refund-bot&v=1');
+    await screen.findByText(/from support\/refund-bot@v1/);
+    const trial = screen.getByLabelText('Try');
+    await userEvent.type(within(trial).getByLabelText('question'), 'Can I return it?');
+    await userEvent.click(within(trial).getByRole('button', { name: 'Try' }));
+    await within(trial).findByText('Within 14 days.');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove the step reply' }));
+    expect(within(trial).queryByText('Within 14 days.')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('button', { name: 'Remove the step reply' })).toBeInTheDocument();
+  });
+
+  it('asks about a field that looks like a typing error, and tells of a newer version', async () => {
+    const typed = { ...VERSION, spec: { ...SPEC, steps: null, prompt: { ...SPEC.prompt, template: '{questoin}' } } };
+    stub().on('GET', '/api/v1/agents/refund-bot/versions', 200, [typed, { ...VERSION, number: 2, ref: 'support/refund-bot@v2' }]);
+    renderRoutes(routes, '/studio/flow?agent=support/refund-bot&v=1');
+    expect(await screen.findByText('The flow asks for {questoin}. Did you mean {question}?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'v2 is newer. Open it' }));
+    expect(await screen.findByText(/from support\/refund-bot@v2/)).toBeInTheDocument();
   });
 
   it('says what is missing and does not save a version before', async () => {

@@ -63,10 +63,10 @@ const COLUMN = 262;
 /** Room for the stage strip, the toolbar and the next node on the right. */
 const VIEW = { padding: { top: '64px', bottom: '84px', left: '28px', right: '28px' }, maxZoom: 1, minZoom: 0.4 } as const;
 const VIEW_WITH_NEXT = { ...VIEW, padding: { ...VIEW.padding, right: '290px' } } as const;
-/** One draft for each project. */
 /** A whole agent as one node: it has its own page, and gates make it. */
 const FLOW_NODE = 'agent_flow';
-const draftKey = (project: string | null) => `evenbeam.studio.draft.${project ?? '*'}`;
+/** One draft for each user and project: two people can use one browser. */
+const draftKey = (username: string, project: string | null) => `evenbeam.studio.draft.${username}.${project ?? '*'}`;
 
 export function StudioPage() {
   const specs = useNodeSpecs();
@@ -106,6 +106,15 @@ interface Draft {
   ran?: string | null;
 }
 
+function readDraft(key: string): Draft | null {
+  try {
+    return JSON.parse(window.localStorage.getItem(key) ?? 'null') as Draft | null;
+  } catch {
+    window.localStorage.removeItem(key);
+    return null;
+  }
+}
+
 /** The agent version or suite that filled the workflow, and the values that it gave. */
 interface Origin {
   from: string;
@@ -127,7 +136,7 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   const versionParam = params.get('version');
   const agentParam = params.get('agent');
   const { selected: chosenProject, select: selectProject } = useProjectChoice();
-  const DRAFT_KEY = draftKey(chosenProject);
+  const DRAFT_KEY = draftKey(access?.username ?? '', chosenProject);
 
   const [name, setName] = useState('workflow');
   const [nodes, setNodes, onNodesChange] = useNodesState<StudioNode>([]);
@@ -156,6 +165,8 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   const [offer, setOffer] = useState<{ open: OpenPort; at: Point; drop: Point } | null>(null);
   const [shelf, setShelf] = useState<StageKey | null>(null);
   const [blank, setBlank] = useState(false);
+  // Work that nobody saved, before another workflow took the canvas.
+  const [before, setBefore] = useState<Draft | null>(null);
   // An agent page opened Studio and nothing works on that version.
   const [choosing, setChoosing] = useState(false);
   // The columns stay tidy until the user moves a node.
@@ -195,6 +206,18 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     [place, usable, frame, toast],
   );
 
+  const openDraft = useCallback(
+    (draft: Draft) => {
+      load(draft.name, draft.workflow, draft.positions);
+      setSaved(draft.saved ?? null);
+      setBaseline(draft.baseline ?? null);
+      setOrigin(draft.origin ?? null);
+      setRunId(draft.run ?? null);
+      setRan(draft.ran ?? null);
+    },
+    [load],
+  );
+
   // A run from the URL (e.g. a gate run) opens read-only with its graph.
   const linkedRun = useRun(runParam);
   const openedRun = useRef<string | null>(null);
@@ -222,31 +245,26 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
       return;
     }
     openedVersion.current = key;
+    // The page came back: the draft of this version has its unsaved changes and its run.
+    const kept = loaded.current ? null : readDraft(DRAFT_KEY);
     loaded.current = true;
+    if (kept?.saved?.id === Number(workflowParam) && kept.saved.number === Number(versionParam)) {
+      openDraft(kept);
+      return;
+    }
     takeBaseline.current = true;
     load(version.workflow.name, version.workflow, version.layout as Positions);
     setSaved({ id: Number(workflowParam), name: version.workflow.name, number: version.number, versionId: version.id, latest: newest.current(Number(workflowParam)) });
     setRunId(null);
-  }, [runParam, workflowParam, versionParam, savedVersion.data, load, navigate]);
+  }, [runParam, workflowParam, versionParam, savedVersion.data, load, navigate, DRAFT_KEY, openDraft]);
 
   // Otherwise, the draft of the last visit.
   useEffect(() => {
     if (loaded.current || runParam || workflowParam || agentParam) return;
     loaded.current = true;
-    const text = window.localStorage.getItem(DRAFT_KEY);
-    if (!text) return;
-    try {
-      const draft = JSON.parse(text) as Draft;
-      load(draft.name, draft.workflow, draft.positions);
-      setSaved(draft.saved ?? null);
-      setBaseline(draft.baseline ?? null);
-      setOrigin(draft.origin ?? null);
-      setRunId(draft.run ?? null);
-      setRan(draft.ran ?? null);
-    } catch {
-      window.localStorage.removeItem(DRAFT_KEY);
-    }
-  }, [DRAFT_KEY, runParam, workflowParam, agentParam, load]);
+    const draft = readDraft(DRAFT_KEY);
+    if (draft) openDraft(draft);
+  }, [DRAFT_KEY, runParam, workflowParam, agentParam, openDraft]);
 
   const workflow = useMemo(() => WorkflowGraph.toWorkflow(name, nodes, edges), [name, nodes, edges]);
   const workflowJson = useMemo(() => JSON.stringify(workflow), [workflow]);
@@ -490,6 +508,10 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
 
   const saveWorkflow = useSaveWorkflow();
   const save = (note: string) => {
+    if (!name.trim()) {
+      toast(t('Give the workflow a name first.'), 'error');
+      return;
+    }
     // Same name: a new version of that workflow; a new name: a new workflow.
     const id = saved?.name === name ? saved.id : (savedWorkflows.data?.find((item) => item.name === name)?.id ?? null);
     saveWorkflow.mutate(
@@ -508,7 +530,18 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
       },
     );
   };
+  const keepWork = () => {
+    if (!readOnly && nodes.length > 0 && (unsaved || !saved)) setBefore({ name, workflow, positions, saved, baseline, origin, run: runId, ran });
+  };
+  const bringBack = (draft: Draft) => {
+    loaded.current = true;
+    openedVersion.current = draft.saved ? `${draft.saved.id}@${draft.saved.number}` : null;
+    setParams(draft.saved ? { workflow: String(draft.saved.id), version: String(draft.saved.number) } : {}, { replace: true });
+    openDraft(draft);
+    setBefore(null);
+  };
   const openSaved = (id: number, number: number) => {
+    keepWork();
     setRunId(null);
     setOrigin(null);
     setParams({ workflow: String(id), version: String(number) });
@@ -569,6 +602,7 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   const importYaml = async (file: File) => {
     try {
       const imported = WorkflowGraph.fromYaml(await file.text());
+      keepWork();
       setParams({});
       setRunId(null);
       setSaved(null);
@@ -592,6 +626,7 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   };
 
   const clear = () => {
+    keepWork();
     setParams(StudioStart.last(chosenProject) ?? {});
     setRunId(null);
     setNodes([]);
@@ -722,7 +757,7 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 py-6 sm:px-6">
-      <StudioTabs />
+      <StudioTabs version={origin?.agent ? `${origin.agent.split('/')[0]}/${origin.from}` : (nodeRuns.data?.started_from ?? (versions[0] ? versions[0].ref : null))} />
       <StudioHeader
         name={name}
         project={project?.slug ?? ''}
@@ -745,6 +780,11 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
             )}
             {!readOnly && saved && <VersionSwitch saved={saved} onOpen={openSaved} />}
             {!readOnly && saved && !unsaved && <span>v{saved.number} {t('· saved')}</span>}
+            {!readOnly && before && (
+              <button type="button" className="cursor-pointer text-link hover:underline" onClick={() => bringBack(before)}>
+                {t('Bring back {0}', before.name)}
+              </button>
+            )}
             {!readOnly && unsaved && <span className="rounded-full bg-run-bg px-2.5 py-0.5 text-xs text-run">{t('Unsaved changes')}</span>}
           </>
         }

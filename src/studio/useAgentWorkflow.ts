@@ -6,6 +6,8 @@ import { WorkflowStart } from './WorkflowStart';
 interface AgentWorkflows {
   /** Its questions, model and prompt, without lines. */
   parts?: Workflow;
+  /** 1: one call of a model. */
+  steps: number;
   /** Its gate; missing when the suite needs nodes outside the usual line. */
   workflow?: Workflow;
   error: Error | null;
@@ -25,5 +27,5 @@ export function useAgentWorkflow(project: string, agent: string, number: number)
     [version, suite, settings.data, datasets.isPending, datasets.data, fits],
   );
   const parts = useMemo(() => (version && suite && !datasets.isPending ? WorkflowStart.partsOf(version, suite, datasets.data) : undefined), [version, suite, datasets.isPending, datasets.data]);
-  return { parts, workflow, error: versions.error ?? settings.error ?? detail.error };
+  return { steps: version ? WorkflowStart.steps(version) : 1, parts, workflow, error: versions.error ?? settings.error ?? detail.error };
 }

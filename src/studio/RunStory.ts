@@ -5,6 +5,7 @@ import { GateProgress } from '../gates/GateProgress';
 import { t } from '../i18n';
 import { formatSeconds } from '../lib/format';
 import { NodeData } from './NodeData';
+import { QuestionsCheck } from './QuestionsCheck';
 
 type Bag = Record<string, unknown>;
 const bag = (value: unknown): Bag => (value && typeof value === 'object' ? (value as Bag) : {});
@@ -110,10 +111,12 @@ export class RunStory {
   }
 
   /** How many answers the gate node asks for before it decides. */
-  private wanted(check: CheckSummary): number | undefined {
-    const config = bag(this.run.workflow.nodes.find((node) => node.type === 'gate')?.config);
-    const least = check.kind === 'latency' ? config.min_n_latency : config.min_n_rate;
-    return typeof least === 'number' ? least : undefined;
+  private wanted(check: CheckSummary): number {
+    const config = (type: string) => this.run.workflow.nodes.find((node) => node.type === type)?.config as Bag | undefined;
+    const gate = bag(config('gate'));
+    const least = check.kind === 'latency' ? gate.min_n_latency : gate.min_n_rate;
+    // The same number as before the run.
+    return Math.max(Number(least ?? 0), QuestionsCheck.needs(gate, config('compare_paired')).least);
   }
 
   private questions(): Map<string, string> {

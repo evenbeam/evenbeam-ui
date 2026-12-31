@@ -29,7 +29,7 @@ export function nodeResult(run: NodeRun, runs: NodeRun[] = [run]): NodeResult | 
   if (outputs.dataset) return plain(t('{0} rows', count(bag(outputs.dataset).items)));
   if (outputs.verdict) {
     const verdict = String(bag(outputs.verdict).verdict ?? '').replaceAll('_', ' ');
-    return verdict ? { text: verdict, tone: toneOf(verdict) } : undefined;
+    return verdict ? { text: t(verdict), tone: toneOf(verdict) } : undefined;
   }
   const checks = run.node_id.startsWith('baseline_') ? [] : (runs.map((node) => bag(node.outputs?.verdict).checks).find(Array.isArray) ?? []).map(bag);
   if (outputs.latency) {
