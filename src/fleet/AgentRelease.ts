@@ -9,6 +9,12 @@ const RATE_NAMES: [name: string, label: string][] = [
   ['security_recall', 'Security recall'],
 ];
 
+export interface HeadlineRate {
+  label: string;
+  rate: RateSummary;
+  check: CheckSummary | undefined;
+}
+
 export type AgentState = 'fails' | 'unchecked' | 'approve' | 'close' | 'running' | 'ok' | 'offline';
 const ORDER: AgentState[] = ['fails', 'unchecked', 'approve', 'close', 'running', 'ok', 'offline'];
 /** A lower bound less than this above the limit is close to it. */
@@ -64,6 +70,21 @@ export class AgentRelease {
     return this.candidate ?? (this.head.stage === 'candidate' ? this.head : undefined);
   }
 
+  /** The version that the work is about: the candidate, a newer one that failed, or the live one. */
+  get next(): FleetEntry {
+    return this.waiting ?? this.failedNewest ?? this.head;
+  }
+
+  /** The version with the numbers to show: the next one, as soon as it has a result. */
+  get measured(): FleetEntry {
+    return AgentRelease.rateOf(this.next.gate?.summary) ? this.next : this.head;
+  }
+
+  /** The headline rate of that version. */
+  get measuredRate(): HeadlineRate | undefined {
+    return AgentRelease.rateOf(this.measured.gate?.summary);
+  }
+
   /** Needs a person now. */
   get waits(): boolean {
     return ['fails', 'unchecked', 'approve'].includes(this.state);
@@ -94,10 +115,15 @@ export class AgentRelease {
   }
 
   /** The headline rate of the head gate and its check. */
-  get rate(): { label: string; rate: RateSummary; check: CheckSummary | undefined } | undefined {
+  get rate(): HeadlineRate | undefined {
+    return AgentRelease.rateOf(this.summary);
+  }
+
+  /** The first rate of a gate that says how good the version is, and its check. */
+  static rateOf(summary: GateSummary | null | undefined): HeadlineRate | undefined {
     for (const [name, label] of RATE_NAMES) {
-      const rate = this.summary?.rates.find((item) => item.name === name);
-      if (rate) return { label: t(label), rate, check: this.summary?.checks.find((check) => check.name === name) };
+      const rate = summary?.rates.find((item) => item.name === name);
+      if (rate) return { label: t(label), rate, check: summary?.checks.find((check) => check.name === name) };
     }
     return undefined;
   }

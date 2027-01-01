@@ -1,4 +1,4 @@
-import type { Estimate, ModelLimitChange, ModelTokenReport, PersonLimits } from '../api/types';
+import type { Estimate, ModelLimitChange, ModelTokenReport, OwnModelTokens, PersonLimits } from '../api/types';
 import { DemoData } from './data';
 
 /** The daily tokens of each person in the demo, and what a piece of work would use. */
@@ -44,6 +44,15 @@ export class DemoTokens {
       models: [...models, ...unused.map(([model, limit]) => ({ model, requests_today: 0, tokens_today: 0, people: {}, limit }))],
       hours: [],
     };
+  }
+
+  /** What one person may still use of each model. */
+  static ofPerson(username: string): OwnModelTokens[] {
+    return DemoTokens.models().models.map(({ model, people, limit }) => {
+      const used = people[username] ?? 0;
+      const most = limit?.tokens_per_person ?? null;
+      return { model, tokens_today: used, tokens_left: most === null ? null : Math.max(0, most - used) };
+    });
   }
 
   static limitModel(body: Record<string, unknown>): ModelTokenReport {

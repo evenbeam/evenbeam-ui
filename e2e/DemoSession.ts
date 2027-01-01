@@ -34,6 +34,7 @@ export class DemoSession {
   }
 
   async signOut(): Promise<void> {
+    await this.page.getByRole('button', { name: /^Account/ }).click();
     await this.page.getByRole('button', { name: 'Sign out' }).click();
     await expect(this.page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   }

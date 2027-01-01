@@ -44,3 +44,10 @@ export function formatAgo(value: string, now = Date.now()): string {
 export function suiteName(suite: string): string {
   return suite.split('@')[0];
 }
+
+/** How long ago in a few letters, for a narrow column: "4h", "1d". */
+export function formatAge(value: string, now = Date.now()): string {
+  const minutes = Math.max(1, Math.round((now - new Date(value).getTime()) / 60_000));
+  const [amount, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440 ? [Math.round(minutes / 60), 'hour'] : [Math.round(minutes / 1440), 'day'];
+  return new Intl.NumberFormat(I18n.language, { style: 'unit', unit, unitDisplay: 'narrow' }).format(amount);
+}

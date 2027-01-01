@@ -16,8 +16,8 @@ export function PersonTokensPage() {
   const view = params.get('by') === 'model' ? 'model' : 'person';
   return (
     <Page>
-      <PageHeader crumb={t('Operate')} title={t('Daily tokens')} />
       <OperateTabs />
+      <PageHeader title={t('Daily tokens')} />
       <div className="self-start">
         <Segmented
           label={t('Daily tokens')}

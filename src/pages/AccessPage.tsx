@@ -19,8 +19,8 @@ export function AccessPage() {
   const access = useAccess();
   return (
     <Page>
-      <PageHeader crumb={t('Operate')} title={t('People')} />
       <OperateTabs />
+      <PageHeader title={t('People')} />
       {access?.canAdmin('user.manage') && (
         <>
           <UsersCard />

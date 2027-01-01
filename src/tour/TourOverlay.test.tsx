@@ -59,11 +59,12 @@ describe('TourOverlay', () => {
     expect(api.requests.filter((request) => request.url.endsWith('/api/v1/me')).length).toBe(1);
   });
 
-  it('does not open again, but the ? menu shows it', async () => {
+  it('does not open again, but the help shows it', async () => {
     stub(true).install();
     renderRoutes(routes, '/fleet');
     await screen.findByRole('heading', { level: 1, name: 'Fleet' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Account/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Help' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show the menus again' }));
     expect(await screen.findByRole('dialog', { name: 'Menu' })).toBeInTheDocument();

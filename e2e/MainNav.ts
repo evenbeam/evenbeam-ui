@@ -2,13 +2,13 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * The top bar. A page link is either in the bar or in the menu of its
- * group (Data, Build, Operate); How to use is in the ? menu.
+ * group (Data, Build, Operate); How to use is in the help of the account panel.
  */
 export class MainNav {
-  /** The labs open from the Labs tab of the System page (Operate menu). */
+  /** The labs open from the Labs tab of the Operate pages. */
   static readonly LABS = ['RAG', 'Prompt', 'Schema', 'Memory', 'Review'];
-  /** Pages that are tabs of the System page. */
-  static readonly SYSTEM = ['Checks', 'Providers', 'People', 'Settings', 'Audit'];
+  /** The short names of the tests, and the tabs of the Operate pages. */
+  static readonly SYSTEM: Record<string, string> = { Checks: 'Nightly checks', Providers: 'Providers', People: 'People', Settings: 'Settings', Audit: 'Audit log' };
 
   constructor(private readonly page: Page) {}
 
@@ -22,8 +22,13 @@ export class MainNav {
       await this.labsPage();
       return this.page.getByRole('link', { name: `Open the ${name} lab` });
     }
-    if (MainNav.SYSTEM.includes(name)) return this.systemTab(name);
+    if (name in MainNav.SYSTEM) return this.systemTab(MainNav.SYSTEM[name]);
+    if (name === 'Suites') {
+      await (await this.link('Gates')).click();
+      return this.page.getByRole('link', { name: 'Gate catalog' });
+    }
     if (name === 'How to use') {
+      await this.page.getByRole('button', { name: /^Account/ }).click();
       await this.page.getByRole('button', { name: 'Help', exact: true }).click();
       return this.page.getByRole('dialog', { name: 'Help' }).getByRole('link', { name: 'Documentation' });
     }
@@ -41,9 +46,9 @@ export class MainNav {
     return direct;
   }
 
-  /** A tab of the System page, made visible. */
+  /** A tab of the Operate pages, made visible. */
   private async systemTab(name: string): Promise<Locator> {
-    await (await this.link('System')).click();
+    await (await this.link('Nightly checks')).click();
     return this.page.getByRole('navigation', { name: 'Operate pages' }).getByRole('link', { name, exact: true });
   }
 

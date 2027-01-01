@@ -14,6 +14,8 @@ export interface InboxItem {
   state: string;
   /** The version that the item is about; a system item has none. */
   version?: FleetEntry;
+  /** Since when it waits, when that is known. */
+  at?: string | null;
 }
 
 /** What waits besides the versions: notes, own gates and addresses. */
@@ -82,6 +84,7 @@ export class Inbox {
         to: '/providers',
         action: t('Decide'),
         state: t('ADDRESS ASKED'),
+        at: host.asked_at,
       }));
     const suites = open.suites
       .filter((suite) => suite.state === 'proposed' && can('agent.update', suite.project))
@@ -93,6 +96,7 @@ export class Inbox {
         to: `/suites/${suite.project}/${suite.name}`,
         action: t('Review'),
         state: t('GATE PROPOSED'),
+        at: suite.changed_at,
       }));
     const mine = new Set(open.mentions.map((note) => note.id));
     const mentions = open.mentions.map((note) => Inbox.ofNote(note, note.needs_answer && !note.solved_at ? t('NEEDS AN ANSWER') : t('NAMES YOU')));
@@ -111,6 +115,7 @@ export class Inbox {
       to: Inbox.pageOf(note),
       action: t('Answer'),
       state,
+      at: note.created_at,
     };
   }
 
@@ -137,6 +142,7 @@ export class Inbox {
         action: t('See why'),
         state: t('LIVE FAILS'),
         version: head,
+        at: head.gate?.created_at,
       });
     }
     if (agent.state === 'unchecked' && can('gate.run')) {
@@ -151,6 +157,7 @@ export class Inbox {
         action: reason ? t('See why') : t('Run gate'),
         state: t('NOT CHECKED'),
         version: head,
+        at: head.gate?.created_at,
       });
     }
     const failed = agent.failedNewest;
@@ -164,6 +171,7 @@ export class Inbox {
         action: t('See why'),
         state: t('GATE FAILED'),
         version: failed,
+        at: failed.gate?.created_at,
       });
     }
     const waiting = candidate ?? (head.stage === 'candidate' ? head : undefined);
@@ -177,6 +185,7 @@ export class Inbox {
         action: t('Open'),
         state: t('TO APPROVE'),
         version: waiting,
+        at: waiting.gate?.created_at,
       });
     }
     return items;

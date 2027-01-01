@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { components } from '../api/schema';
-import type { Estimate, EstimateRequest, ModelTokenReport, PersonLimits } from '../api/types';
+import type { Estimate, EstimateRequest, ModelTokenReport, OwnModelTokens, PersonLimits } from '../api/types';
 
 type Schemas = components['schemas'];
 
@@ -35,6 +35,15 @@ export function useSetPersonLimit() {
       queryClient.setQueryData(PEOPLE, limits);
       void queryClient.invalidateQueries({ queryKey: ['projects'] });
     },
+  });
+}
+
+/** What the user may still use of each model today. */
+export function useOwnModelTokens(project: string, enabled = true) {
+  return useQuery({
+    queryKey: ['projects', project, 'model-tokens'],
+    enabled: enabled && project !== '',
+    queryFn: async (): Promise<OwnModelTokens[]> => (await api.GET('/api/v1/projects/{slug}/model-tokens', { params: { path: { slug: project } } })).data ?? [],
   });
 }
 

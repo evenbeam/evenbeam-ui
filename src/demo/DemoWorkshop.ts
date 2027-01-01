@@ -92,6 +92,7 @@ export class DemoWorkshop {
     ['POST', /^\/api\/v1\/projects\/[^/]+\/try-flow$/, (_, body) => DemoFlow.run((body.flow as { steps: FlowStep[] }).steps, body.fields as Record<string, string>)],
     ['GET', /^\/api\/v1\/live\/([^/]+)\/([^/]+)\/use$/, (m) => this.liveUse(m[1], m[2])],
     ['GET', /^\/api\/v1\/projects\/([^/]+)\/quota$/, (m) => this.quota(m[1])],
+    ['GET', /^\/api\/v1\/projects\/[^/]+\/model-tokens$/, () => DemoTokens.ofPerson(DemoData.me.username)],
     ['POST', /^\/api\/v1\/estimates$/, (_, body) => DemoTokens.estimate(body)],
     ['GET', /^\/api\/v1\/admin\/model-tokens$/, () => DemoTokens.models()],
     ['PUT', /^\/api\/v1\/admin\/model-tokens$/, (_, body) => DemoTokens.limitModel(body)],

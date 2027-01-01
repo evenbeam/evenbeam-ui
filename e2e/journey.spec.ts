@@ -40,9 +40,9 @@ test('the first hour of a new user', async ({ page }) => {
   await test.step('nothing in the top bar covers another thing', async () => {
     for (const width of [1024, 1280, 1366, 1440, 1920]) {
       await page.setViewportSize({ width, height: 800 });
-      const [picture, out] = await Promise.all([page.locator('header a[href="/profile"] > span').first().boundingBox(), page.getByRole('button', { name: 'Sign out' }).boundingBox()]);
-      expect(picture!.x + picture!.width, `at ${width} px`).toBeLessThanOrEqual(out!.x);
-      expect(out!.x + out!.width, `at ${width} px`).toBeLessThanOrEqual(width);
+      const parts = await Promise.all([/^Project/, 'Search', /^Inbox/, /^Account/].map((name) => page.getByRole('banner').getByRole('button', { name }).boundingBox()));
+      parts.slice(1).forEach((part, index) => expect(parts[index]!.x + parts[index]!.width, `at ${width} px`).toBeLessThanOrEqual(part!.x));
+      expect(parts.at(-1)!.x + parts.at(-1)!.width, `at ${width} px`).toBeLessThanOrEqual(width);
     }
   });
 

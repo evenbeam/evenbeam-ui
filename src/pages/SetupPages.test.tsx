@@ -60,8 +60,9 @@ describe('installed labs', () => {
     const nav = screen.getByRole('navigation', { name: 'Main' });
     fireEvent.click(within(nav).getByRole('button', { name: 'Operate' }));
     expect(within(nav).getByRole('link', { name: 'Teams' })).toBeInTheDocument();
-    // The other pages of the area are the tabs of the System page.
-    expect(within(nav).getByRole('link', { name: 'System' })).toHaveAttribute('href', '/checks');
+    // A page for admins is not in the menu and not in the tabs.
+    expect(within(nav).queryByRole('link', { name: 'Providers' })).not.toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Nightly checks' })).toHaveAttribute('href', '/checks');
     const tabs = screen.getByRole('navigation', { name: 'Operate pages' });
     expect(within(tabs).queryByRole('link', { name: 'Providers' })).not.toBeInTheDocument();
   });

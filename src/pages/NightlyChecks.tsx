@@ -1,21 +1,23 @@
-import { MoonStar } from 'lucide-react';
+import { MoonStar, Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useOperation } from '../api/platform';
-import { useNight, useNights, usePendingChanges, useStartNight, useSystemStatus } from '../api/queries';
-import type { InputChange, NightSummary, RevalidationEntry } from '../api/types';
+import { useFleet, useNight, useNights, useStartNight, useSystemStatus } from '../api/queries';
+import type { NightSummary, RevalidationEntry } from '../api/types';
 import { useAccess } from '../auth/session';
-import { Button, Card, CardHeader, EmptyState, ErrorState, Mono, Spinner, StateBar, Table, Td, Th, VerdictBadge, useToast } from '../components/ui';
+import { Button, Card, EmptyState, ErrorState, Modal, Mono, Spinner, StateBar, Table, Td, Th, VerdictBadge, useToast } from '../components/ui';
+import { AgentRelease } from '../fleet/AgentRelease';
 import { formatAgo, formatDate } from '../lib/format';
 import { cn } from '../lib/utils';
 import { t } from '../i18n';
+import { useSelectedProject } from '../projects/ProjectContext';
 import { localHour } from '../operate/hours';
 import { CheckSettings } from '../operate/CheckSettings';
 import { LiveVersionsCard } from './LiveVersionsCard';
 
 /** After this time without a check, something is wrong with the scheduler. */
 const PROOF_HOURS = 26;
-const OUTCOME = { ran: 'text-run', skipped: 'text-ink-muted', error: 'text-fail' } as const;
+const OUTCOME = { ran: 'text-ink', skipped: 'text-ink-muted', error: 'text-fail' } as const;
 
 /**
  * Each night the production
@@ -31,6 +33,7 @@ export function NightlyChecks() {
   const hour = operation?.nightly_hour_utc;
   const toast = useToast();
   const [chosen, setChosen] = useState<number | null>(null);
+  const [window, setWindow] = useState<'settings' | 'earlier' | null>(null);
   const shown = chosen ?? nights.data?.[0]?.id ?? null;
 
   const runNow = () =>
@@ -43,100 +46,71 @@ export function NightlyChecks() {
     });
 
   const on = useSystemStatus().data?.nightly_on ?? true;
+  const live = AgentRelease.fromFleet(useFleet().data ?? []).filter((agent) => agent.head.stage === 'production');
+  const proven = live.filter((agent) => !['fails', 'unchecked', 'running'].includes(agent.state)).length;
   const last = nights.data?.[0];
   const late = last !== undefined && Date.now() - new Date(last.started_at).getTime() > (operation?.proof_hours ?? PROOF_HOURS) * 3_600_000;
+  const state = !on ? t('OFF') : !last ? t('NO CHECK YET') : late ? t('NOT RUNNING') : live.length ? t('{0} OF {1} PROVEN', proven, live.length) : t('RUNNING');
+  const tone = !on || !last ? 'none' : late ? 'bad' : proven === live.length ? 'good' : 'wait';
   return (
     <>
       {nights.data && (
         <StateBar
           label={t('State')}
-          state={!on ? t('OFF') : !last ? t('NO CHECK YET') : late ? t('NOT RUNNING') : t('RUNNING')}
-          tone={!on ? 'none' : !last ? 'none' : late ? 'bad' : 'good'}
+          state={state}
+          tone={tone}
           line={
             !on
               ? t('No check starts by itself. A gate by hand still checks a version.')
               : !last
                 ? t('The scheduler runs the first check tonight.')
                 : late
-                ? t('No check since {0}. Look at the scheduler.', formatDate(last.started_at))
-                : hour === undefined
-                  ? t('Last check {0}, the next one tonight.', formatAgo(last.started_at))
-                  : t('last check {0}, next at {1}', formatAgo(last.started_at), localHour(hour))
+                  ? t('No check since {0}. Look at the scheduler.', formatDate(last.started_at))
+                  : hour === undefined
+                    ? t('Last check {0}, the next one tonight.', formatAgo(last.started_at))
+                    : t('Last check {0}, next at {1}', formatAgo(last.started_at), localHour(hour))
           }
         >
           {canStart && (
-            <Button busy={start.isPending} onClick={runNow}>
-              <MoonStar aria-hidden className="size-4" /> {t('Check now')}
-            </Button>
+            <>
+              <Button onClick={() => setWindow('settings')}>
+                <Settings2 aria-hidden className="size-4" /> {t('Settings')}
+              </Button>
+              <Button variant="primary" busy={start.isPending} onClick={runNow}>
+                <MoonStar aria-hidden className="size-4" /> {t('Check now')}
+              </Button>
+            </>
           )}
         </StateBar>
       )}
-      <div className="grid items-start gap-3.5 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex min-w-0 flex-col gap-3.5">
-          <LiveVersionsCard night={last?.id ?? null} />
-          <Card className="overflow-hidden">
-            <CardHeader title={t('Past checks')} />
-            {nights.error ? (
-              <ErrorState error={nights.error} />
-            ) : nights.isPending ? (
-              <Spinner />
-            ) : nights.data.length === 0 ? (
-              <EmptyState title={t('No check yet.')}>{on && t('The scheduler runs the first check tonight.')}</EmptyState>
-            ) : (
-              <NightTable nights={nights.data} chosen={shown} onChoose={setChosen} />
-            )}
-          </Card>
-          {shown !== null && <NightReportCard id={shown} />}
-        </div>
-        <div className="flex min-w-0 flex-col gap-3.5">
-          {canStart && <CheckSettings />}
-          <NextCheck />
-        </div>
-      </div>
+      <LiveVersionsCard night={last?.id ?? null} />
+      {nights.error ? (
+        <Card>
+          <ErrorState error={nights.error} />
+        </Card>
+      ) : nights.isPending ? (
+        <Spinner />
+      ) : shown === null ? (
+        <Card>
+          <EmptyState title={t('No check yet.')}>{on && t('The scheduler runs the first check tonight.')}</EmptyState>
+        </Card>
+      ) : (
+        <NightReportCard id={shown} onEarlier={nights.data.length > 1 ? () => setWindow('earlier') : undefined} />
+      )}
+      {window === 'settings' && <CheckSettings live={live.length} onClose={() => setWindow(null)} />}
+      {window === 'earlier' && nights.data && (
+        <Modal title={t('Earlier checks')} onClose={() => setWindow(null)} wide>
+          <NightTable
+            nights={nights.data}
+            chosen={shown}
+            onChoose={(id) => {
+              setChosen(id);
+              setWindow(null);
+            }}
+          />
+        </Modal>
+      )}
     </>
-  );
-}
-
-/** What the next check will run, and why. */
-function NextCheck() {
-  const pending = usePendingChanges();
-  return (
-    <Card aria-label={t('Affected versions')}>
-      <CardHeader title={t('Next check')} note={pending.data && t('{0} to run', pending.data.length)} />
-      <div className="flex flex-col gap-2.5 border-t border-line px-[18px] py-3.5 text-[13px]">
-        {pending.error ? (
-          <ErrorState error={pending.error} />
-        ) : pending.isPending ? (
-          <Spinner />
-        ) : pending.data.length === 0 ? (
-          <span className="text-ink-soft">{t('No production version has changed inputs.')}</span>
-        ) : (
-          pending.data.map((item) => (
-            <span key={item.version}>
-              <b className="block font-semibold text-strong">{item.version}</b>
-              <Mono className="text-xs">{item.suite}</Mono> · {item.changes === null ? t('no gate yet') : <ChangeList changes={item.changes} />}
-            </span>
-          ))
-        )}
-        <span className="text-xs leading-normal text-ink-muted">
-          {t('A version runs again only when an input changed (model, suite, dataset, corpus) or its last gate is old. Otherwise the last result stays.')}
-        </span>
-      </div>
-    </Card>
-  );
-}
-
-function ChangeList({ changes }: { changes: InputChange[] }) {
-  return (
-    <span className="text-xs">
-      {changes.map((change, index) => (
-        <span key={change.field}>
-          {index > 0 && ', '}
-          {change.field} {t('changed (')}
-          <Mono className="text-xs">{change.before ?? '–'}</Mono> → <Mono className="text-xs">{change.after ?? '–'}</Mono>)
-        </span>
-      ))}
-    </span>
   );
 }
 
@@ -156,7 +130,11 @@ function NightTable({ nights, chosen, onChoose }: { nights: NightSummary[]; chos
       <tbody>
         {nights.map((night) => (
           <tr key={night.id} onClick={() => onChoose(night.id)} className={cn('cursor-pointer hover:bg-raised/50', night.id === chosen && 'bg-amber-soft/45')}>
-            <Td>#{night.id}</Td>
+            <Td>
+              <button type="button" className="text-link hover:underline">
+                {t('Check #{0}', night.id)}
+              </button>
+            </Td>
             <Td>{formatDate(night.started_at)}</Td>
             <Td>{night.started_by ?? t('schedule')}</Td>
             <Td>{night.ran}</Td>
@@ -169,11 +147,24 @@ function NightTable({ nights, chosen, onChoose }: { nights: NightSummary[]; chos
   );
 }
 
-function NightReportCard({ id }: { id: number }) {
+function NightReportCard({ id, onEarlier }: { id: number; onEarlier?: () => void }) {
   const night = useNight(id);
   return (
-    <Card>
-      <CardHeader title={t('Check #{0}', id)} />
+    <Card className="overflow-hidden">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-[18px] py-[13px]">
+        <h2 className="text-sm font-semibold text-strong">{t('Check #{0}', id)}</h2>
+        <span className="flex-1" />
+        {night.data && (
+          <span className="text-xs text-ink-muted">
+            {formatDate(night.data.started_at)}, {night.data.started_by ? t('by {0}', night.data.started_by) : t('by schedule')}
+          </span>
+        )}
+        {onEarlier && (
+          <Button variant="ghost" size="sm" onClick={onEarlier}>
+            {t('Earlier checks')}
+          </Button>
+        )}
+      </div>
       {night.error ? (
         <ErrorState error={night.error} />
       ) : night.isPending ? (
@@ -184,8 +175,8 @@ function NightReportCard({ id }: { id: number }) {
         <Table>
           <thead>
             <tr>
-              <Th>{t('Version')}</Th>
-              <Th>{t('Outcome')}</Th>
+              <Th className="pl-[18px]">{t('Version')}</Th>
+              <Th>{t('What it did')}</Th>
               <Th>{t('Reason')}</Th>
               <Th>{t('Gate')}</Th>
             </tr>
@@ -202,13 +193,14 @@ function NightReportCard({ id }: { id: number }) {
 }
 
 function EntryRow({ entry }: { entry: RevalidationEntry }) {
+  const allProjects = useSelectedProject() === null;
   return (
     <tr>
-      <Td>
-        <Mono>{entry.version}</Mono>
+      <Td className="py-3 pl-[18px]">
+        <Mono title={entry.version}>{allProjects ? entry.version : entry.version.split('/').at(-1)}</Mono>
       </Td>
       <Td className={OUTCOME[entry.outcome]}>{t(entry.outcome)}</Td>
-      <Td className="text-xs">{t(entry.reason)}</Td>
+      <Td>{t(entry.reason)}</Td>
       <Td>
         {entry.gate_id ? (
           <Link to={`/gates/${entry.gate_id}`} className="inline-flex items-center gap-2 hover:text-link">

@@ -17,8 +17,8 @@ export function ProvidersPage() {
   const prices = usePrices();
   return (
     <Page>
-      <PageHeader crumb={t('Operate')} title={t('Providers')} />
       <OperateTabs />
+      <PageHeader title={t('Providers')} />
       {providers.error ? (
         <ErrorState error={providers.error} />
       ) : providers.isPending ? (

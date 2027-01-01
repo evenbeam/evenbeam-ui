@@ -173,7 +173,7 @@ describe('accounts', () => {
     await userEvent.type(name, 'New Name');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await sent(fetch, 'PATCH', '/me')).toEqual({ display_name: 'New Name' });
-    expect(await screen.findByRole('link', { name: /My profile/ })).toHaveTextContent('New Name');
+    expect(await screen.findByRole('button', { name: 'Account: New Name' })).toBeInTheDocument();
   });
 
   it('lets every user change their own password', async () => {

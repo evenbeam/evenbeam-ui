@@ -2,20 +2,22 @@ import {
   Archive,
   Boxes,
   BrainCircuit,
+  Cloud,
   Database,
+  Download,
   FileSearch,
+  FileText,
   FlaskConical,
   Gauge,
   GitPullRequestArrow,
   History,
-  Import,
+  KeyRound,
   Layers,
   LineChart,
   ListChecks,
-  ListTodo,
   MessageSquareText,
   MessagesSquare,
-  NotebookText,
+  Moon,
   Settings2,
   ShieldCheck,
   Users,
@@ -35,6 +37,10 @@ export interface NavItem {
   visible?: (access: Access) => boolean;
   /** Other pages of the same area: the tabs of the page show them. */
   within?: string[];
+  /** The title over the item, in a menu with columns. */
+  column?: string;
+  /** The menu shows how many of these the project has. */
+  counts?: 'dataset' | 'prompt' | 'corpus' | 'import';
   /** The lab of the page: hidden when the deployment does not run it. */
   lab?: string;
 }
@@ -43,45 +49,50 @@ export interface NavItem {
 export interface NavGroup {
   label: string;
   items: NavItem[];
+  /** The `data-tour` of the button; without it: the first page. */
+  tour?: string;
 }
+
+const admin = (access: Access) => access.canAdmin('platform.admin');
 
 export const NAVIGATION: NavGroup[] = [
   { label: t('Fleet'), items: [{ label: t('Fleet'), to: '/fleet', icon: Gauge }] },
   { label: t('Agents'), items: [{ label: t('Agents'), to: '/agents', icon: Boxes }] },
-  { label: t('Gates'), items: [{ label: t('Gates'), to: '/gates', icon: GitPullRequestArrow }] },
+  { label: t('Gates'), items: [{ label: t('Gates'), to: '/gates', icon: GitPullRequestArrow, within: ['/suites'] }] },
   {
     label: t('Data'),
     items: [
-      { label: t('Datasets'), to: '/datasets', icon: Database, hint: t('Questions with the answers you expect') },
-      { label: t('Suites'), to: '/suites', icon: ListTodo, hint: t('The checks of each agent type') },
-      { label: t('Prompts'), to: '/prompts', icon: NotebookText, hint: t('Every prompt, and the agents that use it') },
-      { label: t('Documents'), to: '/documents', icon: FileSearch, hint: t('Texts that an agent searches') },
-      { label: t('From production'), to: '/imports', icon: Import, hint: t('Real questions as rows of a dataset') },
-      { label: t('Archive'), to: '/archive', icon: Archive, hint: t('Things put away, and the way back') },
+      { label: t('Datasets'), to: '/datasets', icon: Database, hint: t('Questions with the right answer'), counts: 'dataset' },
+      { label: t('Prompts'), to: '/prompts', icon: MessageSquareText, hint: t('Every text that you send to a model'), counts: 'prompt' },
+      { label: t('Documents'), to: '/documents', icon: FileText, hint: t('What an agent searches before it answers'), counts: 'corpus' },
+      { label: t('From production'), to: '/imports', icon: Download, hint: t('Real questions of your users'), counts: 'import' },
     ],
   },
   {
     label: t('Build'),
     items: [
-      { label: t('Workflow Studio'), to: '/studio/flow', icon: Workflow, hint: t('Build an agent step by step, try it, save a version'), within: ['/studio'] },
-      { label: t('Try models'), to: '/try', icon: MessagesSquare, hint: t('One question to up to four models') },
-      { label: t('Runs'), to: '/runs', icon: History, hint: t('The queue and earlier runs') },
-      { label: t('Labs'), to: '/labs', icon: FlaskConical, hint: t('RAG, prompt, schema, memory and review') },
+      { label: t('Workflow Studio'), to: '/studio/flow', icon: Workflow, hint: t('Build an agent or a test workflow'), within: ['/studio'] },
+      { label: t('Try models'), to: '/try', icon: MessagesSquare, hint: t('One question, up to four models') },
+      { label: t('Runs'), to: '/runs', icon: History, hint: t('Every run of a workflow') },
+      { label: t('Labs'), to: '/labs', icon: FlaskConical, hint: t('Test one idea before you build it') },
     ],
   },
   {
     label: t('Operate'),
+    tour: '/operate',
     items: [
-      { label: t('Projects'), to: '/projects', icon: Layers, hint: t('Your projects, roles and quotas') },
-      { label: t('Teams'), to: '/teams', icon: Users, hint: t('Members and roles') },
-      { label: t('Observability'), to: '/observability', icon: LineChart, hint: t('Latency, tokens and errors') },
-      {
-        label: t('System'),
-        to: '/checks',
-        icon: Settings2,
-        hint: t('Nightly checks, labs, model providers, people and settings'),
-        within: ['/operate/labs', '/providers', '/access', '/tokens', '/settings', '/audit'],
-      },
+      { label: t('Nightly checks'), to: '/checks', icon: Moon, column: t('Watch') },
+      { label: t('Usage'), to: '/observability', icon: LineChart, column: t('Watch') },
+      { label: t('Audit log'), to: '/audit', icon: History, column: t('Watch'), visible: (access) => access.canAdmin('audit.read') },
+      { label: t('Projects'), to: '/projects', icon: Layers, column: t('Team') },
+      { label: t('Teams'), to: '/teams', icon: Users, column: t('Team') },
+      { label: t('People and keys'), to: '/access', icon: KeyRound, column: t('Team') },
+      { label: t('Daily tokens'), to: '/tokens', icon: Gauge, column: t('Team'), visible: admin },
+      { label: t('Providers'), to: '/providers', icon: Cloud, column: t('System'), visible: admin },
+      // The state of the labs; the Labs of the Build menu open them.
+      { label: t('Labs'), to: '/operate/labs', icon: FlaskConical, column: t('System') },
+      { label: t('Settings'), to: '/settings', icon: Settings2, column: t('System'), visible: admin },
+      { label: t('Archive'), to: '/archive', icon: Archive, column: t('System') },
     ],
   },
 ];
@@ -96,6 +107,6 @@ export const LABS: (NavItem & { lab: string; nodes: string[]; what: string })[] 
 ];
 
 /** True when the path is the page of the item or a page of its area. */
-export const isInside = (item: NavItem, path: string): boolean => [item.to, ...(item.within ?? [])].some((page) => path.startsWith(page));
+export const isInside = (item: NavItem, path: string): boolean => [item.to, ...(item.within ?? [])].some((page) => path === page || path.startsWith(`${page}/`));
 
 export const HOME_PATH = '/fleet';

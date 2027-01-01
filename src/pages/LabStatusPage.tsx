@@ -17,8 +17,8 @@ export function LabStatusPage() {
   const power = useLabPower(useAccess()?.canAdmin('platform.admin') ?? false);
   return (
     <Page>
-      <PageHeader crumb={t('Operate')} title={t('Labs')} />
       <OperateTabs />
+      <PageHeader title={t('Labs')} />
       {power.data ? <LabPowerView report={power.data} status={data} /> : <LabList data={data} />}
     </Page>
   );

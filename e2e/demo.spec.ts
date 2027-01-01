@@ -276,7 +276,7 @@ test.describe('demo script', () => {
     await session.signIn(ADMIN, ADMIN_PASSWORD);
 
     await test.step('9. observability shows the gateway numbers to an admin', async () => {
-      await session.open('Observability', 'Observability');
+      await session.open('Usage', 'Observability');
       await expect(page.getByText('Gateway overhead p95')).toBeVisible();
       await expect(page.getByText(MODEL, { exact: true }).first()).toBeVisible();
     });

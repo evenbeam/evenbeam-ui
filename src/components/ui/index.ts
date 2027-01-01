@@ -14,7 +14,7 @@ export { EmptyState, ErrorState, Spinner } from './States';
 export { LongWait } from './LongWait';
 export { Mono, Table, Td, Th } from './Table';
 export { ToastProvider, useToast } from './Toast';
-export { IntervalTrack, Progress } from './Track';
+export { IntervalLine, IntervalTrack, Progress } from './Track';
 export { Modal } from './Modal';
 export { StateBar, StateChip, type StateTone } from './StateBar';
 export { LinkTabs, type LinkTab } from './LinkTabs';

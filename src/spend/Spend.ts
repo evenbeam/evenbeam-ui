@@ -30,13 +30,31 @@ export class Spend {
     return parts.length ? Math.min(...parts) : null;
   }
 
+  /** The limit in tokens that ends first; null: no limit in tokens. */
+  get tokens(): { used: number; most: number; left: number } | null {
+    const limits = this.limits.slice(0, 2).filter((limit) => limit.most !== null);
+    if (!limits.length) return null;
+    const { used, most } = limits.reduce((least, limit) => (limit.most! - limit.used < least.most! - least.used ? limit : least));
+    return { used, most: most!, left: Math.max(0, most! - used) };
+  }
+
   /** Whole percent. The last tokens are 1%: only an empty limit is 0%. */
   get percent(): number | null {
     return this.left === null ? null : this.left > 0 ? Math.max(1, Math.round(this.left * 100)) : 0;
   }
 
+  /** The percent of `tokens`, so that the number and the percent say the same. Nothing left of any limit is 0%. */
+  get tokenPercent(): number | null {
+    const { tokens, percent } = this;
+    if (tokens === null || percent === 0) return percent;
+    return tokens.left > 0 ? Math.max(1, Math.round((tokens.left / tokens.most) * 100)) : 0;
+  }
+
   get tone(): SpendTone {
-    const percent = this.percent;
+    return Spend.toneOf(this.percent);
+  }
+
+  static toneOf(percent: number | null): SpendTone {
     if (percent === null) return 'none';
     return percent > 50 ? 'good' : percent > 25 ? 'low' : percent > 10 ? 'lower' : 'empty';
   }

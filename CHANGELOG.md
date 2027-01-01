@@ -5,6 +5,14 @@
 Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 
 ### Added
+- A new top bar: the project is next to the mark, a thin line shows the open page, and the
+  language, the theme, the help and the sign-out are in the account panel.
+- Search (Ctrl K) opens an agent, a dataset, a prompt, a gate or a page, and starts a gate or
+  a new version.
+- Fleet shows the accuracy, its interval and the limit as a line, the step of each agent on its
+  way to live, the gates of the last ten days and what happened in the project.
+- The settings of the nightly checks are in a window. The page shows how many live versions are
+  proven.
 - The last 14 checks of each live version, the requests by hour, and a line that says when a local model is not in memory.
 - The fields of a dataset: what each one holds, its rule, and how many rows fit. The window of a field counts the rows before you save.
 - Comments are talks: answers stay below their comment, `@` names a person, and the comment waits in the inbox of this person. An agent has one list for all its versions.
@@ -23,7 +31,7 @@ Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 - Datasets, documents, prompts and imports have a list, a page for each thing and a form with steps. A new file shows its rows or its text before you save it. Edit mode is a page of its own.
 - The page of a document shows its text and the pieces that an agent gets for a question.
 - A review of production records shows one record at a time. You can stop and continue later.
-- **Archive** in Data: all archived things, with a filter.
+- **Archive** in Operate: all archived things, with a filter.
 - A new agent and a new version are forms with steps.
 - The overview of an agent opens in a window. An agent with steps shows them as a graph.
 - A long list opens in a window with a search and groups. Datasets, documents, prompts, agents and workflows always do.

@@ -43,6 +43,20 @@ export function IntervalTrack({
   );
 }
 
+/** The same interval as a thin line with a dot: for the rows of a table (canvas: Fleet). */
+export function IntervalLine({ lower, upper, point, threshold, tone, label, min }: { lower: number; upper: number; point: number; threshold?: number | null; tone: 'pass' | 'fail' | 'nd'; label: string; min: number }) {
+  const at = (value: number) => `${Math.max(0, Math.min(1, (value - min) / (1 - min))) * 100}%`;
+  const bar = { pass: 'bg-pass-bar', fail: 'bg-fail-bar', nd: 'bg-ink-muted' }[tone];
+  return (
+    <div role="img" aria-label={label} className="relative h-6 w-full">
+      <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded bg-track" />
+      <div className={cn('absolute top-1/2 h-2 min-w-1 -translate-y-1/2 rounded', bar)} style={{ left: at(lower), width: `calc(${at(upper)} - ${at(lower)})` }} />
+      {threshold !== null && threshold !== undefined && <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-[#ef4444]" style={{ left: at(threshold) }} />}
+      <div className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white ring-1 ring-black/25" style={{ left: at(point) }} />
+    </div>
+  );
+}
+
 /** A plain progress bar (canvas: runs, quotas). */
 export function Progress({ value, tone = 'amber', label }: { value: number; tone?: 'amber' | 'pass' | 'fail' | 'nd' | 'run'; label: string }) {
   const bar = { amber: 'bg-primary-500', pass: 'bg-pass-bar', fail: 'bg-fail-bar', nd: 'bg-ink-muted', run: 'bg-primary-500' }[tone];

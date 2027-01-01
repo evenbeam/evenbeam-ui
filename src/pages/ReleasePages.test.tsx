@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { AppShell } from '../layout/AppShell';
 import { FAILED_GATE, FLEET, ME, RUN } from '../test/fixtures';
 import { FetchStub, renderRoutes } from '../test/render';
@@ -30,13 +31,16 @@ describe('fleet', () => {
     stub().on('GET', '/api/v1/fleet', 200, FLEET).on('GET', '/api/v1/gates', 200, [FAILED_GATE]).install();
     renderRoutes(routes, '/fleet');
 
-    // One card per agent: production v1 with its PASS, v2 waits as a candidate.
+    // One row per agent: v1 is live, the newest v2 did not pass its gate.
     const card = (await screen.findByText('triage')).closest('tr')!;
-    expect(within(card).getByText('CLOSE TO LIMIT')).toBeInTheDocument();
+    expect(within(card).getByText('FAIL')).toBeInTheDocument();
     expect(within(card).getByTitle(/0\.60 \[0\.45, 0\.74\] · n=40/)).toBeInTheDocument();
     expect(within(card).getByText('v2')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'triage' })).toHaveAttribute('href', '/agents/support/triage');
-    expect(screen.getAllByText('local-only').length).toBeGreaterThan(0);
+    expect(within(card).getByRole('link', { name: 'See why: triage' })).toHaveAttribute('href', `/gates/${FAILED_GATE.id}`);
+    // The mode of the gateway is in the account panel.
+    await userEvent.click(screen.getByRole('button', { name: /^Account/ }));
+    expect(await screen.findByText('local-only')).toBeInTheDocument();
   });
 });
 

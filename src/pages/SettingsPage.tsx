@@ -28,8 +28,8 @@ export function SettingsPage() {
   const settings = useOperation(admin);
   return (
     <Page>
-      <PageHeader crumb={t('Operate')} title={t('Settings')} />
       <OperateTabs />
+      <PageHeader title={t('Settings')} />
       {!admin ? (
         <Card>
           <EmptyState title={t('Only an admin changes these settings.')} />

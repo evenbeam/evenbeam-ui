@@ -104,6 +104,7 @@ export type PersonLimits = Schemas['PersonLimits'];
 export type ModelTokenReport = Schemas['ModelTokenReport'];
 export type ModelLimitChange = Schemas['ModelLimitChange'];
 export type ModelTokens = Schemas['ModelTokens'];
+export type OwnModelTokens = Schemas['OwnModelTokens'];
 export type Estimate = Schemas['Estimate'];
 export type EstimateRequest = Partial<Omit<Schemas['EstimateRequest'], 'gate' | 'questions'>> & {
   gate?: Pick<Schemas['GateWork'], 'agent' | 'version'> & Partial<Schemas['GateWork']>;

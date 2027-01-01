@@ -11,13 +11,13 @@ export function OperateTabs() {
   const { pathname } = useLocation();
   const access = useAccess();
   const items = [
-    { label: t('Checks'), to: '/checks', shown: true },
+    { label: t('Nightly checks'), to: '/checks', shown: true },
     { label: t('Labs'), to: '/operate/labs', shown: true },
     { label: t('Providers'), to: '/providers', shown: access?.canAdmin('platform.admin') },
     { label: t('People'), to: '/access', shown: true },
-    { label: t('Tokens'), to: '/tokens', shown: access?.canAdmin('platform.admin') },
+    { label: t('Daily tokens'), to: '/tokens', shown: access?.canAdmin('platform.admin') },
     { label: t('Settings'), to: '/settings', shown: access?.canAdmin('platform.admin') },
-    { label: t('Audit'), to: '/audit', shown: access?.canAdmin('audit.read') },
+    { label: t('Audit log'), to: '/audit', shown: access?.canAdmin('audit.read') },
   ];
   return <LinkTabs label={t('Operate pages')} items={items.filter((item) => item.shown).map(({ label, to }) => ({ label, to, active: pathname === to }))} />;
 }

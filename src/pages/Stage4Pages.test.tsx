@@ -47,7 +47,7 @@ describe('nightly checks', () => {
     renderRoutes(routes, '/checks');
 
     expect(await screen.findByText('Check #3')).toBeInTheDocument();
-    const pending = (await screen.findByText('support/triage@v1', { selector: 'td > span' })).closest('tr')!;
+    const pending = (await screen.findByText('triage@v1', { selector: 'td > span' })).closest('tr')!;
     expect(within(pending).getByText(/^suite:/)).toBeInTheDocument();
     const ran = (await screen.findByText('suite: extraction@1 → extraction@2')).closest('tr')!;
     expect(within(ran).getByRole('link')).toHaveAttribute('href', '/gates/9');

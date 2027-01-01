@@ -21,7 +21,7 @@ export function SuitesPage() {
   return (
     <Page>
       <PageHeader
-        crumb={`${t('Data')} / ${t('Suites')}`}
+        crumb={<Link to="/gates" className="hover:text-link">{t('Gates')}</Link>}
         title={t('Gate catalog')}
         description={t('A suite is the list of checks that a gate runs. The type of the agent chooses it.')}
         actions={

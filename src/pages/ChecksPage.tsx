@@ -8,8 +8,8 @@ import { NightlyChecks } from './NightlyChecks';
 export function ChecksPage() {
   return (
     <Page>
-      <PageHeader crumb={t('Operate')} title={t('Nightly checks')} />
       <OperateTabs />
+      <PageHeader title={t('Nightly checks')} />
       <NightlyChecks />
     </Page>
   );

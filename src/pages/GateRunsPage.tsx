@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useSearchParams } from 'react-router';
 import { useAgents, useGatePage, useRecentGates } from '../api/queries';
-import { Card, Chips, EmptyState, ErrorState, PageHeader, Pager, SearchBox, Segmented, Spinner } from '../components/ui';
+import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Card, Chips, EmptyState, ErrorState, PageHeader, Pager, SearchBox, Segmented, Spinner } from '../components/ui';
 import { AgentGateRow, GateLines } from '../gates/AgentGateRow';
 import { AgentGates, type GateGroup } from '../gates/AgentGates';
 import { t } from '../i18n';
@@ -28,6 +28,10 @@ export function GateRunsPage() {
       <PageHeader
         title={t('Gates')}
         actions={
+          <>
+          <Link to="/suites" className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.ghost)}>
+            {t('Gate catalog')}
+          </Link>
           <Segmented
             label={t('Gate views')}
             value={time ? 'time' : 'agent'}
@@ -37,6 +41,7 @@ export function GateRunsPage() {
               { value: 'time', label: t('Timeline') },
             ]}
           />
+          </>
         }
       />
       {time ? <Timeline key={params.get('agent') ?? ''} agent={params.get('agent') ?? ''} trigger={params.get('tab') === 'ci' ? 'ci' : ''} /> : <ByAgent />}

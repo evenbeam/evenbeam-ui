@@ -42,8 +42,8 @@ export function AuditPage() {
 
   return (
     <Page>
-      <PageHeader crumb={t('Operate')} title={t('Audit log')} />
       <OperateTabs />
+      <PageHeader title={t('Audit log')} />
       <SecurityAlerts onShow={(action) => change({ ...NO_FILTER, action })} />
       <Card className="overflow-hidden">
         <CardHeader
