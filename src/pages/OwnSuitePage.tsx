@@ -30,7 +30,7 @@ import { Limits, type LimitWord } from '../gates/Limits';
 import { t } from '../i18n';
 import { Page } from '../layout/AppShell';
 import { cn } from '../lib/utils';
-import { NotesCard } from './NotesCard';
+import { NotesCard } from '../notes/NotesCard';
 
 const STEPS = [
   ['draft', t('Draft')],

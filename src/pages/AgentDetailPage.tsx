@@ -12,7 +12,7 @@ import { StageForm } from '../agent/StageForm';
 import { StateLine } from '../agent/StateLine';
 import { VersionList } from '../agent/VersionList';
 import { VersionPicker } from '../agent/VersionPicker';
-import { useAgent, useAgentDatasets, useGateSettings, useOpenWork, useNotes, useVersionGates, useVersions } from '../api/queries';
+import { useAgent, useAgentDatasets, useGateSettings, useOpenWork, useProjectNotes, useVersionGates, useVersions } from '../api/queries';
 import type { Agent, Stage } from '../api/types';
 import { ArchiveButton } from '../archive/ArchiveButton';
 import { EditAgent } from '../edit/details';
@@ -21,6 +21,7 @@ import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Button, Card, CardHeader, E
 import { Page } from '../layout/AppShell';
 import { cn } from '../lib/utils';
 import { t } from '../i18n';
+import { AgentComments, notesOfAgent } from '../notes/AgentComments';
 import { AgentDatasetsCard } from './AgentDatasetsCard';
 import { FirstGate, ShowGateIntro } from '../agent/FirstGate';
 import { OwnQuestions } from '../agent/OwnQuestions';
@@ -29,7 +30,6 @@ import { FlowDraft } from '../flow/FlowDraft';
 import { FlowGraph } from '../flow/FlowGraph';
 import { CompareVersionsCard } from './CompareVersionsCard';
 import { GateSettingsCard } from './GateSettingsCard';
-import { NotesCard } from './NotesCard';
 import { VersionExport } from './VersionExport';
 
 const TABS = ['versions', 'gates', 'datasets', 'settings', 'comments'] as const;
@@ -50,8 +50,7 @@ export function AgentDetailPage() {
   const work = (useOpenWork(project).data ?? []).filter((item) => item.agent === `${project}/${agent}`);
   const settings = useGateSettings(project, agent).data;
   const questions = settings && OwnQuestions.of(settings);
-  const agentNotes = useNotes(project, 'agent', agent);
-  const versionNotes = useNotes(project, 'version', `${agent}@${selected?.number ?? 0}`);
+  const notes = useProjectNotes(project);
   const [adding, setAdding] = useState(false);
   const [editSettings, setEditSettings] = useState(false);
 
@@ -118,7 +117,7 @@ export function AgentDetailPage() {
     { value: 'gates', label: t('Gates'), count: gates.data?.length },
     { value: 'datasets', label: t('Datasets'), count: datasets.data?.versions.length },
     { value: 'settings', label: t('Settings') },
-    { value: 'comments', label: t('Comments'), count: agentNotes.data && versionNotes.data ? agentNotes.data.length + versionNotes.data.length : undefined },
+    { value: 'comments', label: t('Comments'), count: notes.data && notesOfAgent(notes.data, agent).length },
   ];
   return (
     <Page>
@@ -207,10 +206,7 @@ export function AgentDetailPage() {
           </>
         )}
         {tab === 'comments' && (
-          <div className="grid items-start gap-4 lg:grid-cols-2">
-            <NotesCard project={data.project} team={data.team ?? null} kind="version" target={`${data.slug}@${selected.number}`} title={t('Comments on v{0}', selected.number)} />
-            <NotesCard project={data.project} team={data.team ?? null} kind="agent" target={data.slug} title={t('Comments on the agent')} />
-          </div>
+          <AgentComments project={data.project} team={data.team ?? null} agent={data.slug} versions={list.map((version) => version.number)} shown={selected.number} />
         )}
       </div>
     </Page>

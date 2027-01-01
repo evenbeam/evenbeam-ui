@@ -19,6 +19,8 @@ export interface InboxItem {
 /** What waits besides the versions: notes, own gates and addresses. */
 export interface OpenThings {
   notes: NoteRecord[];
+  /** Notes that name the reader. */
+  mentions: NoteRecord[];
   suites: OwnSuite[];
   hosts: OutboundHost[];
   /** The team of a project, for the rights of the user. */
@@ -92,18 +94,24 @@ export class Inbox {
         action: t('Review'),
         state: t('GATE PROPOSED'),
       }));
+    const mine = new Set(open.mentions.map((note) => note.id));
+    const mentions = open.mentions.map((note) => Inbox.ofNote(note, note.needs_answer && !note.solved_at ? t('NEEDS AN ANSWER') : t('NAMES YOU')));
     const notes = open.notes
-      .filter((note) => note.needs_answer && !note.solved_at && can('note.write', note.project))
-      .map((note): InboxItem => ({
-        key: `note-${note.id}`,
-        kind: 'question',
-        title: `${note.project}/${note.target}`,
-        detail: `${note.author ?? t('a removed user')}: ${note.body.length > 120 ? `${note.body.slice(0, 120)}…` : note.body}`,
-        to: Inbox.pageOf(note),
-        action: t('Answer'),
-        state: t('NEEDS AN ANSWER'),
-      }));
-    return [...hosts, ...suites, ...notes];
+      .filter((note) => !mine.has(note.id) && note.needs_answer && !note.solved_at && can('note.write', note.project))
+      .map((note) => Inbox.ofNote(note, t('NEEDS AN ANSWER')));
+    return [...hosts, ...suites, ...mentions, ...notes];
+  }
+
+  private static ofNote(note: NoteRecord, state: string): InboxItem {
+    return {
+      key: `note-${note.id}`,
+      kind: 'question',
+      title: `${note.project}/${note.target}`,
+      detail: `${note.author ?? t('a removed user')}: ${note.body.length > 120 ? `${note.body.slice(0, 120)}…` : note.body}`,
+      to: Inbox.pageOf(note),
+      action: t('Answer'),
+      state,
+    };
   }
 
   private static pageOf(note: NoteRecord): string {

@@ -1153,6 +1153,28 @@ export function useNotes(project: string, targetKind: NoteTarget, target: string
   });
 }
 
+/** Every note of a project; a page takes the ones that it shows. */
+export function useProjectNotes(project: string) {
+  return useQuery({
+    queryKey: ['notes', 'project', project],
+    queryFn: async (): Promise<NoteRecord[]> => (await api.GET('/api/v1/notes', { params: { query: { project } } })).data ?? [],
+  });
+}
+
+/** The notes that name the reader, until they answer or have seen them. */
+export function useMentions() {
+  return useQuery({
+    queryKey: ['notes', 'mine'],
+    queryFn: async (): Promise<NoteRecord[]> => (await api.GET('/api/v1/notes', { params: { query: { project: '*', for_me: true } } })).data ?? [],
+  });
+}
+
+export function useSeenNote() {
+  return useNoteChange(async (id: number) => {
+    await api.POST('/api/v1/notes/{note_id}/seen', { params: { path: { note_id: id } } });
+  });
+}
+
 /** Every note that needs an answer and has none, of the projects that the user reads. */
 export function useOpenNotes() {
   return useQuery({

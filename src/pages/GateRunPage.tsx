@@ -40,7 +40,7 @@ import { cn } from '../lib/utils';
 import { QueuePlace } from '../runs/QueuePlace';
 import { RunControls } from '../runs/RunControls';
 import { t } from '../i18n';
-import { NotesCard } from './NotesCard';
+import { NotesCard } from '../notes/NotesCard';
 
 export function GateRunPage() {
   const id = Number(useParams().id);

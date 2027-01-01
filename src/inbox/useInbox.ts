@@ -1,5 +1,5 @@
 import { useOutbound } from '../api/platform';
-import { useFleet, useOpenNotes, useProjects, useSystemStatus } from '../api/queries';
+import { useFleet, useMentions, useOpenNotes, useProjects, useSystemStatus } from '../api/queries';
 import { useOwnSuites } from '../api/suites';
 import { useAccess } from '../auth/session';
 import { useSelectedProject } from '../projects/ProjectContext';
@@ -13,12 +13,14 @@ export function useInbox(team = false): InboxItem[] | null {
   const project = useSelectedProject();
   const projects = useProjects().data;
   const notes = useOpenNotes().data ?? [];
+  const mentions = useMentions().data ?? [];
   const suites = useOwnSuites('*').data ?? [];
   const hosts = useOutbound(access?.canAdmin('platform.admin') ?? false).data ?? [];
   if (!access || fleet.isPending) return null;
   const here = <T extends { project: string }>(items: T[]) => items.filter((item) => project === null || item.project === project);
   return Inbox.of(fleet.data ?? [], system.data, team ? null : access, {
     notes: here(notes),
+    mentions: here(mentions),
     suites: here(suites),
     hosts,
     teamOf: (slug) => projects?.find((item) => item.slug === slug)?.team ?? null,

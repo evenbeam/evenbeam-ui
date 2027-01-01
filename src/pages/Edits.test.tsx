@@ -4,7 +4,7 @@ import type { Me, NoteRecord } from '../api/types';
 import { EditDescription } from '../edit/details';
 import { ME } from '../test/fixtures';
 import { FetchStub, renderRoutes } from '../test/render';
-import { NotesCard } from './NotesCard';
+import { NotesCard } from '../notes/NotesCard';
 
 const LEAD: Me = { ...ME, permissions: { support: ['agent.read', 'note.write', 'asset.write'] } };
 const NOTE: NoteRecord = {
@@ -31,9 +31,9 @@ describe('comments', () => {
     fetch.install();
     renderRoutes(card, '/');
 
-    const own = (await screen.findByText('Why 0.7?')).closest('li')!;
+    const own = (await screen.findByText('Why 0.7?')).closest('article')!;
     expect(screen.getByText('1 need an answer')).toBeInTheDocument();
-    expect(within(screen.getByText('Looks fine.').closest('li')!).queryByRole('button')).toBeNull();
+    expect(within(screen.getByText('Looks fine.').closest('article')!).queryByRole('button')).toBeNull();
     await userEvent.click(within(own).getByRole('button', { name: 'Edit' }));
     const box = within(own).getByLabelText('Change the comment');
     expect(within(own).getByRole('button', { name: 'Save' })).toBeDisabled();

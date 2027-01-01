@@ -77,6 +77,7 @@ export class DemoSettings {
   private team: TeamChannel = { team: 'support', host: 'hooks.example.com', state: 'allowed', on_action: true, morning: true, last_sent_at: DemoData.ago(9), last_error: '' };
   private readonly channels = new Map<string, ProjectChannel>();
   private services: CheckServiceRecord[] = [{ project: 'support', name: 'tone', host: 'checks.example.com', state: 'asked', created_by: 'can', created_at: DemoData.ago(3) }];
+  private readonly seen = new Set<number>();
   private notes: NoteRecord[] = [
     ...DemoData.notes,
     {
@@ -141,6 +142,7 @@ export class DemoSettings {
     ['POST', /^\/api\/v1\/notes$/, (_m, body, url) => this.addNote(body, url.searchParams.get('project') ?? DemoData.PROJECT)],
     ['PATCH', /^\/api\/v1\/notes\/(\d+)$/, (m, body) => this.note(Number(m[1]), { body: String(body.body), needs_answer: Boolean(body.needs_answer), edited_at: new Date().toISOString() })],
     ['POST', /^\/api\/v1\/notes\/(\d+)\/solve$/, (m, body) => this.note(Number(m[1]), body.solved ? { solved_by: 'lena', solved_at: new Date().toISOString() } : { solved_by: null, solved_at: null })],
+    ['POST', /^\/api\/v1\/notes\/(\d+)\/seen$/, (m) => this.see(Number(m[1]))],
     ['DELETE', /^\/api\/v1\/notes\/(\d+)$/, (m) => void (this.notes = this.notes.filter((note) => note.id !== Number(m[1])))],
     ['GET', /^\/api\/v1\/projects\/([^/]+)\/suites$/, (m) => this.own().filter((suite) => m[1] === '*' || suite.project === m[1])],
     ['GET', /^\/api\/v1\/projects\/([^/]+)\/suites\/([^/]+)$/, (m) => this.own().find((suite) => suite.name === m[2])],
@@ -281,6 +283,7 @@ export class DemoSettings {
     const kind = url.searchParams.get('target_kind');
     const target = url.searchParams.get('target');
     const open = url.searchParams.get('open') === 'true';
+    if (url.searchParams.get('for_me') === 'true') return this.notes.filter((note) => note.mentions.includes(DemoData.me.username) && !this.seen.has(note.id));
     return this.notes.filter(
       (note) =>
         (!project || project === '*' || note.project === project) && (!kind || note.target_kind === kind) && (!target || note.target === target) && (!open || (note.needs_answer && !note.solved_at)),
@@ -297,9 +300,18 @@ export class DemoSettings {
       body: String(body.body),
       needs_answer: Boolean(body.needs_answer),
       created_at: new Date().toISOString(),
+      answers: (body.answers as number | null | undefined) ?? null,
+      mentions: DemoData.users.map((user) => user.username).filter((name) => String(body.body).includes(`@${name}`)),
     };
-    this.notes = [note, ...this.notes];
+    this.notes = [...this.notes, note];
+    if (note.answers !== null) this.see(note.answers);
     return note;
+  }
+
+  /** The talk leaves the inbox of the reader. */
+  private see(id: number): void {
+    const first = this.notes.find((note) => note.id === id)?.answers ?? id;
+    for (const note of this.notes) if (note.id === first || note.answers === first) this.seen.add(note.id);
   }
 
   private note(id: number, change: Partial<NoteRecord>): NoteRecord | undefined {
