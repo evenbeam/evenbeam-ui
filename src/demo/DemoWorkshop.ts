@@ -66,7 +66,7 @@ export class DemoWorkshop {
     ['GET', /^\/api\/v1\/runs\/([^/]+)\/version-spec$/, (m) => this.specOf(m[1])],
     ['POST', /^\/api\/v1\/assets$/, (_, body, url) => this.addAsset(body, url)],
     ['POST', /^\/api\/v1\/assets\/check$/, (_, body) => DemoDocuments.check(body)],
-    ['GET', /^\/api\/v1\/assets\/\d+\/versions\/\d+\/text$/, (_m, _body, url) => DemoDocuments.text(url)],
+    ['POST', /^\/api\/v1\/assets\/\d+\/versions\/\d+\/text$/, (_, body) => DemoDocuments.text(body)],
     ['POST', /^\/api\/v1\/assets\/\d+\/versions\/\d+\/pieces$/, (_, body) => DemoDocuments.pieces(body)],
     ['POST', /^\/api\/v1\/assets\/(\d+)\/versions$/, (m, body) => this.upload(Number(m[1]), body)],
     ['POST', /^\/api\/v1\/assets\/(\d+)\/rows$/, (m, body) => this.saveRows(Number(m[1]), body.rows as Body[], text(body.note))],
@@ -103,8 +103,8 @@ export class DemoWorkshop {
     ['POST', /^\/api\/v1\/users\/([^/]+)\/password-link$/, (m) => this.passwordLink(m[1])],
     ['POST', /^\/api\/v1\/users\/([^/]+)\/sign-out$/, (m) => void this.log('user.sign_out', m[1])],
     ['GET', /^\/api\/v1\/me\/password-links$/, () => []],
-    ['GET', /^\/api\/v1\/password-links\/demo-([^/]+)$/, (m) => ({ username: m[1], first: !DemoData.users.some((user) => user.username === m[1]), expires_at: DemoData.ago(-24) })],
-    ['POST', /^\/api\/v1\/password-links\/demo-[^/]+$/, () => DemoData.me],
+    ['POST', /^\/api\/v1\/password-links\/preview$/, (_, body) => this.linkPreview(text(body.token))],
+    ['POST', /^\/api\/v1\/password-links\/use$/, () => DemoData.me],
     ['POST', /^\/api\/v1\/me\/api-keys$/, (_, body) => this.addKey(body)],
     ['DELETE', /^\/api\/v1\/me\/api-keys\/([^/]+)$/, (m) => void Object.assign(DemoData.apiKeys.find((key) => key.prefix === m[1]) ?? {}, { revoked_at: now() })],
     ['PUT', /^\/api\/v1\/admin\/prices$/, (_, body) => Object.assign(DemoData.prices, body)],
@@ -567,6 +567,11 @@ export class DemoWorkshop {
   private passwordLink(username: string): unknown {
     this.log('user.password_link', username);
     return { token: `demo-${username}`, expires_at: DemoData.ago(-24) };
+  }
+
+  private linkPreview(token: string): unknown {
+    const username = token.replace(/^demo-/, '');
+    return { username, first: !DemoData.users.some((user) => user.username === username), expires_at: DemoData.ago(-24) };
   }
 
   private rename(body: Body): unknown {

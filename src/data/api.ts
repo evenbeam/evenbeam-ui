@@ -43,7 +43,7 @@ export function useDocumentText(id: number, number: number, { offset, limit, fin
     queryKey: ['assets', 'detail', id, 'text', number, offset, limit, find],
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<DocumentText> =>
-      (await api.GET('/api/v1/assets/{asset_id}/versions/{number}/text', { params: { path: { asset_id: id, number }, query: { offset, limit, find } } })).data!,
+      (await api.POST('/api/v1/assets/{asset_id}/versions/{number}/text', { params: { path: { asset_id: id, number } }, body: { offset, limit, find } })).data!,
   });
 }
 

@@ -19,14 +19,13 @@ export class DemoDocuments {
   }
 
   /** The document of the demo, also for a document that the visitor added. */
-  static text(url: URL): DocumentText {
+  static text(body: Record<string, unknown>): DocumentText {
     const text = DemoFlow.document;
-    const number = (name: string, usual: number) => Number(url.searchParams.get(name) ?? usual);
-    const find = (url.searchParams.get('find') ?? '').toLowerCase();
-    const offset = number('offset', 0);
+    const find = String(body.find ?? '').toLowerCase();
+    const offset = Number(body.offset ?? 0);
     const places: number[] = [];
     for (let at = find ? text.toLowerCase().indexOf(find) : -1; at >= 0; at = text.toLowerCase().indexOf(find, at + find.length)) places.push(at);
-    return { characters: text.length, offset, text: text.slice(offset, offset + number('limit', text.length)), places };
+    return { characters: text.length, offset, text: text.slice(offset, offset + Number(body.limit ?? text.length)), places };
   }
 
   static pieces(body: Record<string, unknown>): DocumentPieces {

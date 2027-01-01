@@ -875,13 +875,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Text
          * @description A part of the text of a document, and where ``find`` is in it.
          */
-        get: operations["text_api_v1_assets__asset_id__versions__number__text_get"];
-        put?: never;
-        post?: never;
+        post: operations["text_api_v1_assets__asset_id__versions__number__text_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1256,24 +1256,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/invites/{token}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Preview */
-        get: operations["preview_api_v1_invites__token__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/invites/{token}/accept": {
+    "/api/v1/invites/accept": {
         parameters: {
             query?: never;
             header?: never;
@@ -1286,7 +1269,24 @@ export interface paths {
          * Accept
          * @description Sign up with the link, then sign in: the response sets the cookies.
          */
-        post: operations["accept_api_v1_invites__token__accept_post"];
+        post: operations["accept_api_v1_invites_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invites/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_api_v1_invites_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1623,21 +1623,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/password-links/{token}": {
+    "/api/v1/password-links/preview": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /** Link */
-        get: operations["link_api_v1_password_links__token__get"];
+        post: operations["link_api_v1_password_links_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/password-links/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put?: never;
         /**
          * Use Link
          * @description Set the own password with a link, then sign in with it.
          */
-        post: operations["use_link_api_v1_password_links__token__post"];
+        post: operations["use_link_api_v1_password_links_use_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4230,6 +4246,8 @@ export interface components {
             display_name: string;
             /** Password */
             password: string;
+            /** Token */
+            token: string;
             /** Username */
             username: string;
         };
@@ -4515,6 +4533,15 @@ export interface components {
         LatencyThreshold: {
             /** P95 Max S */
             p95_max_s: number;
+        };
+        /**
+         * LinkToken
+         * @description The secret of an invite or a password link. It travels in the body: an
+         *     address stays in logs and in the history of the browser.
+         */
+        LinkToken: {
+            /** Token */
+            token: string;
         };
         /** LiveAnswer */
         LiveAnswer: {
@@ -5353,14 +5380,12 @@ export interface components {
             /** Used At */
             used_at: string | null;
         };
-        /**
-         * PasswordReset
-         * @description A new password without the old one: with a link, or from the command
-         *     line of the server.
-         */
-        PasswordReset: {
+        /** PasswordLinkUse */
+        PasswordLinkUse: {
             /** Password */
             password: string;
+            /** Token */
+            token: string;
         };
         /**
          * PendingChange
@@ -6742,6 +6767,28 @@ export interface components {
             name?: string | null;
             /** Rollback Needs Gate */
             rollback_needs_gate?: boolean | null;
+        };
+        /**
+         * TextSearch
+         * @description A part of a document, and the words to find in it. A search is a POST:
+         *     its words can be personal data, and an address stays in logs.
+         */
+        TextSearch: {
+            /**
+             * Find
+             * @default
+             */
+            find: string;
+            /**
+             * Limit
+             * @default 4000
+             */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
         };
         /**
          * TraceFormat
@@ -9057,13 +9104,9 @@ export interface operations {
             };
         };
     };
-    text_api_v1_assets__asset_id__versions__number__text_get: {
+    text_api_v1_assets__asset_id__versions__number__text_post: {
         parameters: {
-            query?: {
-                offset?: number;
-                limit?: number;
-                find?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 asset_id: number;
@@ -9071,7 +9114,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextSearch"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -9703,44 +9750,11 @@ export interface operations {
             };
         };
     };
-    preview_api_v1_invites__token__get: {
+    accept_api_v1_invites_accept_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvitePreview"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    accept_api_v1_invites__token__accept_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                token: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
@@ -9756,6 +9770,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_v1_invites_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkToken"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitePreview"];
                 };
             };
             /** @description Validation Error */
@@ -10316,16 +10363,18 @@ export interface operations {
             };
         };
     };
-    link_api_v1_password_links__token__get: {
+    link_api_v1_password_links_preview_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                token: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkToken"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -10347,18 +10396,16 @@ export interface operations {
             };
         };
     };
-    use_link_api_v1_password_links__token__post: {
+    use_link_api_v1_password_links_use_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                token: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PasswordReset"];
+                "application/json": components["schemas"]["PasswordLinkUse"];
             };
         };
         responses: {

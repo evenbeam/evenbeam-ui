@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { api } from '../api/client';
 import { ApiError } from '../api/errors';
 import type { Me, PasswordLinkPreview } from '../api/types';
+import { useLinkToken } from '../auth/linkToken';
 import { ME_KEY } from '../auth/session';
 import { Button, Spinner, TextField } from '../components/ui';
 import { HOME_PATH } from '../layout/navigation';
@@ -16,17 +17,17 @@ import { MIN_PASSWORD } from './ProfilePage';
 
 /** A user sets the own password with a link that an admin made. */
 export function PasswordPage() {
-  const { token = '' } = useParams();
+  const token = useLinkToken();
   const queryClient = useQueryClient();
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
   const link = useQuery({
     queryKey: ['password-link', token],
-    queryFn: async (): Promise<PasswordLinkPreview | null> => (await api.GET('/api/v1/password-links/{token}', { params: { path: { token } } })).data ?? null,
+    queryFn: async (): Promise<PasswordLinkPreview | null> => (await api.POST('/api/v1/password-links/preview', { body: { token } })).data ?? null,
     retry: false,
   });
   const save = useMutation({
-    mutationFn: async () => (await api.POST('/api/v1/password-links/{token}', { params: { path: { token } }, body: { password } })).data as Me,
+    mutationFn: async () => (await api.POST('/api/v1/password-links/use', { body: { token, password } })).data as Me,
     onSuccess: (me) => {
       queryClient.clear();
       queryClient.setQueryData(ME_KEY, me);

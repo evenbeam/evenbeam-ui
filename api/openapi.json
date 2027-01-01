@@ -3467,6 +3467,12 @@
             "title": "Password",
             "type": "string"
           },
+          "token": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          },
           "username": {
             "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$",
             "title": "Username",
@@ -3474,6 +3480,7 @@
           }
         },
         "required": [
+          "token",
           "username",
           "password"
         ],
@@ -4215,6 +4222,22 @@
           "p95_max_s"
         ],
         "title": "LatencyThreshold",
+        "type": "object"
+      },
+      "LinkToken": {
+        "description": "The secret of an invite or a password link. It travels in the body: an\naddress stays in logs and in the history of the browser.",
+        "properties": {
+          "token": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "LinkToken",
         "type": "object"
       },
       "LiveAnswer": {
@@ -6181,20 +6204,26 @@
         "title": "PasswordLinkRecord",
         "type": "object"
       },
-      "PasswordReset": {
-        "description": "A new password without the old one: with a link, or from the command\nline of the server.",
+      "PasswordLinkUse": {
         "properties": {
           "password": {
             "maxLength": 1024,
             "minLength": 12,
             "title": "Password",
             "type": "string"
+          },
+          "token": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
           }
         },
         "required": [
+          "token",
           "password"
         ],
-        "title": "PasswordReset",
+        "title": "PasswordLinkUse",
         "type": "object"
       },
       "PendingChange": {
@@ -9579,6 +9608,32 @@
           }
         },
         "title": "TeamUpdate",
+        "type": "object"
+      },
+      "TextSearch": {
+        "description": "A part of a document, and the words to find in it. A search is a POST:\nits words can be personal data, and an address stays in logs.",
+        "properties": {
+          "find": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Find",
+            "type": "string"
+          },
+          "limit": {
+            "default": 4000,
+            "maximum": 20000.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "TextSearch",
         "type": "object"
       },
       "TraceFormat": {
@@ -13684,9 +13739,9 @@
       }
     },
     "/api/v1/assets/{asset_id}/versions/{number}/text": {
-      "get": {
+      "post": {
         "description": "A part of the text of a document, and where ``find`` is in it.",
-        "operationId": "text_api_v1_assets__asset_id__versions__number__text_get",
+        "operationId": "text_api_v1_assets__asset_id__versions__number__text_post",
         "parameters": [
           {
             "in": "path",
@@ -13705,42 +13760,18 @@
               "title": "Number",
               "type": "integer"
             }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 4000,
-              "maximum": 20000,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "find",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 200,
-              "title": "Find",
-              "type": "string"
-            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextSearch"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -14911,63 +14942,10 @@
         ]
       }
     },
-    "/api/v1/invites/{token}": {
-      "get": {
-        "operationId": "preview_api_v1_invites__token__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "token",
-            "required": true,
-            "schema": {
-              "title": "Token",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvitePreview"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Preview",
-        "tags": [
-          "invites"
-        ]
-      }
-    },
-    "/api/v1/invites/{token}/accept": {
+    "/api/v1/invites/accept": {
       "post": {
         "description": "Sign up with the link, then sign in: the response sets the cookies.",
-        "operationId": "accept_api_v1_invites__token__accept_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "token",
-            "required": true,
-            "schema": {
-              "title": "Token",
-              "type": "string"
-            }
-          }
-        ],
+        "operationId": "accept_api_v1_invites_accept_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -15001,6 +14979,47 @@
           }
         },
         "summary": "Accept",
+        "tags": [
+          "invites"
+        ]
+      }
+    },
+    "/api/v1/invites/preview": {
+      "post": {
+        "operationId": "preview_api_v1_invites_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
         "tags": [
           "invites"
         ]
@@ -15777,20 +15796,19 @@
         ]
       }
     },
-    "/api/v1/password-links/{token}": {
-      "get": {
-        "operationId": "link_api_v1_password_links__token__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "token",
-            "required": true,
-            "schema": {
-              "title": "Token",
-              "type": "string"
+    "/api/v1/password-links/preview": {
+      "post": {
+        "operationId": "link_api_v1_password_links_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkToken"
+              }
             }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -15817,26 +15835,17 @@
         "tags": [
           "auth"
         ]
-      },
+      }
+    },
+    "/api/v1/password-links/use": {
       "post": {
         "description": "Set the own password with a link, then sign in with it.",
-        "operationId": "use_link_api_v1_password_links__token__post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "token",
-            "required": true,
-            "schema": {
-              "title": "Token",
-              "type": "string"
-            }
-          }
-        ],
+        "operationId": "use_link_api_v1_password_links_use_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PasswordReset"
+                "$ref": "#/components/schemas/PasswordLinkUse"
               }
             }
           },

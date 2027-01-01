@@ -44,7 +44,7 @@ test.describe('release 1.1', () => {
       await page.goto('/access');
       await page.getByLabel('Username').fill(PERSON);
       await page.getByRole('button', { name: 'Create user' }).click();
-      link = (await page.getByText(/\/password\//).textContent()) ?? '';
+      link = (await page.getByText(/\/password/).textContent()) ?? '';
       const context = await browser.newContext();
       const guest = await context.newPage();
       await guest.goto(link);
@@ -52,7 +52,7 @@ test.describe('release 1.1', () => {
       await guest.getByLabel('New password').fill(FIRST_PASSWORD);
       await guest.getByLabel('Password again').fill(FIRST_PASSWORD);
       await guest.getByRole('button', { name: 'Save and sign in' }).click();
-      await expect(guest).not.toHaveURL(/\/password\//);
+      await expect(guest).not.toHaveURL(/\/password/);
       await guest.goto(link);
       await expect(guest.getByRole('heading', { name: 'This link does not work' })).toBeVisible();
       await context.close();
@@ -63,14 +63,14 @@ test.describe('release 1.1', () => {
       const { token } = await admin.ok('POST', path);
       const deniz = await ApiUser.signIn(PERSON, FIRST_PASSWORD);
       await deniz.ok('POST', '/api/v1/me/password-links/cancel');
-      expect(await deniz.status('GET', `/api/v1/password-links/${token}`)).toBe(404);
+      expect(await deniz.status('POST', '/api/v1/password-links/preview', { token })).toBe(404);
       await deniz.close();
     });
 
     await test.step('a used link changes the password, and the user sees who made it', async () => {
       const { token } = await admin.ok('POST', path);
       const before = await ApiUser.signIn(PERSON, FIRST_PASSWORD);
-      await before.ok('POST', `/api/v1/password-links/${token}`, { password: SECOND_PASSWORD });
+      await before.ok('POST', '/api/v1/password-links/use', { token, password: SECOND_PASSWORD });
       await before.close();
       const context = await browser.newContext();
       const own = await context.newPage();

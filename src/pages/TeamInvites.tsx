@@ -48,7 +48,7 @@ export function TeamInvites({ team }: { team: Team }) {
         })
       ).data,
     onSuccess: (created) => {
-      if (created) setLink(appUrl(`join/${created.token}`));
+      if (created) setLink(appUrl(`join#${created.token}`));
       void queryClient.invalidateQueries({ queryKey: key });
     },
     onError: fail,

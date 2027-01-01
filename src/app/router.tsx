@@ -11,8 +11,8 @@ import { LoginPage } from '../pages/LoginPage';
 export const router = createBrowserRouter(
   [
     { path: '/login', element: <LoginPage /> },
-    { path: '/join/:token', lazy: async () => ({ Component: (await import('../pages/JoinPage')).JoinPage }) },
-    { path: '/password/:token', lazy: async () => ({ Component: (await import('../pages/PasswordPage')).PasswordPage }) },
+    { path: '/join', lazy: async () => ({ Component: (await import('../pages/JoinPage')).JoinPage }) },
+    { path: '/password', lazy: async () => ({ Component: (await import('../pages/PasswordPage')).PasswordPage }) },
     {
       element: <AppShell />,
       children: [

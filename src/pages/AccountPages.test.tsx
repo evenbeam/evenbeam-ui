@@ -95,7 +95,7 @@ describe('accounts', () => {
     expect(fetch.requests.some((request) => request.method === 'POST')).toBe(false);
     const dialog = within(screen.getByRole('dialog'));
     await userEvent.click(dialog.getByRole('button', { name: 'Make link' }));
-    expect(await dialog.findByText(/\/password\/tok-1$/)).toBeInTheDocument();
+    expect(await dialog.findByText(/\/password#tok-1$/)).toBeInTheDocument();
     // A closed account gets no link.
     expect(screen.queryByRole('button', { name: 'Password link for tom' })).not.toBeInTheDocument();
   });
@@ -109,7 +109,7 @@ describe('accounts', () => {
     await userEvent.type(await screen.findByLabelText('Username'), 'ali');
     await userEvent.click(screen.getByRole('button', { name: 'Create user' }));
     expect(await sent(fetch, 'POST', '/users')).toEqual({ username: 'ali', display_name: '', is_admin: false, is_auditor: false });
-    expect(await screen.findByText(/\/password\/tok-2$/)).toBeInTheDocument();
+    expect(await screen.findByText(/\/password#tok-2$/)).toBeInTheDocument();
   });
 
   it('signs a user out everywhere after a question', async () => {
@@ -147,9 +147,9 @@ describe('accounts', () => {
 
   it('opens the link: the user sets the password and is signed in', async () => {
     const preview = { username: 'eve', first: false, expires_at: '2026-12-26T10:00:00Z' };
-    const fetch = new FetchStub().on('GET', '/api/v1/password-links/tok-1', 200, preview).on('POST', '/api/v1/password-links/tok-1', 200, ME);
+    const fetch = new FetchStub().on('POST', '/api/v1/password-links/preview', 200, preview).on('POST', '/api/v1/password-links/use', 200, ME);
     fetch.install();
-    const { router } = renderRoutes([{ path: '/password/:token', element: <PasswordPage /> }, { path: '*', element: <p>home</p> }], '/password/tok-1');
+    const { router } = renderRoutes([{ path: '/password', element: <PasswordPage /> }, { path: '*', element: <p>home</p> }], '/password#tok-1');
 
     await userEvent.type(await screen.findByLabelText('New password'), 'a-long-password');
     await userEvent.type(screen.getByLabelText('Password again'), 'a-long-passwort');
@@ -157,7 +157,8 @@ describe('accounts', () => {
     await userEvent.clear(screen.getByLabelText('Password again'));
     await userEvent.type(screen.getByLabelText('Password again'), 'a-long-password');
     await userEvent.click(screen.getByRole('button', { name: 'Save and sign in' }));
-    expect(await sent(fetch, 'POST', '/password-links/tok-1')).toEqual({ password: 'a-long-password' });
+    expect(await sent(fetch, 'POST', '/password-links/use')).toEqual({ token: 'tok-1', password: 'a-long-password' });
+    expect(fetch.requests.every((request) => !request.url.includes('tok-1'))).toBe(true);
     await waitFor(() => expect(router.state.location.pathname).not.toContain('/password'));
   });
 

@@ -198,7 +198,7 @@ function CreateUser() {
       await api.POST('/api/v1/users', { body: { username, display_name: displayName, is_admin: isAdmin, is_auditor: false } });
     },
     onSuccess: () => {
-      makeLink.mutate(username, { onSuccess: (made) => setLink(appUrl(`password/${made.token}`)) });
+      makeLink.mutate(username, { onSuccess: (made) => setLink(appUrl(`password#${made.token}`)) });
       toast(t('User {0} created. Add the user to a team on the Teams page.', username), 'success');
       void queryClient.invalidateQueries({ queryKey: keys.users });
       setUsername('');

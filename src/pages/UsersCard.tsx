@@ -191,7 +191,7 @@ function PasswordLink({ user, onDone }: { user: User; onDone: () => void }) {
         <p>{t('Until then the old password works. The user sees that you made a link and can cancel it.')}</p>
         {make.error && <ErrorState error={make.error} />}
         {make.data ? (
-          <CopyLink link={appUrl(`password/${make.data.token}`)} />
+          <CopyLink link={appUrl(`password#${make.data.token}`)} />
         ) : (
           <div className="flex justify-end gap-2">
             <Button onClick={onDone}>{t('Cancel')}</Button>
