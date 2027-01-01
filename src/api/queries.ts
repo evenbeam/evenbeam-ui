@@ -67,6 +67,7 @@ import type {
   VersionSpecDraft,
   Version,
   Workflow,
+  VersionNights,
 } from './types';
 
 /** Query keys in one place, so mutations can invalidate the right data. */
@@ -87,6 +88,7 @@ export const keys = {
   nights: ['revalidation', 'nights'] as const,
   night: (id: number) => ['revalidation', 'nights', id] as const,
   preview: ['revalidation', 'preview'] as const,
+  versionNights: ['revalidation', 'versions'] as const,
   runQueue: ['runs', 'queue'] as const,
   quota: (project: string) => ['projects', project, 'quota'] as const,
   providers: ['admin', 'providers'] as const,
@@ -189,6 +191,14 @@ export function useFleetPage(filter: FleetQuery) {
 }
 
 /** The nightly checks, newest first, counted over the projects the user reads. */
+/** Each live version with its last checks, oldest first. */
+export function useVersionNights() {
+  return useQuery({
+    queryKey: keys.versionNights,
+    queryFn: async (): Promise<VersionNights[]> => (await api.GET('/api/v1/revalidation/versions')).data ?? [],
+  });
+}
+
 export function useNights() {
   return useQuery({
     queryKey: keys.nights,

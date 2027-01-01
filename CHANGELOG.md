@@ -5,6 +5,7 @@
 Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 
 ### Added
+- The last 14 checks of each live version, the requests by hour, and a line that says when a local model is not in memory.
 - The fields of a dataset: what each one holds, its rule, and how many rows fit. The window of a field counts the rows before you save.
 - Comments are talks: answers stay below their comment, `@` names a person, and the comment waits in the inbox of this person. An agent has one list for all its versions.
 - Daily tokens by model: what each model used, who used it, and a limit for each person, for everybody, for one person or for one project.

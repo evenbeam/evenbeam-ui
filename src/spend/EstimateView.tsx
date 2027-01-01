@@ -6,6 +6,7 @@ import { Spend } from './Spend';
 export function EstimateView({ estimate }: { estimate: Estimate }) {
   const { calls, tokens, most_tokens: most, cost, tokens_left: left } = estimate;
   const local = estimate.models.length > 0 && estimate.models.every((model) => model.provider === 'ollama');
+  const asleep = estimate.models.filter((model) => model.asleep).map((model) => model.model);
   return (
     <div className="flex flex-col gap-3">
       <dl className="grid gap-3 sm:grid-cols-3">
@@ -23,6 +24,7 @@ export function EstimateView({ estimate }: { estimate: Estimate }) {
           ))}
         </ul>
       )}
+      {asleep.length > 0 && <p className="text-sm text-ink-soft">{t('{0} is not in memory. The first answer waits until it is, then it is fast.', asleep.join(', '))}</p>}
       {left != null && (
         <p role="status" className={left < tokens ? 'text-sm font-semibold text-fail' : 'text-sm text-ink-soft'}>
           {left === 0

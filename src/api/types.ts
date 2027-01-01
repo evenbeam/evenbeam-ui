@@ -99,6 +99,7 @@ export type PersonLimit = Schemas['PersonLimit'];
 export type DatasetFields = Schemas['DatasetFields'];
 export type FieldReport = Schemas['FieldReport'];
 export type FieldRule = Schemas['FieldRule'];
+export type VersionNights = Schemas['VersionNights'];
 export type PersonLimits = Schemas['PersonLimits'];
 export type ModelTokenReport = Schemas['ModelTokenReport'];
 export type ModelLimitChange = Schemas['ModelLimitChange'];

@@ -20,6 +20,7 @@ import type { FlowStep, LiveUse,
   VersionSpecDraft,
   Workflow,
   FieldRule,
+  VersionNights,
 } from '../api/types';
 import { t } from '../i18n';
 import { DemoData } from './data';
@@ -119,6 +120,7 @@ export class DemoWorkshop {
     ['PUT', /^\/api\/v1\/admin\/provider-access\/([^/]+)$/, (m, body) => this.access(m[1], (body.projects as string[] | null) ?? null, text(body.reason))],
     ['GET', /^\/api\/v1\/revalidation\/nights$/, () => this.nights.map(({ entries: _entries, ...night }) => night)],
     ['GET', /^\/api\/v1\/revalidation\/nights\/(\d+)$/, (m) => this.nights.find((night) => night.id === Number(m[1]))],
+    ['GET', /^\/api\/v1\/revalidation\/versions$/, () => this.versionNights()],
     ['POST', /^\/api\/v1\/revalidation\/nights$/, () => this.night()],
   ];
 
@@ -353,6 +355,29 @@ export class DemoWorkshop {
     const prompt = config('prompt_template');
     const spec = { ...(model && { model: model.alias, params: { temperature: model.temperature ?? 0 } }), ...(prompt && { prompt: { name: prompt.name, version: text(prompt.version || '1'), system: prompt.system ?? '', template: prompt.template } }) };
     return { run_id: id, spec, choices: {}, missing: [...(model ? [] : ['model']), ...(prompt ? [] : ['prompt'])] };
+  }
+
+  /** Thirteen older checks that changed nothing, then the ones that the demo knows. */
+  private versionNights(): VersionNights[] {
+    const known = [...this.nights].reverse();
+    const first = Date.parse(known[0].started_at);
+    return [...new Map(known.flatMap((night) => night.entries).map((entry) => [entry.version, entry])).values()].map(({ project, version }) => ({
+      project,
+      version,
+      nights: [
+        ...Array.from({ length: 13 }, (_, at) => ({
+          night_id: -13 + at,
+          started_at: new Date(first - (13 - at) * 86_400_000).toISOString(),
+          outcome: at % 6 === 2 ? ('ran' as const) : ('skipped' as const),
+          reason: 'no input changed',
+          gate_id: null,
+          verdict: at % 6 === 2 ? 'PASS' : null,
+        })),
+        ...known.flatMap((night) =>
+          night.entries.filter((entry) => entry.version === version).map(({ outcome, reason, gate_id = null, verdict = null }) => ({ night_id: night.id, started_at: night.started_at, outcome, reason, gate_id, verdict })),
+        ),
+      ].slice(-14),
+    }));
   }
 
   private night(): NightReport {

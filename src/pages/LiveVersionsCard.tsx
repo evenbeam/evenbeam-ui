@@ -1,8 +1,9 @@
 import { Link } from 'react-router';
-import { useFleet, useNight } from '../api/queries';
+import { useFleet, useNight, useVersionNights } from '../api/queries';
 import { Card, CardHeader, IntervalTrack, StateChip, Table, Td, Th, type StateTone } from '../components/ui';
 import { AgentRelease, type AgentState } from '../fleet/AgentRelease';
 import { t } from '../i18n';
+import { NightStrip } from '../operate/NightStrip';
 import { formatAgo } from '../lib/format';
 
 const STATES: Partial<Record<AgentState, { word: string; tone: StateTone }>> = {
@@ -17,6 +18,7 @@ const OK = { word: t('OK'), tone: 'good' as const };
 export function LiveVersionsCard({ night }: { night: number | null }) {
   const fleet = useFleet();
   const report = useNight(night).data;
+  const nights = useVersionNights().data ?? [];
   const live = AgentRelease.worstFirst(AgentRelease.fromFleet(fleet.data ?? []).filter((agent) => agent.head.stage === 'production'));
   if (live.length === 0) return null;
   return (
@@ -28,6 +30,7 @@ export function LiveVersionsCard({ night }: { night: number | null }) {
             <Th>{t('Version')}</Th>
             <Th>{t('State')}</Th>
             <Th>{t('Last proof')}</Th>
+            <Th>{t('Last 14 checks')}</Th>
             <Th className="min-w-40">{t('Match and limit')}</Th>
             <Th>{t('Low end')}</Th>
             <Th>{t('Why')}</Th>
@@ -49,6 +52,9 @@ export function LiveVersionsCard({ night }: { night: number | null }) {
                   <StateChip tone={state.tone}>{state.word}</StateChip>
                 </Td>
                 <Td className="whitespace-nowrap">{head.checked_at ? formatAgo(head.checked_at) : head.gate ? formatAgo(head.gate.created_at) : '–'}</Td>
+                <Td>
+                  <NightStrip nights={nights.find((item) => item.version === head.ref)?.nights ?? []} />
+                </Td>
                 <Td>
                   {rate && (
                     <IntervalTrack

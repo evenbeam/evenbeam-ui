@@ -4,6 +4,7 @@ import type { LatencyRow, ObservabilityReport } from '../api/types';
 import { Kpi } from '../components/release';
 import { Card, EmptyState, ErrorState, Eyebrow, Mono, PageHeader, Spinner, Table, Td, Term, Th } from '../components/ui';
 import { Page } from '../layout/AppShell';
+import { HourBars } from '../operate/HourBars';
 import { formatSeconds } from '../lib/format';
 import { t } from '../i18n';
 
@@ -34,6 +35,7 @@ export function ObservabilityPage() {
         <Spinner />
       ) : !report.data.platform ? (
         <>
+          <HourBars hours={report.data.hours} />
           <ProjectUse report={report.data} />
           <p className="text-[13px] text-ink-muted">{t('The numbers of the whole platform are for admins and auditors.')}</p>
         </>
@@ -81,6 +83,7 @@ export function ObservabilityPage() {
               )}
             </Card>
           </div>
+          <HourBars hours={report.data.hours} />
           <ProjectUse report={report.data} />
         </>
       )}
