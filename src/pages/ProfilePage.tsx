@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useChangeMyName, useChangeMyPassword, useMyPasswordLinks } from '../api/accounts';
 import { useMe } from '../auth/session';
+import { TwoStepCard } from '../auth/TwoStepCard';
 import { Button, Card, CardHeader, ErrorState, Mono, PageHeader, Spinner, Tag, TextField, useToast } from '../components/ui';
 import { t } from '../i18n';
 import { Page } from '../layout/AppShell';
@@ -20,6 +21,7 @@ export function ProfilePage() {
           <MyName key={me.username} me={me} />
           <MyRoles me={me} />
           <MyPassword />
+          <TwoStepCard me={me} />
         </>
       ) : (
         <Spinner />

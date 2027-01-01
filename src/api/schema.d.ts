@@ -25,6 +25,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/keeping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get
+         * @description The days that archived things, runs and the audit log stay.
+         */
+        get: operations["get_api_v1_admin_keeping_get"];
+        /**
+         * Set
+         * @description Change them; the next night uses them (audit: keeping.settings).
+         */
+        put: operations["set_api_v1_admin_keeping_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/labs": {
         parameters: {
             query?: never;
@@ -642,6 +666,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/archive/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove
+         * @description Delete one archived thing for good. It cannot come back.
+         */
+        post: operations["remove_api_v1_archive_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/asset-names": {
         parameters: {
             query?: never;
@@ -902,6 +946,26 @@ export interface paths {
          *     time with its zone; ``until`` itself is not in the list.
          */
         get: operations["list_audit_api_v1_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Alerts
+         * @description What to look at in the audit log of the last seven days.
+         */
+        get: operations["list_alerts_api_v1_audit_alerts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1389,6 +1453,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Type the password again; sensitive actions then work for 15 minutes.
+         */
+        post: operations["confirm_api_v1_me_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/password": {
         parameters: {
             query?: never;
@@ -1483,6 +1567,63 @@ export interface paths {
          * @description The tour of the menus opened: it opens one time for each user.
          */
         post: operations["tour_seen_api_v1_me_tour_seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/two-step/off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Two Step Off */
+        post: operations["two_step_off_api_v1_me_two_step_off_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/two-step/on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Two Step On
+         * @description Turn the two-step sign-in on with the first code of the app.
+         */
+        post: operations["two_step_on_api_v1_me_two_step_on_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/two-step/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Two Step Start
+         * @description The secret for an authenticator app; it works after the first code.
+         */
+        post: operations["two_step_start_api_v1_me_two_step_start_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2888,6 +3029,26 @@ export interface paths {
         patch: operations["update_user_api_v1_users__username__patch"];
         trace?: never;
     };
+    "/api/v1/users/{username}/erase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Erase
+         * @description Delete the data of a deactivated user for good.
+         */
+        post: operations["erase_api_v1_users__username__erase_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{username}/password-link": {
         parameters: {
             query?: never;
@@ -2923,6 +3084,26 @@ export interface paths {
          * @description End every session of a user. The password stays.
          */
         post: operations["sign_out_api_v1_users__username__sign_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{username}/two-step-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Two Step Off
+         * @description For a user without the phone and the recovery codes.
+         */
+        post: operations["two_step_off_api_v1_users__username__two_step_off_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3276,6 +3457,8 @@ export interface components {
         ArchivedThing: {
             /** Archived At */
             archived_at: string | null;
+            /** Deleted On */
+            deleted_on?: string | null;
             /** Key */
             key: string;
             kind: components["schemas"]["ArchiveKind"];
@@ -4407,6 +4590,43 @@ export interface components {
             /** Samples */
             samples: components["schemas"]["JudgeSample"][];
         };
+        /** KeepingChange */
+        KeepingChange: {
+            /** Archived Days */
+            archived_days: number;
+            /** Audit Days */
+            audit_days: number;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Run Days */
+            run_days: number;
+        };
+        /**
+         * KeepingSettings
+         * @description Days. 0: for ever.
+         */
+        KeepingSettings: {
+            /**
+             * Archived Days
+             * @default 30
+             */
+            archived_days: number;
+            /**
+             * Audit Days
+             * @default 365
+             */
+            audit_days: number;
+            /**
+             * Run Days
+             * @default 90
+             */
+            run_days: number;
+            /** Starts At */
+            starts_at?: string | null;
+        };
         /**
          * LabMode
          * @enum {string}
@@ -4587,6 +4807,8 @@ export interface components {
         };
         /** LoginRequest */
         LoginRequest: {
+            /** Code */
+            code?: string | null;
             /** Password */
             password: string;
             /** Username */
@@ -4644,6 +4866,16 @@ export interface components {
              * @default true
              */
             tour_seen: boolean;
+            /**
+             * Two Step
+             * @default false
+             */
+            two_step: boolean;
+            /**
+             * Two Step Needed
+             * @default false
+             */
+            two_step_needed: boolean;
             /** User Id */
             user_id: number;
             /** Username */
@@ -5136,6 +5368,11 @@ export interface components {
         /** OperationChange */
         OperationChange: {
             /**
+             * Admin Two Step
+             * @default false
+             */
+            admin_two_step: boolean;
+            /**
              * Max Age Days
              * @default 7
              */
@@ -5180,6 +5417,11 @@ export interface components {
         };
         /** OperationSettings */
         OperationSettings: {
+            /**
+             * Admin Two Step
+             * @default false
+             */
+            admin_two_step: boolean;
             /**
              * Max Age Days
              * @default 7
@@ -5324,6 +5566,11 @@ export interface components {
         PasswordChange: {
             /** Current */
             current: string;
+            /** Password */
+            password: string;
+        };
+        /** PasswordConfirm */
+        PasswordConfirm: {
             /** Password */
             password: string;
         };
@@ -6111,6 +6358,14 @@ export interface components {
             /** Min Ci Lower */
             min_ci_lower: number;
         };
+        /**
+         * RecoveryCodes
+         * @description Each code replaces the phone one time. They are shown one time.
+         */
+        RecoveryCodes: {
+            /** Codes */
+            codes: string[];
+        };
         /** Rejection */
         Rejection: {
             /** Count */
@@ -6119,6 +6374,17 @@ export interface components {
             key: string;
             /** Reason */
             reason: string;
+        };
+        /**
+         * RemoveThing
+         * @description Delete one archived thing now and for good.
+         */
+        RemoveThing: {
+            /** Key */
+            key: string;
+            kind: components["schemas"]["ArchiveKind"];
+            /** Project */
+            project?: string | null;
         };
         /**
          * ResolvedInputs
@@ -6426,6 +6692,34 @@ export interface components {
              */
             top_k: number;
         };
+        /** SecurityAlert */
+        SecurityAlert: {
+            /** Action */
+            action: string;
+            /** Actor */
+            actor?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            kind: components["schemas"]["SecurityAlertKind"];
+            /**
+             * Target
+             * @default
+             */
+            target: string;
+        };
+        /**
+         * SecurityAlertKind
+         * @enum {string}
+         */
+        SecurityAlertKind: "burst" | "egress" | "rights" | "keeping" | "file";
         /**
          * ServiceCheck
          * @description A web service of the project says good or bad for each answer.
@@ -6873,6 +7167,21 @@ export interface components {
              */
             temperature: number;
         };
+        /** TwoStepCode */
+        TwoStepCode: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * TwoStepStart
+         * @description For the authenticator app: the QR code shows ``address``.
+         */
+        TwoStepStart: {
+            /** Address */
+            address: string;
+            /** Secret */
+            secret: string;
+        };
         /**
          * UpstreamModels
          * @description The models that a provider offers with its key.
@@ -6920,6 +7229,11 @@ export interface components {
              * @default false
              */
             is_auditor: boolean;
+            /**
+             * Two Step
+             * @default false
+             */
+            two_step: boolean;
             /** Username */
             username: string;
         };
@@ -7383,6 +7697,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_api_v1_admin_keeping_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepingSettings"];
+                };
+            };
+        };
+    };
+    set_api_v1_admin_keeping_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepingChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepingSettings"];
                 };
             };
             /** @description Validation Error */
@@ -8695,6 +9062,37 @@ export interface operations {
             };
         };
     };
+    remove_api_v1_archive_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveThing"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     rename_api_v1_asset_names_put: {
         parameters: {
             query?: never;
@@ -9172,6 +9570,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_alerts_api_v1_audit_alerts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAlert"][];
                 };
             };
         };
@@ -10019,6 +10437,37 @@ export interface operations {
             };
         };
     };
+    confirm_api_v1_me_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     change_password_api_v1_me_password_put: {
         parameters: {
             query?: never;
@@ -10121,6 +10570,90 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    two_step_off_api_v1_me_two_step_off_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoStepCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    two_step_on_api_v1_me_two_step_on_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoStepCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    two_step_start_api_v1_me_two_step_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoStepStart"];
+                };
             };
         };
     };
@@ -13020,6 +13553,35 @@ export interface operations {
             };
         };
     };
+    erase_api_v1_users__username__erase_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     password_link_api_v1_users__username__password_link_post: {
         parameters: {
             query?: never;
@@ -13052,6 +13614,35 @@ export interface operations {
         };
     };
     sign_out_api_v1_users__username__sign_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    two_step_off_api_v1_users__username__two_step_off_post: {
         parameters: {
             query?: never;
             header?: never;

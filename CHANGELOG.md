@@ -111,6 +111,10 @@ Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 - A long project name does not push the end of the top bar off the page.
 
 ### Security
+- Two-step sign-in: set it up in the profile with a QR code, keep ten spare codes. An admin can ask it of every admin (**Operate > Settings**).
+- A sensitive action asks for the password again, one time in 15 minutes.
+- **Archive** shows the day on which a thing is deleted, and deletes it now when an admin says so. **Operate > Settings** has the days for the archive, runs and the audit log.
+- **People** erases the personal data of a closed account. **Audit** shows what to look at first.
 - Links for an invite or a new password have their code after `#`. A link that was sent before this version does not work: make a new one.
 - The log of nginx has the path of a request, without the query and the page before it.
 - `TRUSTED_PROXY`: the address of a proxy with HTTPS in front of the UI.

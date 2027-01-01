@@ -12,7 +12,7 @@ export class PageHelp {
     ['/datasets', 'Datasets', 'Questions with the answers that you expect. Each edit makes a new version, so a gate always names the exact rows it asked.'],
     ['/documents', 'Documents', 'Texts that an agent searches. Look at the text, and ask a question to see the pieces that an agent gets.'],
     ['/imports', 'From production', 'Real questions of your users. Match the fields, review the records one by one and add the good ones to a dataset.'],
-    ['/archive', 'Archive', 'Things that you put away. Nothing is deleted: bring a thing back at any time.'],
+    ['/archive', 'Archive', 'Things that you put away. Bring a thing back until the day in the list: then it is gone for good.'],
     ['/suites', 'Suites', 'The checks that a gate runs for each agent type, with their thresholds.'],
     ['/prompts', 'Prompts', 'Every prompt of the project, wherever you wrote it. A version shows the agents that use it and the result of their gate.'],
     ['/studio/flow', 'Agent flow', 'The steps of an agent from the question to the answer. A step uses the output of an earlier one with its name in braces. Try it with one question, then save it as a version.'],

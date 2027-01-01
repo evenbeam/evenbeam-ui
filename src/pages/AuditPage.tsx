@@ -7,6 +7,7 @@ import { Button, Card, CardHeader, EmptyState, ErrorState, Mono, PageHeader, Sel
 import { Page } from '../layout/AppShell';
 import { OperateTabs } from '../layout/AreaTabs';
 import { formatDate } from '../lib/format';
+import { SecurityAlerts } from '../operate/SecurityAlerts';
 import { t } from '../i18n';
 
 const PAGE_SIZE = 50;
@@ -43,6 +44,7 @@ export function AuditPage() {
     <Page>
       <PageHeader crumb={t('Operate')} title={t('Audit log')} />
       <OperateTabs />
+      <SecurityAlerts onShow={(action) => change({ ...NO_FILTER, action })} />
       <Card className="overflow-hidden">
         <CardHeader
           title={t('Newest first')}

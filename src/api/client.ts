@@ -1,4 +1,5 @@
 import createClient, { type Middleware } from 'openapi-fetch';
+import { confirmation } from '../auth/confirmation';
 import { projectSelection } from '../projects/selection';
 import { ApiError, type ApiErrorBody } from './errors';
 import type { paths } from './schema';
@@ -20,7 +21,7 @@ export class StudioApi {
     baseUrl: window.location.origin,
     credentials: 'same-origin',
     // Resolved per call, not at creation: tests replace the global fetch.
-    fetch: (request) => globalThis.fetch(request),
+    fetch: (request) => confirmation.send(request, (one) => globalThis.fetch(one)),
   });
 
   constructor() {

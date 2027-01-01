@@ -77,7 +77,7 @@ export class DemoData {
         'agent.update', 'team.members', 'project.members', 'dataset.mark_official', 'version.promote', 'version.retire', 'run.stop',
       ],
     },
-    tour_seen: true, admins: [],
+    tour_seen: true, two_step: false, two_step_needed: false, admins: [],
     admin_permissions: ['platform.admin', 'user.manage', 'team.create', 'audit.read', 'gate.override'],
     own_projects: [],
     project_roles: {},
@@ -100,12 +100,12 @@ export class DemoData {
   ];
 
   static readonly users: User[] = [
-    { id: 1, username: 'admin', display_name: 'Admin', is_active: true, is_admin: true, is_auditor: false },
-    { id: 2, username: 'lena', display_name: 'Lena (lead)', is_active: true, is_admin: true, is_auditor: false },
-    { id: 3, username: 'can', display_name: 'Can (engineer)', is_active: true, is_admin: false, is_auditor: false },
-    { id: 4, username: 'ece', display_name: 'Ece (engineer)', is_active: true, is_admin: false, is_auditor: false },
-    { id: 5, username: 'vic', display_name: 'Vic (viewer)', is_active: true, is_admin: false, is_auditor: false },
-    { id: 6, username: 'ali', display_name: 'Ali (viewer)', is_active: true, is_admin: false, is_auditor: false },
+    { id: 1, username: 'admin', display_name: 'Admin', is_active: true, is_admin: true, is_auditor: false, two_step: false },
+    { id: 2, username: 'lena', display_name: 'Lena (lead)', is_active: true, is_admin: true, is_auditor: false, two_step: false },
+    { id: 3, username: 'can', display_name: 'Can (engineer)', is_active: true, is_admin: false, is_auditor: false, two_step: false },
+    { id: 4, username: 'ece', display_name: 'Ece (engineer)', is_active: true, is_admin: false, is_auditor: false, two_step: false },
+    { id: 5, username: 'vic', display_name: 'Vic (viewer)', is_active: true, is_admin: false, is_auditor: false, two_step: false },
+    { id: 6, username: 'ali', display_name: 'Ali (viewer)', is_active: true, is_admin: false, is_auditor: false, two_step: false },
   ];
 
   static readonly members: ProjectMember[] = [

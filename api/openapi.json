@@ -740,6 +740,18 @@
             ],
             "title": "Archived At"
           },
+          "deleted_on": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted On"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -3904,6 +3916,81 @@
         "title": "JudgeSamples",
         "type": "object"
       },
+      "KeepingChange": {
+        "properties": {
+          "archived_days": {
+            "maximum": 3650.0,
+            "minimum": 0.0,
+            "title": "Archived Days",
+            "type": "integer"
+          },
+          "audit_days": {
+            "maximum": 3650.0,
+            "minimum": 0.0,
+            "title": "Audit Days",
+            "type": "integer"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
+          },
+          "run_days": {
+            "maximum": 3650.0,
+            "minimum": 0.0,
+            "title": "Run Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "archived_days",
+          "run_days",
+          "audit_days"
+        ],
+        "title": "KeepingChange",
+        "type": "object"
+      },
+      "KeepingSettings": {
+        "description": "Days. 0: for ever.",
+        "properties": {
+          "archived_days": {
+            "default": 30,
+            "maximum": 3650.0,
+            "minimum": 0.0,
+            "title": "Archived Days",
+            "type": "integer"
+          },
+          "audit_days": {
+            "default": 365,
+            "maximum": 3650.0,
+            "minimum": 0.0,
+            "title": "Audit Days",
+            "type": "integer"
+          },
+          "run_days": {
+            "default": 90,
+            "maximum": 3650.0,
+            "minimum": 0.0,
+            "title": "Run Days",
+            "type": "integer"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "title": "KeepingSettings",
+        "type": "object"
+      },
       "LabMode": {
         "enum": [
           "always",
@@ -4336,6 +4423,18 @@
       },
       "LoginRequest": {
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "password": {
             "maxLength": 1024,
             "minLength": 1,
@@ -4444,6 +4543,16 @@
           "tour_seen": {
             "default": true,
             "title": "Tour Seen",
+            "type": "boolean"
+          },
+          "two_step": {
+            "default": false,
+            "title": "Two Step",
+            "type": "boolean"
+          },
+          "two_step_needed": {
+            "default": false,
+            "title": "Two Step Needed",
             "type": "boolean"
           },
           "user_id": {
@@ -5648,6 +5757,11 @@
       },
       "OperationChange": {
         "properties": {
+          "admin_two_step": {
+            "default": false,
+            "title": "Admin Two Step",
+            "type": "boolean"
+          },
           "max_age_days": {
             "default": 7,
             "maximum": 365.0,
@@ -5725,6 +5839,11 @@
       },
       "OperationSettings": {
         "properties": {
+          "admin_two_step": {
+            "default": false,
+            "title": "Admin Two Step",
+            "type": "boolean"
+          },
           "max_age_days": {
             "default": 7,
             "maximum": 365.0,
@@ -6076,6 +6195,21 @@
           "password"
         ],
         "title": "PasswordChange",
+        "type": "object"
+      },
+      "PasswordConfirm": {
+        "properties": {
+          "password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "PasswordConfirm",
         "type": "object"
       },
       "PasswordLinkCreated": {
@@ -7882,6 +8016,23 @@
         "title": "RateThreshold",
         "type": "object"
       },
+      "RecoveryCodes": {
+        "description": "Each code replaces the phone one time. They are shown one time.",
+        "properties": {
+          "codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Codes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "codes"
+        ],
+        "title": "RecoveryCodes",
+        "type": "object"
+      },
       "Rejection": {
         "properties": {
           "count": {
@@ -7903,6 +8054,37 @@
           "count"
         ],
         "title": "Rejection",
+        "type": "object"
+      },
+      "RemoveThing": {
+        "description": "Delete one archived thing now and for good.",
+        "properties": {
+          "key": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ArchiveKind"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ],
+        "title": "RemoveThing",
         "type": "object"
       },
       "ResolvedInputs": {
@@ -8760,6 +8942,61 @@
         ],
         "title": "SearchStep",
         "type": "object"
+      },
+      "SecurityAlert": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "count": {
+            "default": 1,
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SecurityAlertKind"
+          },
+          "target": {
+            "default": "",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "action"
+        ],
+        "title": "SecurityAlert",
+        "type": "object"
+      },
+      "SecurityAlertKind": {
+        "enum": [
+          "burst",
+          "egress",
+          "rights",
+          "keeping",
+          "file"
+        ],
+        "title": "SecurityAlertKind",
+        "type": "string"
       },
       "ServiceCheck": {
         "description": "A web service of the project says good or bad for each answer.",
@@ -9841,6 +10078,40 @@
         "title": "TrialQuestion",
         "type": "object"
       },
+      "TwoStepCode": {
+        "properties": {
+          "code": {
+            "maxLength": 20,
+            "minLength": 6,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "TwoStepCode",
+        "type": "object"
+      },
+      "TwoStepStart": {
+        "description": "For the authenticator app: the QR code shows ``address``.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "secret": {
+            "title": "Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "address"
+        ],
+        "title": "TwoStepStart",
+        "type": "object"
+      },
       "UpstreamModels": {
         "description": "The models that a provider offers with its key.",
         "properties": {
@@ -9927,6 +10198,11 @@
           "is_auditor": {
             "default": false,
             "title": "Is Auditor",
+            "type": "boolean"
+          },
+          "two_step": {
+            "default": false,
+            "title": "Two Step",
             "type": "boolean"
           },
           "username": {
@@ -11059,6 +11335,68 @@
           }
         },
         "summary": "Set Egress",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/keeping": {
+      "get": {
+        "description": "The days that archived things, runs and the audit log stay.",
+        "operationId": "get_api_v1_admin_keeping_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepingSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Change them; the next night uses them (audit: keeping.settings).",
+        "operationId": "set_api_v1_admin_keeping_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepingChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepingSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set",
         "tags": [
           "admin"
         ]
@@ -13070,6 +13408,41 @@
         ]
       }
     },
+    "/api/v1/archive/delete": {
+      "post": {
+        "description": "Delete one archived thing for good. It cannot come back.",
+        "operationId": "remove_api_v1_archive_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveThing"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/asset-names": {
       "put": {
         "description": "A new name for a dataset or a corpus. 409: the name is in use, or a\nversion of an agent reads the corpus by its name.",
@@ -13928,6 +14301,32 @@
           }
         },
         "summary": "List Audit",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/audit/alerts": {
+      "get": {
+        "description": "What to look at in the audit log of the last seven days.",
+        "operationId": "list_alerts_api_v1_audit_alerts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SecurityAlert"
+                  },
+                  "title": "Response List Alerts Api V1 Audit Alerts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Alerts",
         "tags": [
           "admin"
         ]
@@ -15298,6 +15697,41 @@
         ]
       }
     },
+    "/api/v1/me/confirm": {
+      "post": {
+        "description": "Type the password again; sensitive actions then work for 15 minutes.",
+        "operationId": "confirm_api_v1_me_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/me/password": {
       "put": {
         "description": "The other sessions of the user end; this one stays.",
@@ -15399,6 +15833,104 @@
           }
         },
         "summary": "Tour Seen",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/me/two-step/off": {
+      "post": {
+        "operationId": "two_step_off_api_v1_me_two_step_off_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoStepCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Two Step Off",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/me/two-step/on": {
+      "post": {
+        "description": "Turn the two-step sign-in on with the first code of the app.",
+        "operationId": "two_step_on_api_v1_me_two_step_on_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoStepCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Two Step On",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/me/two-step/start": {
+      "post": {
+        "description": "The secret for an authenticator app; it works after the first code.",
+        "operationId": "two_step_start_api_v1_me_two_step_start_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoStepStart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Two Step Start",
         "tags": [
           "auth"
         ]
@@ -20087,6 +20619,42 @@
         ]
       }
     },
+    "/api/v1/users/{username}/erase": {
+      "post": {
+        "description": "Delete the data of a deactivated user for good.",
+        "operationId": "erase_api_v1_users__username__erase_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Erase",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/users/{username}/password-link": {
       "post": {
         "description": "A link with which the user sets the own password. It works one\ntime, for 24 hours. The old password works until then.",
@@ -20161,6 +20729,42 @@
           }
         },
         "summary": "Sign Out",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/users/{username}/two-step-off": {
+      "post": {
+        "description": "For a user without the phone and the recovery codes.",
+        "operationId": "two_step_off_api_v1_users__username__two_step_off_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Two Step Off",
         "tags": [
           "admin"
         ]

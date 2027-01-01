@@ -9,8 +9,10 @@ import { useProjectFrame } from '../projects/useProjectFrame';
 import { Aurora } from './Aurora';
 import { DemoNotice } from '../demo/DemoNotice';
 import { NoAccess } from './NoAccess';
+import { ConfirmPassword } from './ConfirmPassword';
 import { PasswordNotice } from './PasswordNotice';
 import { TopBar } from './TopBar';
+import { TwoStepNotice } from './TwoStepNotice';
 import { TourOverlay } from '../tour/TourOverlay';
 import { t } from '../i18n';
 
@@ -42,6 +44,8 @@ export function AppShell() {
         {import.meta.env.VITE_DEMO === '1' && <DemoNotice />}
         <TopBar />
         <PasswordNotice />
+        {me.two_step_needed && <TwoStepNotice />}
+        <ConfirmPassword />
         <TourOverlay />
         {/* A new project mounts the page again: no data of the last one stays. */}
         <main key={choice.selected ?? ''} className="flex-1">

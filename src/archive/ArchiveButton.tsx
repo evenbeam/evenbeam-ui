@@ -37,7 +37,7 @@ export function ArchiveButton({ thing, name, small = false, onDone }: ArchiveBut
       </Button>
       {asking && (
         <Modal title={t('Archive {0}?', name)} onClose={() => setAsking(false)}>
-          <p className="text-sm text-ink-soft">{t('It leaves the lists. Nothing is deleted: old results stay, and you can bring it back in Data, Archive.')}</p>
+          <p className="text-sm text-ink-soft">{t('It leaves the lists. Old results stay, and you can bring it back in Data, Archive until its day there.')}</p>
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setAsking(false)}>
               {t('Cancel')}

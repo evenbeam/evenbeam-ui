@@ -2,6 +2,7 @@ import type {
   ArchivedThing,
   CheckServiceRecord,
   GateSettingsView,
+  KeepingSettings,
   LabMode,
   LabPowerReport,
   NoteRecord,
@@ -48,7 +49,8 @@ type Route = [method: string, path: RegExp, answer: (match: RegExpMatchArray, bo
  * one that {@link DemoModel} makes.
  */
 export class DemoSettings {
-  private operation: OperationSettings = { nightly_on: true, nightly_hour_utc: 0, max_running: 4, max_running_per_project: 2, proof_hours: 26, max_age_days: 7, morning_hour_utc: 6, public_url: '', message_language: 'en' };
+  private operation: OperationSettings = { nightly_on: true, nightly_hour_utc: 0, max_running: 4, max_running_per_project: 2, proof_hours: 26, max_age_days: 7, morning_hour_utc: 6, public_url: '', message_language: 'en', admin_two_step: false };
+  private keeping: KeepingSettings = { archived_days: 30, run_days: 90, audit_days: 365, starts_at: null };
   private providers: ProviderReport = structuredClone(DemoData.providers);
   private ollama: OllamaReport = {
     url: 'http://ollama:11434',
@@ -97,6 +99,10 @@ export class DemoSettings {
   private readonly routes: Route[] = [
     ['GET', /^\/api\/v1\/archive$/, () => this.archived],
     ['PUT', /^\/api\/v1\/archive$/, (_, body) => this.archive(body)],
+    ['POST', /^\/api\/v1\/archive\/delete$/, (_, body) => void (this.archived = this.archived.filter((thing) => thing.kind !== body.kind || thing.key !== body.key))],
+    ['GET', /^\/api\/v1\/admin\/keeping$/, () => this.keeping],
+    ['PUT', /^\/api\/v1\/admin\/keeping$/, (_, body) => (this.keeping = { ...this.keeping, ...body })],
+    ['GET', /^\/api\/v1\/audit\/alerts$/, () => []],
     ['PUT', /^\/api\/v1\/descriptions$/, (_, body) => this.describe(body)],
     ['PUT', /^\/api\/v1\/asset-names$/, (_, body) => this.rename(body)],
     ['GET', /^\/api\/v1\/admin\/operation$/, () => this.operation],
@@ -179,7 +185,7 @@ export class DemoSettings {
     const before = this.archived.find((thing) => thing.kind === kind && thing.key === key);
     const names: Partial<Record<ArchivedThing['kind'], { id: number; name: string }[]>> = { asset: DemoData.assets, prompt: DemoData.prompts, workflow: DemoData.workflows() };
     const name = names[kind]?.find((item) => String(item.id) === key)?.name ?? key;
-    const thing = before ?? { kind, key, name, project: kind === 'team' ? null : DemoData.PROJECT, archived_at: new Date().toISOString() };
+    const thing = before ?? { kind, key, name, project: kind === 'team' ? null : DemoData.PROJECT, archived_at: new Date().toISOString(), deleted_on: kind === 'team' ? null : DemoData.ago(-24 * 30) };
     this.archived = this.archived.filter((item) => item !== before);
     if (body.archived) this.archived = [thing, ...this.archived];
     return thing;

@@ -8,7 +8,7 @@ export const ME: Me = {
   is_admin: false, is_auditor: false,
   roles: { support: 'lead' },
   permissions: { support: ['agent.read', 'gate.read', 'gate.run', 'version.promote'] },
-  tour_seen: true, admins: [],
+  tour_seen: true, two_step: false, two_step_needed: false, admins: [],
   admin_permissions: [],
   own_projects: [],
   project_roles: {},

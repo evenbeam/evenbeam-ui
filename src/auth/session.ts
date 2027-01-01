@@ -32,7 +32,7 @@ export function useAccess(): Access | null {
 export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (credentials: { username: string; password: string }) => {
+    mutationFn: async (credentials: { username: string; password: string; code?: string }) => {
       const { data } = await api.POST('/api/v1/auth/login', { body: credentials });
       return data as Me;
     },

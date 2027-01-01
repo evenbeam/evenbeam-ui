@@ -8,7 +8,7 @@ const engineer: Me = {
   is_admin: false, is_auditor: false,
   roles: { support: 'engineer' },
   permissions: { support: ['gate.run', 'version.read'] },
-  tour_seen: true, admins: [],
+  tour_seen: true, two_step: false, two_step_needed: false, admins: [],
   admin_permissions: [],
   own_projects: [],
   project_roles: {},

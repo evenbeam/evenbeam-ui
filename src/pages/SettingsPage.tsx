@@ -6,7 +6,9 @@ import { Button, Card, CardHeader, EmptyState, ErrorState, PageHeader, SelectFie
 import { t } from '../i18n';
 import { Page } from '../layout/AppShell';
 import { OperateTabs } from '../layout/AreaTabs';
+import { AdminTwoStep } from '../operate/AdminTwoStep';
 import { HOURS } from '../operate/hours';
+import { KeepingCard } from '../operate/KeepingCard';
 import { OperationField } from '../operate/OperationField';
 
 const AT_ONCE: [what: string, where: string, to: string, when: string][] = [
@@ -85,6 +87,8 @@ export function SettingsPage() {
               </Card>
             </div>
             <div className="flex min-w-0 flex-col gap-3.5">
+              <AdminTwoStep />
+              <KeepingCard />
               <Card>
                 <CardHeader title={t('Runs')} />
                 <div className="grid gap-4 border-t border-line p-[18px]">

@@ -15,6 +15,17 @@ export function useArchived(enabled: boolean) {
 
 export type ThingRef = Pick<ArchivedThing, 'kind' | 'key'> & { project?: string | null };
 
+/** One archived thing goes away for good, before its day. */
+export function useDeleteForGood() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (thing: ThingRef) => {
+      await api.POST('/api/v1/archive/delete', { body: thing });
+    },
+    onSuccess: () => void queryClient.invalidateQueries(),
+  });
+}
+
 /** Puts one thing away or brings it back. It can change any list, so all lists load again. */
 export function useArchive() {
   const queryClient = useQueryClient();

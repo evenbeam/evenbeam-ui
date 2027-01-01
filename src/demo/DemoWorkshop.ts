@@ -586,7 +586,7 @@ export class DemoWorkshop {
   private addUser(body: Body): unknown {
     const username = text(body.username);
     if (DemoData.users.some((user) => user.username === username)) return new DemoRefusal(t('A user named {0} exists.', username));
-    const user = { id: DemoData.users.length + 1, username, display_name: text(body.display_name) || username, is_active: true, is_admin: Boolean(body.is_admin), is_auditor: false };
+    const user = { id: DemoData.users.length + 1, username, display_name: text(body.display_name) || username, is_active: true, is_admin: Boolean(body.is_admin), is_auditor: false, two_step: false };
     DemoData.users.push(user);
     this.log('user.create', username);
     return user;

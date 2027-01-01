@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { useArchive, useArchived } from '../api/archive';
+import { useArchive, useArchived, useDeleteForGood } from '../api/archive';
 import { useProjects, useUpdateProject } from '../api/queries';
 import type { ArchivedThing } from '../api/types';
-import { Button, Card, Chips, EmptyState, ErrorState, Spinner, Table, Td, Th, useToast } from '../components/ui';
+import { useAccess } from '../auth/session';
+import { Button, Card, Chips, EmptyState, ErrorState, Modal, Spinner, Table, Td, Th, useToast } from '../components/ui';
 import { DataShell } from '../data/DataShell';
 import { t } from '../i18n';
-import { formatAgo } from '../lib/format';
+import { formatAgo, formatDate } from '../lib/format';
 
 const KINDS: [kind: ArchivedThing['kind'], one: string, many: string][] = [
   ['agent', t('Agent'), t('Agents')],
@@ -25,6 +26,8 @@ export function ArchivePage() {
   const archive = useArchive();
   const toast = useToast();
   const [filter, setFilter] = useState<Filter>('all');
+  const [leaving, setLeaving] = useState<ArchivedThing | null>(null);
+  const admin = useAccess()?.canAdmin('platform.admin') ?? false;
   const things = archived.data ?? [];
   const shown = things.filter((thing) => filter === 'all' || thing.kind === filter);
   const restore = (thing: ArchivedThing) =>
@@ -33,7 +36,7 @@ export function ArchivePage() {
       { onSuccess: () => toast(t('{0} is back.', thing.name), 'success'), onError: (error) => toast(error.message, 'error') },
     );
   return (
-    <DataShell title={t('Archive')} line={t('Nothing is deleted. Bring a thing back at any time.')}>
+    <DataShell title={t('Archive')} line={t('Bring a thing back until its day. After it, the thing is gone for good.')}>
       {archived.error ? (
         <ErrorState error={archived.error} />
       ) : !archived.data ? (
@@ -64,6 +67,7 @@ export function ArchivePage() {
                       <Th>{t('What')}</Th>
                       <Th>{t('Project')}</Th>
                       <Th>{t('Archived')}</Th>
+                      <Th>{t('Deleted on')}</Th>
                       <Th>
                         <span className="sr-only">{t('Actions')}</span>
                       </Th>
@@ -76,10 +80,18 @@ export function ArchivePage() {
                         <Td>{KINDS.find(([kind]) => kind === thing.kind)?.[1]}</Td>
                         <Td>{thing.project ?? '–'}</Td>
                         <Td>{thing.archived_at && formatAgo(thing.archived_at)}</Td>
-                        <Td className="text-right">
-                          <Button size="sm" aria-label={t('Bring back {0}', thing.name)} onClick={() => restore(thing)}>
-                            {t('Bring back')}
-                          </Button>
+                        <Td>{thing.deleted_on ? formatDate(thing.deleted_on) : <span className="text-ink-muted">{t('stays')}</span>}</Td>
+                        <Td>
+                          <div className="flex justify-end gap-1.5">
+                            {admin && thing.kind !== 'team' && (
+                              <Button size="sm" variant="ghost" aria-label={t('Delete {0} for good', thing.name)} onClick={() => setLeaving(thing)}>
+                                {t('Delete for good')}
+                              </Button>
+                            )}
+                            <Button size="sm" aria-label={t('Bring back {0}', thing.name)} onClick={() => restore(thing)}>
+                              {t('Bring back')}
+                            </Button>
+                          </div>
                         </Td>
                       </tr>
                     ))}
@@ -89,9 +101,39 @@ export function ArchivePage() {
             )}
           </Card>
           <ArchivedProjects />
+          {leaving && <DeleteForGood thing={leaving} onDone={() => setLeaving(null)} />}
         </>
       )}
     </DataShell>
+  );
+}
+
+function DeleteForGood({ thing, onDone }: { thing: ArchivedThing; onDone: () => void }) {
+  const remove = useDeleteForGood();
+  const toast = useToast();
+  const confirm = () =>
+    remove.mutate(
+      { kind: thing.kind, key: thing.key, project: thing.project },
+      {
+        onSuccess: () => {
+          toast(t('{0} is gone for good.', thing.name), 'success');
+          onDone();
+        },
+      },
+    );
+  return (
+    <Modal title={t('Delete {0} for good?', thing.name)} onClose={onDone}>
+      <div className="flex flex-col gap-4 text-sm text-ink-soft">
+        <p>{t('Its versions and its files go away now. Nobody can bring them back, only an old backup has them.')}</p>
+        {remove.error && <ErrorState error={remove.error} />}
+        <div className="flex justify-end gap-2">
+          <Button onClick={onDone}>{t('Cancel')}</Button>
+          <Button variant="danger" busy={remove.isPending} onClick={confirm}>
+            {t('Delete for good')}
+          </Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
