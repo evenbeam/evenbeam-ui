@@ -120,13 +120,13 @@ describe('release flow on the agent page', () => {
       decision: { stage: 'production', by: 'admin', at: '2026-12-09T11:00:00Z', reason: 'incident fix', override: true },
     });
     stub([version]).install();
-    renderRoutes(routes, `/agents/support/refund-bot?v=1`);
+    renderRoutes(routes, `/agents/support/refund-bot?v=1&tab=overview`);
 
     expect((await screen.findAllByText('admin override')).length).toBeGreaterThan(0);
     expect(screen.getByText('incident fix')).toBeInTheDocument();
     expect(screen.getByText('chunk 200 / overlap 20 · top 2 · chroma-default')).toBeInTheDocument();
     expect(screen.getByText('judge-model')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: /Versions/ }));
+    await userEvent.keyboard('{Escape}');
     expect(screen.getByLabelText('Export text')).toHaveTextContent('model="llama3.2:3b"');
     await userEvent.click(screen.getByRole('tab', { name: 'curl' }));
     expect(screen.getByLabelText('Export text')).toHaveTextContent('chat/completions');
@@ -136,7 +136,6 @@ describe('release flow on the agent page', () => {
     stub([VERSION(2, 'candidate'), VERSION(1, 'production')]).install();
     const { router } = renderRoutes(routes, `/agents/support/refund-bot?v=2`);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Compare versions' }));
     expect(await screen.findByText('Gate #5 and gate #9, suite rag@1.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Compare versions/ }));
     const search = new URLSearchParams(router.state.location.search);
@@ -182,7 +181,10 @@ describe('version from a run', () => {
     expect(await screen.findByText('The run has no prompt: write it in the form.')).toBeInTheDocument();
     expect(screen.getByText(/several values of rag.chunk_size \(200, 400\)/)).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Agent'), 'support/refund-bot');
+    await userEvent.click(await screen.findByRole('button', { name: /^Next/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Next/ }));
     expect(await screen.findByLabelText('Chunk size')).toHaveValue(200);
+    await userEvent.click(screen.getByRole('button', { name: /^Next/ }));
     await userEvent.click(screen.getByRole('button', { name: /Create version/ }));
 
     const post = fetch.requests.find((request) => request.method === 'POST')!;

@@ -34,9 +34,9 @@ describe('Inbox', () => {
   });
 
   it('names a newer version that failed, while the live one stays', () => {
-    const live = { ...entry('b', 'production', 'PASS'), failed_newest: { ref: 'support/b@v3', number: 3, model: 'm', gate: { ...FLEET[0].gate!, id: 9, verdict: 'FAIL' } as GateRun } };
+    const live = { ...entry('b', 'production', 'PASS'), failed_newest: { ref: 'support/b@v3', number: 3, model: 'm', stage: 'candidate' as const, gate: { ...FLEET[0].gate!, id: 9, verdict: 'FAIL' } as GateRun } };
     const engineer = new Access({ ...ME, permissions: { support: ['agent.read', 'version.create'] } } as Me);
-    expect(Inbox.of([live], UP, engineer)).toMatchObject([{ key: 'support/b-rejected', to: '/gates/9', version: { number: 3, stage: 'dev' } }]);
+    expect(Inbox.of([live], UP, engineer)).toMatchObject([{ key: 'support/b-rejected', to: '/gates/9', version: { number: 3, stage: 'candidate' } }]);
     expect(Inbox.of([live], UP, VIEWER)).toEqual([]);
   });
 

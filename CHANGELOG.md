@@ -5,6 +5,27 @@
 Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 
 ### Added
+- The judge has five steps: model, question, your opinion, compare, limit. You mark
+  the answers first and do not wait for the judge. Your marks stay when you change
+  the judge or its question.
+- You can write the limit of a gate check as a number, and the buttons go to the
+  next 0.05 both ways.
+- Datasets, documents, prompts and imports have a list, a page for each thing and a form with steps. A new file shows its rows or its text before you save it. Edit mode is a page of its own.
+- The page of a document shows its text and the pieces that an agent gets for a question.
+- A review of production records shows one record at a time. You can stop and continue later.
+- **Archive** in Data: all archived things, with a filter.
+- A new agent and a new version are forms with steps.
+- The overview of an agent opens in a window. An agent with steps shows them as a graph.
+- A long list opens in a window with a search and groups. Datasets, documents, prompts, agents and workflows always do.
+- The window Input and output shows the answers of the model while it works, next to the questions.
+- A note gives the time that a cold model needed to load. It is not in the latency.
+- The UI starts in English, until the user chooses another language. The choice stays.
+- The row of versions names the live version and the candidate. A long list has the versions in use on top, a search and pages.
+- A comparison shows the whole text and marks the words that differ. The system prompt is in it too.
+- The canvas of a test workflow shows the next node where it will stand. A click adds it.
+- The Prompts page has every prompt of the project with its agent version and last gate.
+- The Observability page shows a user the use of their own projects. The platform numbers are for admins and auditors.
+- A gate page names the dataset and its version.
 - Studio keeps your work: a reload keeps unsaved changes and the run, and "Bring back" gives back a workflow that New or Open replaced. Drafts belong to one user.
 - Agent flow: undo and redo, a note when the agent has a newer version, and a question about a field that looks like a typing error.
 - A picture that moves explains the gate. You can close it; the Gates tab of the agent brings it back.
@@ -73,6 +94,7 @@ Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 - The Operate menu has four entries; the tabs of the page have the rest.
 
 ### Fixed
+- "Open in Studio" after the gate of an agent with steps also opens the test workflow.
 - Another project in the top bar leaves the page of an agent, a gate or a run of the old project. Workflow Studio keeps one draft for each project.
 - A gate that stopped shows the real reason.
 - The list of runs shows every run after a run in Workflow Studio, and follows a run until it ends.

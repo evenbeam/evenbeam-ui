@@ -1,4 +1,4 @@
-import { useDescribe, useRenameAsset, useUpdateAgent, useUpdateTeam } from '../api/edits';
+import { useDescribe, useUpdateAgent, useUpdateTeam } from '../api/edits';
 import { useTeams } from '../api/queries';
 import type { Agent, DescriptionChange, Team } from '../api/types';
 import { t } from '../i18n';
@@ -25,28 +25,6 @@ export function EditAgent({ agent }: { agent: Agent }) {
 export function EditTeam({ team }: { team: Team }) {
   const update = useUpdateTeam(team.slug);
   return <EditButton name={team.name} onSave={(change) => update.mutateAsync(change)} fields={[{ key: 'name', label: t('Name'), value: team.name, required: true }]} />;
-}
-
-/** The name and the description of a dataset or a corpus. */
-export function EditAsset({ id, name, description }: { id: number; name: string; description: string }) {
-  const rename = useRenameAsset();
-  const describe = useDescribe();
-  const key = String(id);
-  const save = async (change: Record<string, string>) => {
-    if (change.name !== undefined) await rename.mutateAsync({ key, name: change.name });
-    if (change.description !== undefined) await describe.mutateAsync({ kind: 'asset', key, description: change.description });
-  };
-  return (
-    <EditButton
-      small
-      name={name}
-      onSave={save}
-      fields={[
-        { key: 'name', label: t('Name'), value: name, required: true, max: 100, hint: t('Lowercase letters, digits, dots, dashes and underscores.') },
-        { key: 'description', label: t('Description'), value: description, long: true },
-      ]}
-    />
-  );
 }
 
 /** The description of a prompt or a workflow. */

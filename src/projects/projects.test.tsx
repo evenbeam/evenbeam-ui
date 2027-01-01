@@ -170,7 +170,7 @@ describe('agent datasets card', () => {
   const SHA = 'c3'.repeat(32);
 
   const SETTINGS = { suite: 'chat@1', settings: { suite: 'chat', rates: { match: 0.8 } }, suite_rates: {}, suite_p95_max_s: null, required_fields: [], dataset: null as string | null, dataset_rows: null as number | null, min_rows: 30 };
-  const ASSETS = [{ id: 4, project: 'support', kind: 'dataset', name: 'sorular', description: '', created_at: '2026-12-15T10:00:00Z', versions: 1, latest: { id: 1, number: 1, sha256: SHA, rows: 8, fields: ['question', 'label'] } }];
+  const ASSETS = [{ id: 4, project: 'support', kind: 'dataset', name: 'sorular', description: '', created_at: '2026-12-15T10:00:00Z', versions: 1, latest: { id: 1, number: 1, sha256: SHA, rows: 8, fields: ['question', 'label'], created_at: '2026-12-15T10:00:00Z' } }];
 
   it('shows each dataset version with its gates; a sample file has no verdict', async () => {
     stub()
@@ -189,7 +189,7 @@ describe('agent datasets card', () => {
       .install();
     renderRoutes([{ path: '/agent', element: <AgentDatasetsCard agent={AGENT} /> }], '/agent');
 
-    expect(await screen.findByRole('link', { name: 'golden@2' })).toHaveAttribute('href', '/datasets?tab=dataset&id=4&v=2');
+    expect(await screen.findByRole('link', { name: 'golden@2' })).toHaveAttribute('href', '/datasets/4?v=2');
     expect(screen.getByText(/current: the next gate reads it/)).toBeInTheDocument();
     expect(screen.getByText('sample questions, not of this agent')).toBeInTheDocument();
     expect(screen.getByText('PASS')).toBeInTheDocument();

@@ -1,13 +1,11 @@
 import { useMemo } from 'react';
-import { useAgentDatasets, useGateSettings, useSuite, useVersions } from '../api/queries';
+import { useAgentDatasets, useAssets, useGateSettings, useSuite, useVersions } from '../api/queries';
 import type { Workflow } from '../api/types';
 import { WorkflowStart } from './WorkflowStart';
 
 interface AgentWorkflows {
-  /** Its questions, model and prompt, without lines. */
+  /** Its questions and who answers them, without the checks. */
   parts?: Workflow;
-  /** 1: one call of a model. */
-  steps: number;
   /** Its gate; missing when the suite needs nodes outside the usual line. */
   workflow?: Workflow;
   error: Error | null;
@@ -21,11 +19,12 @@ export function useAgentWorkflow(project: string, agent: string, number: number)
   const detail = useSuite(settings.data?.suite.split('@')[0] ?? null, project);
   const version = versions.data?.find((item) => item.number === number);
   const suite = detail.data?.suite;
-  const fits = !version || !suite || WorkflowStart.fits(version, suite);
+  const documents = useAssets('corpus', project);
+  const ready = !datasets.isPending && !documents.isPending;
   const workflow = useMemo(
-    () => (version && suite && settings.data && !datasets.isPending && fits ? WorkflowStart.ofVersion(version, suite, settings.data, datasets.data) : undefined),
-    [version, suite, settings.data, datasets.isPending, datasets.data, fits],
+    () => (version && suite && settings.data && ready && WorkflowStart.fits(suite) ? WorkflowStart.ofVersion(version, suite, settings.data, datasets.data, documents.data) : undefined),
+    [version, suite, settings.data, ready, datasets.data, documents.data],
   );
-  const parts = useMemo(() => (version && suite && !datasets.isPending ? WorkflowStart.partsOf(version, suite, datasets.data) : undefined), [version, suite, datasets.isPending, datasets.data]);
-  return { steps: version ? WorkflowStart.steps(version) : 1, parts, workflow, error: versions.error ?? settings.error ?? detail.error };
+  const parts = useMemo(() => (version && suite && ready ? WorkflowStart.partsOf(version, suite, datasets.data, documents.data) : undefined), [version, suite, ready, datasets.data, documents.data]);
+  return { parts, workflow, error: versions.error ?? settings.error ?? detail.error };
 }

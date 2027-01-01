@@ -5,7 +5,7 @@ export type Language = 'en' | 'tr';
 /**
  * The language of the UI. English text is the key; a language other than
  * English shows its entry for that text, or the English text when it has
- * none. The choice is in local storage; without one, the browser language.
+ * none. It is English until the user chooses; the choice stays in local storage.
  * A change reloads the page, so text made when a module loads changes too.
  */
 export class I18n {
@@ -30,9 +30,9 @@ export class I18n {
       const stored = window.localStorage.getItem(I18n.KEY);
       if (stored === 'en' || stored === 'tr') return stored;
     } catch {
-      // No storage: use the browser language.
+      // No storage: English.
     }
-    return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('tr') ? 'tr' : 'en';
+    return 'en';
   }
 
   /** The text in the UI language; {0}, {1} ... take the values in order. */

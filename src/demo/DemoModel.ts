@@ -49,7 +49,7 @@ export class DemoModel {
     const [, seconds] = DemoModel.skill(spec.model);
     const rates = Object.keys(limits.rates).map((name) => DemoModel.rate(spec, name, rows));
     const checks: CheckSummary[] = rates.map((rate) => DemoData.check(rate, limits.rates[rate.name], minimum));
-    const latency = { n: rows, p50: seconds, p95: Math.round(seconds * 260) / 100, ttft_n: rows, ttft_p50: seconds / 3, ttft_p95: seconds / 1.5, tokens_per_s: Math.round(48 / seconds) };
+    const latency = { n: rows, p50: seconds, p95: Math.round(seconds * 260) / 100, ttft_n: rows, ttft_p50: seconds / 3, ttft_p95: seconds / 1.5, tokens_per_s: Math.round(48 / seconds), load_s: 0 };
     if (limits.p95) checks.push({ name: 'latency_p95', kind: 'latency', verdict: rows < 20 ? 'NOT_ENOUGH_DATA' : latency.p95 <= limits.p95 ? 'PASS' : 'FAIL', n: rows, observed: latency.p95, threshold: limits.p95 });
     const match = rates.find((rate) => rate.name === 'match');
     if (limits.baseline && match) {

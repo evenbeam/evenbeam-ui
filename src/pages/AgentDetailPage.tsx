@@ -1,15 +1,13 @@
-import { Plus } from 'lucide-react';
+import { PanelsTopLeft, Plus, Workflow } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { CheckServicesCard } from '../agent/CheckServicesCard';
 import { ExtraChecks } from '../agent/JudgeCard';
-import { DecisionCard } from '../agent/DecisionCard';
+import { AgentOverview } from '../agent/AgentOverview';
 import { GateHistory } from '../agent/GateHistory';
 import { GateSettingsSummary } from '../agent/GateSettingsSummary';
-import { LatestGate } from '../agent/LatestGate';
 import { OpenWorkLine } from '../agent/OpenWorkLine';
 import { RunGateForm } from '../agent/RunGateForm';
-import { SpecDiff } from '../agent/SpecDiff';
 import { StageForm } from '../agent/StageForm';
 import { StateLine } from '../agent/StateLine';
 import { VersionList } from '../agent/VersionList';
@@ -19,21 +17,22 @@ import type { Agent, Stage } from '../api/types';
 import { ArchiveButton } from '../archive/ArchiveButton';
 import { EditAgent } from '../edit/details';
 import { useAccess } from '../auth/session';
-import { Button, Card, CardHeader, EmptyState, ErrorState, Mono, Spinner, Tabs, type TabItem } from '../components/ui';
+import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Button, Card, CardHeader, EmptyState, ErrorState, Spinner, Tabs, type TabItem } from '../components/ui';
 import { Page } from '../layout/AppShell';
-import { formatDate } from '../lib/format';
+import { cn } from '../lib/utils';
 import { t } from '../i18n';
 import { AgentDatasetsCard } from './AgentDatasetsCard';
 import { FirstGate, ShowGateIntro } from '../agent/FirstGate';
 import { OwnQuestions } from '../agent/OwnQuestions';
 import { NewVersion } from './AgentForms';
-import { LiveCards } from '../flow/LiveAddress';
+import { FlowDraft } from '../flow/FlowDraft';
+import { FlowGraph } from '../flow/FlowGraph';
 import { CompareVersionsCard } from './CompareVersionsCard';
 import { GateSettingsCard } from './GateSettingsCard';
 import { NotesCard } from './NotesCard';
 import { VersionExport } from './VersionExport';
 
-const TABS = ['overview', 'versions', 'gates', 'datasets', 'settings', 'comments'] as const;
+const TABS = ['versions', 'gates', 'datasets', 'settings', 'comments'] as const;
 type Tab = (typeof TABS)[number];
 
 /** One agent (canvas: Main). The address keeps the version, the tab and an open stage change. */
@@ -68,7 +67,9 @@ export function AgentDetailPage() {
 
   const data = record.data;
   const wanted = params.get('tab') as Tab | null;
-  const tab: Tab = wanted && TABS.includes(wanted) ? wanted : 'overview';
+  // The overview is a window over the page, with an address of its own.
+  const overview = params.get('tab') === 'overview';
+  const tab: Tab = wanted && TABS.includes(wanted) ? wanted : 'versions';
   // A gate on sample questions, from before v1.1, is not a result of this agent.
   const newest = gates.data?.find((gate) => gate.own_data !== false);
   const move = params.get('move') as Stage | null;
@@ -89,9 +90,10 @@ export function AgentDetailPage() {
       agent={data}
       key={selected?.number ?? 0}
       draft={selected?.spec ?? (params.has('model') ? { model: params.get('model')!, prompt: { system: params.get('system') ?? '' } } : undefined)}
+      onCancel={selected ? () => setAdding(false) : undefined}
       onCreated={(number) => {
         setAdding(false);
-        go({ v: number, tab: 'overview' });
+        go({ v: number, tab: 'versions' });
       }}
     />
   );
@@ -110,8 +112,8 @@ export function AgentDetailPage() {
     );
   }
 
+  const flow = FlowDraft.ofSpec(selected.spec);
   const tabs: TabItem<Tab>[] = [
-    { value: 'overview', label: t('Overview') },
     { value: 'versions', label: t('Versions'), count: list.length },
     { value: 'gates', label: t('Gates'), count: gates.data?.length },
     { value: 'datasets', label: t('Datasets'), count: datasets.data?.versions.length },
@@ -121,8 +123,21 @@ export function AgentDetailPage() {
   return (
     <Page>
       <AgentHeader agent={data}>
+        <Button onClick={() => setParams((current) => new URLSearchParams([...[...current].filter(([key]) => key !== 'tab'), ['tab', 'overview']]))}>
+          <PanelsTopLeft aria-hidden className="size-4" /> {t('Overview')}
+        </Button>
+        {canRun && (
+          <Link
+            to={`/studio${data.type === 'code' ? '' : '/flow'}?agent=${data.project}/${data.slug}&v=${selected.number}`}
+            title={t('Change the steps, try them and save a new version.')}
+            className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.secondary)}
+          >
+            <Workflow aria-hidden className="size-4" /> {t('Open in Studio')}
+          </Link>
+        )}
         <VersionPicker versions={list} selected={selected.number} onChoose={(number) => go({ v: number })} />
       </AgentHeader>
+      {overview && <AgentOverview project={data.project} agent={data.slug} number={selected.number} onClose={() => go({ tab })} />}
       {work.map((item) => (
         <OpenWorkLine key={item.run.id} work={item} />
       ))}
@@ -142,43 +157,6 @@ export function AgentDetailPage() {
       {move && <StageForm key={`${selected.number}-${move}`} agent={data} version={selected} production={production} to={move} onDone={() => go({ move: null })} />}
       <Tabs pills label={t('Agent sections')} items={tabs} value={tab} onChange={(value) => go({ tab: value, move })} />
       <div key={tab} role="tabpanel" aria-label={tabs.find((item) => item.value === tab)?.label} className="eb-enter flex flex-col gap-4">
-        {tab === 'overview' && production && data.type !== 'code' && <LiveCards agent={data} production={production} />}
-        {tab === 'overview' && (
-          <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
-            <Card>
-              <CardHeader
-                title={production && production.number !== selected.number ? t('v{0} vs production v{1}', selected.number, production.number) : `v${selected.number}`}
-                actions={
-                  <span className="flex flex-wrap gap-4 text-[13px]">
-                    {list.length > 1 && (
-                      <button type="button" onClick={() => go({ tab: 'versions' })} className="text-link hover:underline">
-                        {t('Compare versions')}
-                      </button>
-                    )}
-                    {canRun && (
-                      <Link to={`/studio${data.type === 'code' ? '' : '/flow'}?agent=${data.project}/${data.slug}&v=${selected.number}`} title={t('Change the steps, try them and save a new version.')} className="text-link hover:underline">
-                        {t('Open in Studio')}
-                      </Link>
-                    )}
-                    {canCreate && canGate && (
-                      <Link to={`/agents/${data.project}/${data.slug}/model`} className="text-link hover:underline">
-                        {t('Change the model')}
-                      </Link>
-                    )}
-                  </span>
-                }
-              />
-              <SpecDiff version={selected} production={production} />
-              <p className="px-5 py-3 text-xs text-ink-muted">
-                {t('Created {0} by {1} · content hash', formatDate(selected.created_at), selected.created_by ?? t('unknown'))} <Mono>{selected.content_hash.slice(0, 12)}</Mono>
-              </p>
-            </Card>
-            <div className="flex flex-col gap-4">
-              <LatestGate gate={newest} />
-              <DecisionCard version={selected.decision ? selected : (production ?? selected)} />
-            </div>
-          </div>
-        )}
         {tab === 'versions' && (
           <>
             {canCreate && (
@@ -189,6 +167,14 @@ export function AgentDetailPage() {
               </div>
             )}
             {adding && canCreate && newVersion}
+            {flow.steps.length > 1 && !adding && (
+              <Card>
+                <CardHeader title={t('The steps of v{0}', selected.number)} />
+                <div className="border-t border-line p-[18px]">
+                  <FlowGraph flow={flow} project={data.project} />
+                </div>
+              </Card>
+            )}
             <VersionList versions={list} selected={selected.number} onChoose={(number) => go({ v: number })} />
             {list.length > 1 && <CompareVersionsCard agent={data} versions={list} />}
             {(selected.stage === 'production' || selected.stage === 'candidate') && <VersionExport version={selected} />}

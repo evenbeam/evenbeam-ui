@@ -16,7 +16,7 @@ type Handler = (match: RegExpMatchArray, url: URL) => unknown;
  * {@link DemoWorkshop}. The project of {@link Recording} plays recorded gates.
  */
 export class DemoApi {
-  private static readonly PROJECT_LISTS = /^\/api\/v1\/(agents|fleet|gates|assets|prompts|prompts\/in-use|workflows|runs|notes|imports)$/;
+  private static readonly PROJECT_LISTS = /^\/api\/v1\/(agents|fleet|gates|assets|prompts|workflows|runs|notes|imports)$/;
   private readonly labs = new DemoLabs();
   private readonly imports = new DemoImports();
 
@@ -46,7 +46,6 @@ export class DemoApi {
     [/^\/api\/v1\/assets\/(\d+)$/, (m) => DemoData.assets.find((asset) => asset.id === Number(m[1]))],
     [/^\/api\/v1\/assets\/(\d+)\/versions\/(\d+)\/rows$/, (m) => this.rows(Number(m[1]), Number(m[2]))],
     [/^\/api\/v1\/prompts$/, () => DemoData.prompts],
-    [/^\/api\/v1\/prompts\/in-use$/, () => DemoData.inUse],
     [/^\/api\/v1\/prompts\/(\d+)$/, (m) => DemoData.prompts.find((prompt) => prompt.id === Number(m[1]))],
     [/^\/api\/v1\/prompts\/(\d+)\/diff$/, (m, url) => this.promptDiff(Number(m[1]), Number(url.searchParams.get('base') ?? 1), Number(url.searchParams.get('head') ?? 2))],
     [/^\/api\/v1\/workflows$/, () => DemoData.workflows()],

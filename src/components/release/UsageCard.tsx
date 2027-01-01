@@ -38,6 +38,7 @@ export function UsageCard({ latency, usage }: { latency?: LatencySummary | null;
           <Figure label={t('Cost')} value={usage?.cost != null ? formatCost(usage.cost) : t('no price set')} />
         </dl>
       )}
+      {Boolean(latency?.load_s) && <p className="px-4 pb-3 text-xs text-ink-muted">{t('The model was not in memory at first. Its load took {0} and is not in these times.', formatSeconds(latency!.load_s!))}</p>}
       {usage && (
         <Table>
           <thead>

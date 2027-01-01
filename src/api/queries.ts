@@ -38,7 +38,6 @@ import type {
   GateSettings,
   GateSettingsView,
   PromptDetail,
-  PromptDiff,
   PromptRecord,
   PromptVersionCreated,
   DatasetSample,
@@ -50,7 +49,6 @@ import type {
   ModelList,
   NodeDescription,
   ObservabilityReport,
-  PromptEntry,
   Run,
   RunComparison,
   RunSummary,
@@ -117,9 +115,7 @@ export const keys = {
   datasetSample: (path: string) => ['datasets', 'sample', path] as const,
   prompts: ['prompts'] as const,
   projectPrompts: (project: string) => ['prompts', 'project', project] as const,
-  promptsInUse: ['prompts', 'in-use'] as const,
   prompt: (id: number) => ['prompts', id] as const,
-  promptDiff: (id: number, base: number, head: number) => ['prompts', id, 'diff', base, head] as const,
   assets: (kind: AssetKind) => ['assets', kind] as const,
   projectAssets: (kind: AssetKind, project: string) => ['assets', kind, 'project', project] as const,
   asset: (id: number) => ['assets', 'detail', id] as const,
@@ -410,13 +406,6 @@ export function useDatasets() {
 }
 
 /** The prompts in the specs of agent versions. */
-export function usePromptsInUse() {
-  return useQuery({
-    queryKey: keys.promptsInUse,
-    queryFn: async (): Promise<PromptEntry[]> => (await api.GET('/api/v1/prompts/in-use')).data ?? [],
-  });
-}
-
 /** The prompt store: saved prompts with their newest version. */
 /** The prompts of the selected project, or of `project` (e.g. the project of an agent). */
 export function usePrompts(project?: string) {
@@ -440,19 +429,6 @@ export function usePrompt(id: number | null) {
 }
 
 /** Line diff of two versions of a saved prompt. */
-export function usePromptDiff(id: number, base: number, head: number) {
-  return useQuery({
-    queryKey: keys.promptDiff(id, base, head),
-    enabled: base !== head,
-    queryFn: async (): Promise<PromptDiff> =>
-      (
-        await api.GET('/api/v1/prompts/{prompt_id}/diff', {
-          params: { path: { prompt_id: id }, query: { base, head } },
-        })
-      ).data!,
-  });
-}
-
 export interface PromptText {
   system: string;
   template: string;
@@ -709,6 +685,8 @@ export function useCopyWithModel(agent: { project: string; slug: string }) {
     onSuccess: () => {
       // The page needs the copy in the list before it shows it.
       void queryClient.invalidateQueries({ queryKey: keys.fleet });
+      // The prompt of the version is in the prompts of the project now.
+      void queryClient.invalidateQueries({ queryKey: keys.prompts });
       return queryClient.invalidateQueries({ queryKey: keys.versions(agent.project, agent.slug) });
     },
   });
@@ -946,7 +924,10 @@ export function useSaveWorkflow() {
       ).data!;
       return { workflowId: id, version };
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: keys.savedWorkflows }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: keys.savedWorkflows });
+      void queryClient.invalidateQueries({ queryKey: keys.prompts });
+    },
   });
 }
 

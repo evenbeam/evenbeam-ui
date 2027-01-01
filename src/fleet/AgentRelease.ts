@@ -43,7 +43,7 @@ export class AgentRelease {
   /** The newest version when its gate failed and it is not a candidate. */
   get failedNewest(): FleetEntry | undefined {
     const failed = this.versions.find((entry) => entry.failed_newest)?.failed_newest;
-    return failed ? { ...this.head, ...failed, stage: 'dev', failed_newest: null } : undefined;
+    return failed ? { ...this.head, ...failed, failed_newest: null } : undefined;
   }
 
   get key(): string {

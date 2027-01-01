@@ -240,7 +240,7 @@ function GateFigures({ gate }: { gate: GateRun }) {
       <Kpi
         label={t('Latency p50 / p95')}
         value={latency ? `${formatSeconds(latency.p50)} / ${formatSeconds(latency.p95)}` : '–'}
-        hint={latency ? t('n = {0} calls', latency.n) : t('no calls yet')}
+        hint={latency ? [t('n = {0} calls', latency.n), latency.load_s ? t('without {0} of model load', formatSeconds(latency.load_s)) : ''].filter(Boolean).join(' · ') : t('no calls yet')}
         help="p95"
       />
       <Kpi
@@ -251,7 +251,7 @@ function GateFigures({ gate }: { gate: GateRun }) {
       <Kpi label={t('Tokens')} value={tokens !== null ? k(tokens) : '–'} hint={usage ? t('in {0} · out {1}', k(usage.prompt_tokens), k(usage.completion_tokens)) : t('no usage yet')} />
       <Kpi
         label={t('Dataset')}
-        value={gate.own_data === false ? t('sample questions') : t('own questions')}
+        value={gate.own_data === false ? t('sample questions') : (gate.dataset ?? t('deleted dataset'))}
         hint={gate.resolved?.dataset_sha256 ? t('sha256 {0}…{1}', gate.resolved.dataset_sha256.slice(0, 4), gate.resolved.dataset_sha256.slice(-4)) : t('suite {0}', gate.suite)}
       />
     </div>
@@ -289,7 +289,7 @@ function GateActions({ gate, status, left }: { gate: GateRun; status: Run['statu
         </Link>
       )}
       {gate.run_id && (
-        <Link to={gate.summary?.steps?.length ? `/studio/flow?agent=${project}/${agent}&v=${number}` : `/studio?run=${gate.run_id}`} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, 'min-h-9', BUTTON_VARIANTS.secondary)}>
+        <Link to={gate.summary?.steps?.length ? `/studio/flow?agent=${project}/${agent}&v=${number}&run=${gate.run_id}` : `/studio?run=${gate.run_id}`} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, 'min-h-9', BUTTON_VARIANTS.secondary)}>
           <Workflow aria-hidden className="size-4" /> {t('Open in Studio')}
         </Link>
       )}

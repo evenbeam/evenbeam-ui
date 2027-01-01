@@ -59,12 +59,15 @@ _Formerly LLMOps Studio._
 | `/agents/{project}/{agent}/model` | Change the model | Copy the live version with another model, run its gate, make it live or go back. |
 | `/gates`, `/gates/{id}` | Gate runs | The newest gate runs. The **Nightly** tab (`/gates?tab=nightly`) shows the affected versions and the reports of the nightly checks; an admin can start a check. A gate page shows the verdict in words, the trigger, the changed inputs, the checks, the workflow nodes, the report and a re-run. A gate that waits shows its place in the queue. **Pause** holds a gate and **Resume** goes on with its answers. **Stop** ends it; an earlier verdict stays. |
 | `/suites` | Gate catalog | The order of a gate and the checks of each suite: what a check asks, what it needs, when it fails and its limit. |
-| `/datasets` | Datasets | The dataset files with item count, content hash and the suites that read them, and sample rows. |
-| `/prompts` | Prompts | The prompts of the agent versions, with variables and the versions that use them. |
+| `/datasets`, `/datasets/{id}` | Datasets | Your questions with the expected answers. A new dataset or version is a form with steps: choose the file, check the rows, give the name. Edit mode is `/datasets/{id}/edit`. |
+| `/documents`, `/documents/{id}` | Documents | The texts that an agent searches. The page shows the text, and the pieces that an agent gets for a question. |
+| `/prompts`, `/prompts/{id}` | Prompts | Each prompt of the project, its versions, a comparison, and the agent versions that use it. |
+| `/imports`, `/imports/{id}` | From production | Production records become dataset rows: choose the file, match the fields, review one record at a time, add the rows. |
+| `/archive` | Archive | The archived things, and the button to bring them back. |
 | `/studio` | Workflow Studio | The canvas. Run, Pause, Resume and Stop are in the state line. `/studio?run={id}` shows the graph of a run with its node status; **Edit and run** makes a new workflow from it. `/studio?add={node type}` adds a node. |
 | `/projects` | Projects | The projects that you see, with your role. The model-use panel shows the requests and tokens of today against the daily limits. A team project has a members panel (the lead adds and removes members and changes roles) and an activity panel (who did what, with filters for user and kind). A project with no role for you shows its name only. |
 | `/labs/{lab}` | Labs | The lab calls go through the studio (`/api/v1/labs/{lab}`), which checks your role in the selected project. RAG (upload, grid, trade-off), Prompt (sandbox, diff, leaderboard), Schema (schema builder, empty-input probe), Memory (chat, feedback, consistency), Review (findings by line, agent steps). |
-| `/observability` | Observability | Gateway latency percentiles with n, overhead, rejections and queue wait, per key and model. |
+| `/observability` | Observability | The requests and tokens of your projects. For admins and auditors also the gateway latency percentiles with n, overhead, rejections and queue wait, per key and model. |
 | `/checks`, `/operate/labs`, `/providers`, `/access`, `/audit`, `/teams` | Operate | The nightly checks, the state of the labs, the providers, People (users and API keys, for all your projects or for one project with a role), the audit log with filters for person, action and days, teams and their invite links. An admin can switch the nightly check off. The Providers page also sets the projects that can use each provider. |
 | `/profile` | My profile | Your name, your roles and your password. The password links that an admin made for you. |
 | `/password/{token}` | Set a password | A link of an admin opens it. You set your own password. The old password works until you save. |
@@ -195,7 +198,7 @@ To publish it, set **Settings → Pages → Source** to **GitHub Actions** in th
 
 ## Languages
 
-The UI has English and Turkish text. The browser language sets the first language. The **EN / TR** button in the top bar and on the sign-in page changes it, and the page loads again.
+The UI has English and Turkish text. The first language is English. The **EN / TR** button in the top bar and on the sign-in page changes it, and the page loads again.
 
 The English text is the key: `t('Fleet')` shows the Turkish text from `src/i18n/tr.ts`, or the English text when the dictionary has no entry. Values go in order: `t('Edit {0}', name)`.
 

@@ -5,8 +5,9 @@ import { StudioStart } from '../studio/StudioStart';
 
 /** The two boards of the Studio: the agent itself, and tests built from nodes.
  * ``version`` is the agent version of the page ("project/slug@v3"): the test
- * board starts from it, one time, and the flow page shows it. */
-export function StudioTabs({ version }: { version?: string | null }) {
+ * board starts from it, one time, and the flow page shows it. ``run`` is a
+ * gate run of that version: the test board opens it. */
+export function StudioTabs({ version, run }: { version?: string | null; run?: string | null }) {
   const { pathname } = useLocation();
   const flow = pathname.startsWith('/studio/flow');
   return (
@@ -14,7 +15,7 @@ export function StudioTabs({ version }: { version?: string | null }) {
       label={t('Studio pages')}
       items={[
         { label: t('Agent flow'), to: StudioStart.flow(version), active: flow },
-        { label: t('Test workflow'), to: StudioStart.address(version), active: !flow },
+        { label: t('Test workflow'), to: run ? `/studio?run=${run}` : StudioStart.address(version), active: !flow },
       ]}
     />
   );

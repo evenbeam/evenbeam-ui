@@ -643,6 +643,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check
+         * @description The checks of an upload without the upload: the first rows or the
+         *     first text, or what is wrong. Nothing is stored.
+         */
+        post: operations["check_api_v1_assets_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/{asset_id}": {
         parameters: {
             query?: never;
@@ -763,6 +784,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/{asset_id}/versions/{number}/pieces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pieces
+         * @description The pieces that an agent would get for this question.
+         */
+        post: operations["pieces_api_v1_assets__asset_id__versions__number__pieces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/{asset_id}/versions/{number}/rows": {
         parameters: {
             query?: never;
@@ -772,6 +813,26 @@ export interface paths {
         };
         /** Rows */
         get: operations["rows_api_v1_assets__asset_id__versions__number__rows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{asset_id}/versions/{number}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Text
+         * @description A part of the text of a document, and where ``find`` is in it.
+         */
+        get: operations["text_api_v1_assets__asset_id__versions__number__text_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1481,8 +1542,8 @@ export interface paths {
         };
         /**
          * Observability
-         * @description Gateway latency percentiles by key and model, token counts,
-         *     rejections and the run queue.
+         * @description The model use of the user's projects. Admins and auditors also get
+         *     the latency by key and model, the rejections and the run queue.
          */
         get: operations["observability_api_v1_observability_get"];
         put?: never;
@@ -2196,6 +2257,28 @@ export interface paths {
          *     run_finished).
          */
         get: operations["stream_events_api_v1_runs__run_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/nodes/{node_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Node Answers
+         * @description The answers of a node in a run that did not succeed (yet), after
+         *     the answer with the id ``after``. A run that succeeded has them in
+         *     the output of the node.
+         */
+        get: operations["node_answers_api_v1_runs__run_id__nodes__node_id__answers_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3274,6 +3357,16 @@ export interface components {
             /** Suite */
             suite?: string | null;
         };
+        /** Body_check_api_v1_assets_check_post */
+        Body_check_api_v1_assets_check_post: {
+            /** Fields */
+            fields?: string[] | null;
+            /** File */
+            file: string;
+            kind: components["schemas"]["AssetKind"];
+            /** Suite */
+            suite?: string | null;
+        };
         /** Body_create_api_v1_assets_post */
         Body_create_api_v1_assets_post: {
             /**
@@ -3507,6 +3600,28 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** DocumentPieces */
+        DocumentPieces: {
+            /** Pieces */
+            pieces: string[];
+        };
+        /**
+         * DocumentText
+         * @description A part of the text of a document, from the character ``offset`` on.
+         */
+        DocumentText: {
+            /** Characters */
+            characters: number;
+            /** Offset */
+            offset: number;
+            /**
+             * Places
+             * @default []
+             */
+            places: number[];
+            /** Text */
+            text: string;
+        };
         /**
          * EgressChange
          * @description The egress mode and the hosts of remote providers that the gateway
@@ -3527,7 +3642,7 @@ export interface components {
         /**
          * FailedVersion
          * @description The newest version of an agent when its last gate says FAIL and it is
-         *     not a candidate: no other row of the fleet shows it.
+         *     not live, also when it is a candidate.
          */
         FailedVersion: {
             gate: components["schemas"]["GateRunRecord"];
@@ -3537,6 +3652,7 @@ export interface components {
             number: number;
             /** Ref */
             ref: string;
+            stage: components["schemas"]["Stage"];
         };
         /**
          * FieldMapping
@@ -3550,6 +3666,32 @@ export interface components {
             fields: {
                 [key: string]: string;
             };
+        };
+        /**
+         * FileCheck
+         * @description A file that passed the checks of an upload and is not stored yet. A
+         *     dataset has rows, a document has text. Neither: the text of this PDF
+         *     cannot be read now.
+         */
+        FileCheck: {
+            /** Characters */
+            characters?: number | null;
+            /**
+             * Fields
+             * @default []
+             */
+            fields: string[];
+            /** Rows */
+            rows?: number | null;
+            /**
+             * Sample
+             * @default []
+             */
+            sample: {
+                [key: string]: unknown;
+            }[];
+            /** Text */
+            text?: string | null;
         };
         /** FleetEntry */
         FleetEntry: {
@@ -3593,6 +3735,11 @@ export interface components {
             error?: string | null;
             /** Latency S */
             latency_s: number;
+            /**
+             * Load S
+             * @default 0
+             */
+            load_s: number;
             /** Output */
             output: string | null;
             /** Steps */
@@ -3662,6 +3809,8 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string | null;
+            /** Dataset */
+            dataset?: string | null;
             /** Id */
             id: number;
             /**
@@ -4033,9 +4182,15 @@ export interface components {
         /**
          * JudgeAgreement
          * @description A judge counts only when it says the same as a person: at least
-         *     ``LEAST`` answers, and ``SHARE`` of them alike.
+         *     ``LEAST`` answers, ``SHARE`` of them alike, and a ``KAPPA`` that luck does
+         *     not explain. A judge that always says good agrees often when most answers
+         *     are good, but its kappa is 0.
          */
         JudgeAgreement: {
+            /** Good */
+            good?: number | null;
+            /** Missed */
+            missed?: number | null;
             /**
              * Model
              * @default
@@ -4186,6 +4341,11 @@ export interface components {
         };
         /** LatencySummary */
         LatencySummary: {
+            /**
+             * Load S
+             * @default 0
+             */
+            load_s: number;
             /** N */
             n: number;
             /** P50 */
@@ -4530,6 +4690,22 @@ export interface components {
             started_by: string | null;
         };
         /**
+         * NodeAnswer
+         * @description One answer of a node that still works: what the model said to one item.
+         */
+        NodeAnswer: {
+            /** Id */
+            id: number;
+            /** Item Id */
+            item_id: string;
+            /** Rerun */
+            rerun: number;
+            /** Row */
+            row: {
+                [key: string]: unknown;
+            };
+        };
+        /**
          * NodeDescription
          * @description A node type as ``GET /api/v1/nodes`` gives it: the spec and the JSON
          *     Schema of its config, for the palette and the config form.
@@ -4675,15 +4851,25 @@ export interface components {
          * @enum {string}
          */
         NoteTarget: "agent" | "version" | "gate" | "dataset_version" | "suite";
-        /** ObservabilityReport */
+        /**
+         * ObservabilityReport
+         * @description Platform admins and auditors read the whole platform. Another user
+         *     reads the use of the projects that they can open, and nothing of others.
+         */
         ObservabilityReport: {
+            /** Days */
+            days: number;
+            /** Platform */
+            platform: boolean;
+            /** Projects */
+            projects: components["schemas"]["ProjectUse"][];
             /** Reachable */
             reachable: boolean;
             /** Rejections */
             rejections: components["schemas"]["Rejection"][];
             /** Rows */
             rows: components["schemas"]["LatencyRow"][];
-            runs: components["schemas"]["RunCounts"];
+            runs: components["schemas"]["RunCounts"] | null;
             totals: components["schemas"]["GatewayTotals"] | null;
             /**
              * Window
@@ -5000,6 +5186,29 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * PieceQuestion
+         * @description A question to the document search, with the settings of an agent.
+         */
+        PieceQuestion: {
+            /**
+             * Chunk Overlap
+             * @default 30
+             */
+            chunk_overlap: number;
+            /**
+             * Chunk Size
+             * @default 300
+             */
+            chunk_size: number;
+            /** Question */
+            question: string;
+            /**
+             * Top K
+             * @default 2
+             */
+            top_k: number;
+        };
         /** Port */
         Port: {
             /**
@@ -5230,6 +5439,18 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /**
+         * ProjectUse
+         * @description The model use of one project in the last days.
+         */
+        ProjectUse: {
+            /** Project */
+            project: string;
+            /** Requests */
+            requests: number;
+            /** Tokens */
+            tokens: number;
+        };
         /** PromptCreate */
         PromptCreate: {
             /**
@@ -5272,6 +5493,8 @@ export interface components {
             name: string;
             /** Project */
             project: string;
+            /** Uses */
+            uses?: components["schemas"]["PromptUse"][];
             /** Versions */
             versions: number;
         };
@@ -5329,6 +5552,8 @@ export interface components {
             name: string;
             /** Project */
             project: string;
+            /** Uses */
+            uses?: components["schemas"]["PromptUse"][];
             /** Versions */
             versions: number;
         };
@@ -5366,6 +5591,17 @@ export interface components {
             /** Template */
             template: string;
         };
+        /**
+         * PromptUse
+         * @description An agent version with a prompt text, and its last gate result.
+         */
+        PromptUse: {
+            /** Ref */
+            ref: string;
+            stage: components["schemas"]["Stage"];
+            /** Verdict */
+            verdict: string | null;
+        };
         /** PromptVersionCreated */
         PromptVersionCreated: {
             /** Content Hash */
@@ -5391,6 +5627,8 @@ export interface components {
             template: string;
             /** Used By */
             used_by?: string[];
+            /** Uses */
+            uses?: components["schemas"]["PromptUse"][];
             /** Variables */
             variables: string[];
         };
@@ -5417,6 +5655,8 @@ export interface components {
             template: string;
             /** Used By */
             used_by?: string[];
+            /** Uses */
+            uses?: components["schemas"]["PromptUse"][];
             /** Variables */
             variables: string[];
         };
@@ -6015,6 +6255,11 @@ export interface components {
              * @default 0
              */
             latency_s: number;
+            /**
+             * Load S
+             * @default 0
+             */
+            load_s: number;
             /** Model */
             model?: string | null;
             /** Name */
@@ -6298,6 +6543,11 @@ export interface components {
             completion_tokens?: number | null;
             /** Latency S */
             latency_s: number;
+            /**
+             * Load S
+             * @default 0
+             */
+            load_s: number;
             /** Model */
             model: string;
             /** Output */
@@ -8165,6 +8415,41 @@ export interface operations {
             };
         };
     };
+    check_api_v1_assets_check_post: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_check_api_v1_assets_check_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_asset_api_v1_assets__asset_id__get: {
         parameters: {
             query?: never;
@@ -8368,6 +8653,42 @@ export interface operations {
             };
         };
     };
+    pieces_api_v1_assets__asset_id__versions__number__pieces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PieceQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPieces"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     rows_api_v1_assets__asset_id__versions__number__rows_get: {
         parameters: {
             query?: {
@@ -8390,6 +8711,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetRows"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    text_api_v1_assets__asset_id__versions__number__text_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+                find?: string;
+            };
+            header?: never;
+            path: {
+                asset_id: number;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentText"];
                 };
             };
             /** @description Validation Error */
@@ -11035,6 +11392,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    node_answers_api_v1_runs__run_id__nodes__node_id__answers_get: {
+        parameters: {
+            query?: {
+                after?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeAnswer"][];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -9,6 +9,7 @@ import { useAccess } from '../auth/session';
 import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Button, Card, CardHeader, ErrorState, Mono, SelectField, Spinner, Table, Td, Th, useToast, VerdictBadge } from '../components/ui';
 import { formatDate } from '../lib/format';
 import { cn } from '../lib/utils';
+import { AssetOptions } from '../data/AssetOptions';
 import { t } from '../i18n';
 
 /**
@@ -62,7 +63,7 @@ export function AgentDatasetsCard({ agent }: { agent: Agent }) {
               <tr key={use.sha256} className="hover:bg-raised/50">
                 <Td>
                   {use.asset_id !== null && use.asset_id !== undefined ? (
-                    <Link to={`/datasets?tab=dataset&id=${use.asset_id}&v=${use.number}`} className="text-ink hover:text-link">
+                    <Link to={`/datasets/${use.asset_id}?v=${use.number}`} className="text-ink hover:text-link">
                       <Mono>{use.label}</Mono>
                     </Link>
                   ) : (
@@ -93,7 +94,7 @@ export function AgentDatasetsCard({ agent }: { agent: Agent }) {
           </tbody>
         </Table>
       )}
-      {canEdit && settings && <ChooseQuestions agent={agent} settings={settings} rows={current ? `/datasets?tab=dataset&id=${current.asset_id}&v=${current.number}#rows` : null} />}
+      {canEdit && settings && <ChooseQuestions agent={agent} settings={settings} rows={current ? `/datasets/${current.asset_id}?v=${current.number}` : null} />}
     </Card>
   );
 }
@@ -128,12 +129,8 @@ function ChooseQuestions({ agent, settings, rows }: { agent: Agent; settings: Ga
       {others.length > 0 && (
         <>
           <div className="w-72">
-            <SelectField label={questions.none ? t('Questions of this agent') : t('Ask another dataset')} value={name} onChange={(event) => setPicked(event.target.value)}>
-              {others.map((asset) => (
-                <option key={asset.id} value={asset.name}>
-                  {t('{0} · {1} rows', asset.name, asset.latest?.rows ?? 0)}
-                </option>
-              ))}
+            <SelectField search label={questions.none ? t('Questions of this agent') : t('Ask another dataset')} value={name} onChange={(event) => setPicked(event.target.value)}>
+              <AssetOptions assets={others} keyOf={(asset) => asset.name} />
             </SelectField>
           </div>
           <Button type="submit" variant={questions.none ? 'primary' : 'secondary'} busy={save.isPending}>
@@ -141,7 +138,7 @@ function ChooseQuestions({ agent, settings, rows }: { agent: Agent; settings: Ga
           </Button>
         </>
       )}
-      <Link to={`/datasets?tab=dataset&for=${agent.project}/${agent.slug}#upload`} className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS[questions.none && others.length === 0 ? 'primary' : 'secondary'])}>
+      <Link to={`/datasets/new?for=${agent.project}/${agent.slug}`} className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS[questions.none && others.length === 0 ? 'primary' : 'secondary'])}>
         {t('Upload a file')}
       </Link>
     </form>

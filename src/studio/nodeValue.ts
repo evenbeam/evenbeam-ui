@@ -12,6 +12,8 @@ export function nodeValue(type: string, config: Record<string, unknown>): string
       return text(config.alias ?? config.model) || t('choose a model');
     case 'prompt_template':
       return named() || text(config.template) || t('choose a prompt');
+    case 'agent_flow':
+      return ((config.flow as { steps?: { name: string }[] } | undefined)?.steps ?? []).map((step) => step.name).join(' → ');
     case 'generate':
       return Number(config.reruns ?? 1) > 1 ? t('asks {0} times', text(config.reruns)) : t('asks once');
     case 'gate': {

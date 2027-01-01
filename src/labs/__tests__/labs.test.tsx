@@ -96,7 +96,7 @@ describe('prompt lab', () => {
       .on('GET', '/api/v1/prompts', 200, [PROMPT])
       .on('GET', '/api/v1/prompts/7', 200, { ...PROMPT, history: [version(2, 'B {context} {question}'), version(1, 'A {context} {question}')] })
       .on('GET', '/api/v1/labs/prompt/leaderboard', 200, [])
-      .on('GET', '/api/v1/assets', 200, [{ id: 3, project: 'support', kind: 'dataset', name: 'golden', description: '', created_at: '', latest: { number: 1 }, versions: 1 }])
+      .on('GET', '/api/v1/assets', 200, [{ id: 3, project: 'support', kind: 'dataset', name: 'golden', description: '', created_at: '', latest: { number: 1, created_at: '2026-12-08T10:00:00Z' }, versions: 1 }])
       .on('GET', '/api/v1/assets/3/versions/1/rows', 200, { total: 2, rows: [{ context: 'c', question: 'q', label: 'x' }, { question: 'no context' }] });
   }
 
@@ -221,7 +221,7 @@ describe('memory lab', () => {
 
   it('adds turns marked wrong to a dataset as a new version', async () => {
     const writer = { ...ME, permissions: { support: [...ME.permissions.support, 'asset.write', 'lab.use'] } };
-    const golden = { id: 4, project: 'personal', kind: 'dataset', name: 'memory-golden', description: '', created_at: '', latest: { number: 2 }, versions: 2 };
+    const golden = { id: 4, project: 'personal', kind: 'dataset', name: 'memory-golden', description: '', created_at: '', latest: { number: 2, created_at: '2026-12-08T10:00:00Z' }, versions: 2 };
     const fetch = stub()
       .on('GET', '/api/v1/me', 200, writer)
       .on('GET', '/api/v1/assets', 200, [golden])
@@ -233,7 +233,7 @@ describe('memory lab', () => {
     await userEvent.type(screen.getByLabelText('Message'), 'My name is Elif and I live in Izmir.');
     await userEvent.click(screen.getByRole('button', { name: /Send/ }));
     await userEvent.click(await screen.findByRole('button', { name: /Wrong/ }));
-    await userEvent.selectOptions(await screen.findByLabelText('Dataset'), 'memory-golden · v2');
+    await userEvent.selectOptions(await screen.findByLabelText('Dataset'), 'memory-golden');
     await userEvent.click(screen.getByRole('button', { name: /Add to golden set/ }));
 
     expect(await screen.findByText('Version 3 saved: 5 rows.')).toBeInTheDocument();
@@ -317,7 +317,7 @@ describe('rag lab', () => {
   });
 
   it('loads a saved corpus version through the lab text extraction', async () => {
-    const corpus = { id: 9, project: 'personal', kind: 'corpus', name: 'policy', description: '', created_at: '', latest: { number: 1 }, versions: 1 };
+    const corpus = { id: 9, project: 'personal', kind: 'corpus', name: 'policy', description: '', created_at: '', latest: { number: 1, created_at: '2026-12-08T10:00:00Z' }, versions: 1 };
     const version = { id: 1, number: 1, sha256: 'ab12cd34ef567890' + '0'.repeat(48), media_type: 'txt', size_bytes: 20, rows: null, fields: [], note: '', created_by: null, created_at: '', used_by: [] };
     const fetch = stub()
       .on('GET', '/api/v1/assets', 200, [corpus])

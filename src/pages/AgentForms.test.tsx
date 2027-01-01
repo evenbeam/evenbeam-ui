@@ -39,7 +39,9 @@ describe('register an agent', () => {
     fetch.install();
     renderRoutes(routes, '/agents');
 
-    await userEvent.type(await screen.findByLabelText('Agent slug'), 'refund-bot');
+    await userEvent.click(await screen.findByRole('button', { name: /New agent/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Next/ }));
+    await userEvent.type(screen.getByLabelText('Agent name'), 'refund-bot');
     await userEvent.click(screen.getByRole('button', { name: /Register/ }));
 
     expect(await screen.findByText('Next step: create the first version below.')).toBeInTheDocument();
@@ -51,7 +53,7 @@ describe('register an agent', () => {
     stub(ME).on('GET', '/api/v1/agents', 200, []).install();
     renderRoutes(routes, '/agents');
     expect(await screen.findByText(/Ask a lead of the team/)).toBeInTheDocument();
-    expect(screen.queryByText('Register an agent')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /New agent/ })).not.toBeInTheDocument();
   });
 });
 
@@ -64,12 +66,14 @@ describe('new version', () => {
     fetch.install();
     renderRoutes(routes, '/agents/support/refund-bot');
 
-    const create = await screen.findByRole('button', { name: /Create version/ });
-    expect(create).toBeDisabled();
     await screen.findAllByRole('option', { name: 'llama3.2:3b' });
+    const next = screen.getByRole('button', { name: /Next/ });
+    expect(next).toBeDisabled();
     await userEvent.selectOptions(screen.getByLabelText('Model'), 'llama3.2:3b');
+    await userEvent.click(next);
     await userEvent.type(screen.getByLabelText('System prompt'), 'Answer yes or no.');
-    await userEvent.click(create);
+    await userEvent.click(screen.getByRole('button', { name: /Next/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Create version/ }));
 
     expect(await screen.findByText('support/refund-bot@v1 created.')).toBeInTheDocument();
     const post = fetch.requests.find((request) => request.method === 'POST')!;

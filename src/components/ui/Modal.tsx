@@ -17,7 +17,10 @@ export function Modal({ title, onClose, children, wide = false, size, bare = fal
     const before = document.activeElement as HTMLElement | null;
     const first = box.current?.querySelector<HTMLElement>('input, select, textarea, button:not([data-close])');
     (first ?? box.current)?.focus();
-    const escape = (event: KeyboardEvent) => event.key === 'Escape' && closeRef.current();
+    const escape = (event: KeyboardEvent) => {
+      // A window can open another one: Escape closes only the one on top.
+      if (event.key === 'Escape' && [...document.querySelectorAll('[role=dialog]')].at(-1) === box.current) closeRef.current();
+    };
     document.addEventListener('keydown', escape);
     return () => {
       document.removeEventListener('keydown', escape);

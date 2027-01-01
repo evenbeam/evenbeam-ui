@@ -5,6 +5,7 @@ import { useAsset, useAssets, useGateSettings, useSaveGateSettings, useSuite, us
 import type { Agent, GateSettingsView } from '../api/types';
 import { useAccess } from '../auth/session';
 import { Button, Card, CardHeader, ErrorState, Mono, SelectField, Spinner, TextField, useToast } from '../components/ui';
+import { AssetOptions } from '../data/AssetOptions';
 import { t } from '../i18n';
 
 const RATES = ['json_valid', 'schema_valid', 'enum_valid', 'match', 'determinism', 'security_recall', 'finding_precision'] as const;
@@ -89,6 +90,7 @@ function GateSettingsForm({ agent, view }: { agent: Agent; view: GateSettingsVie
             ))}
           </SelectField>
           <SelectField
+            search
             label={t('Dataset')}
             value={assetId ?? (versionId || follow ? 'keep' : 'none')}
             disabled={!canEdit}
@@ -103,11 +105,7 @@ function GateSettingsForm({ agent, view }: { agent: Agent; view: GateSettingsVie
           >
             {(versionId !== null || follow !== null) && assetId === null && <option value="keep">{view && OwnQuestions.nameOf(view)} {t('(current)')}</option>}
             <option value="none">{t('(no questions yet)')}</option>
-            {(datasets.data ?? []).map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
+            <AssetOptions assets={datasets.data ?? []} />
           </SelectField>
           {asset.data && (
             <SelectField

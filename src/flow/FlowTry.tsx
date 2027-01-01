@@ -28,7 +28,7 @@ export function FlowTry({ inputs, fields, onField, onTry, busy, blocked, error, 
   const empty = inputs.some((name) => !fields[name]?.trim());
   return (
     <Card aria-label={t('Try')} className="overflow-hidden">
-      <CardHeader title={t('What each step gave')} note={answer && t('total {0}', formatSeconds(answer.latency_s))} />
+      <CardHeader title={t('What each step gave')} note={answer && [t('total {0}', formatSeconds(answer.latency_s)), answer.load_s && t('+ {0} model load', formatSeconds(answer.load_s))].filter(Boolean).join(' · ')} />
       <form onSubmit={submit} className="flex flex-col gap-3 border-t border-line p-[18px]">
         {inputs.map((name) => (
           <TextField key={name} label={name} value={fields[name] ?? ''} onChange={(event) => onField(name, event.target.value)} />

@@ -2,7 +2,7 @@ import { History, Save } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useSavedWorkflow, useSavedWorkflows } from '../api/queries';
-import { Button, Spinner } from '../components/ui';
+import { Button, Pager, SearchBox, Select, Spinner } from '../components/ui';
 import { ArchiveButton } from '../archive/ArchiveButton';
 import { EditDescription } from '../edit/details';
 import { useCanWrite } from '../projects/ProjectContext';
@@ -21,15 +21,32 @@ export interface SavedRef {
   latest?: number;
 }
 
+const PAGE = 8;
+
 /** The saved workflows; a click opens the latest version. */
 export function SavedList({ onOpen }: { onOpen: (id: number, number: number) => void }) {
   const workflows = useSavedWorkflows();
   const canArchive = useCanWrite('run.create');
+  const [search, setSearch] = useState('');
+  const [offset, setOffset] = useState(0);
   if (workflows.isPending) return <Spinner />;
   if (!workflows.data?.length) return <p className="p-3 text-sm text-ink-muted">{t('No saved workflows yet. Click Save to keep this one.')}</p>;
+  const wanted = search.trim().toLowerCase();
+  const found = workflows.data.filter((workflow) => `${workflow.name} ${workflow.description}`.toLowerCase().includes(wanted));
   return (
-    <ul>
-      {workflows.data.map((workflow) => (
+    <div className="flex flex-col gap-2">
+      {workflows.data.length > PAGE && (
+        <SearchBox
+          label={t('Find a workflow')}
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setOffset(0);
+          }}
+        />
+      )}
+      <ul>
+      {found.slice(offset, offset + PAGE).map((workflow) => (
         <li key={workflow.id} className="flex items-center">
           <button type="button" className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-raised" onClick={() => onOpen(workflow.id, workflow.latest.number)}>
             <span className="font-mono text-ink" title={workflow.description || undefined}>{workflow.name}</span>
@@ -40,7 +57,10 @@ export function SavedList({ onOpen }: { onOpen: (id: number, number: number) => 
           {canArchive && <ArchiveButton small thing={{ kind: 'workflow', key: String(workflow.id) }} name={workflow.name} />}
         </li>
       ))}
-    </ul>
+      </ul>
+      {found.length === 0 && <p className="px-3 text-sm text-ink-muted">{t('Nothing fits this search.')}</p>}
+      <Pager offset={offset} limit={PAGE} total={found.length} onChange={setOffset} />
+    </div>
   );
 }
 
@@ -49,7 +69,8 @@ export function VersionSwitch({ saved, onOpen }: { saved: SavedRef; onOpen: (id:
   const detail = useSavedWorkflow(saved.id);
   return (
     <span className="flex items-center gap-2 text-xs text-ink-muted">
-      <select
+      <Select
+        label={t('Workflow version')}
         aria-label={t('Workflow version')}
         value={saved.number}
         onChange={(event) => onOpen(saved.id, Number(event.target.value))}
@@ -61,7 +82,7 @@ export function VersionSwitch({ saved, onOpen }: { saved: SavedRef; onOpen: (id:
             {version.note ? ` · ${version.note}` : ''}
           </option>
         ))}
-      </select>
+      </Select>
       <Link to={`/runs?workflow=${saved.id}`} className="inline-flex items-center gap-1 hover:text-ink">
         <History aria-hidden className="size-3.5" /> {t('Runs')}
       </Link>

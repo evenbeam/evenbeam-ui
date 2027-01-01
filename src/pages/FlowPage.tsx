@@ -33,9 +33,11 @@ interface Kept {
   /** The address that the steps came from. */
   source: string | null;
   fields: Record<string, string>;
+  /** The gate run that opened the page: the test board shows it. */
+  run?: string | null;
 }
 
-const EMPTY: Kept = { name: 'flow', steps: FlowDraft.blank().steps, saved: null, workflow: null, agent: null, source: null, fields: {} };
+const EMPTY: Kept = { name: 'flow', steps: FlowDraft.blank().steps, saved: null, workflow: null, agent: null, source: null, fields: {}, run: null };
 
 /** The Studio of one agent: its steps from the question to the answer (canvas: Main). */
 export function FlowPage() {
@@ -74,6 +76,8 @@ function FlowBoard() {
     if (agentProject && chosenProject !== agentProject) select(agentProject);
   }, [agentProject, chosenProject, select]);
   const shown = useRef(kept.source);
+  const keep = useRef(change);
+  keep.current = change;
   shown.current = kept.source;
   // The agent went on while the page kept an older version.
   const own = useVersions(project?.slug ?? '', kept.agent ?? '');
@@ -123,12 +127,14 @@ function FlowBoard() {
     const number = Number(params.get('v'));
     const version = versions.data.find((item) => item.number === number) ?? [...versions.data].sort((a, b) => b.number - a.number)[0];
     // This version is on the page already, maybe with changes that nobody saved.
+    const run = params.get('run');
     if (shown.current === version.ref) {
+      if (run) keep.current({ run });
       setParams({}, { replace: true });
       return;
     }
     const { steps } = FlowDraft.ofSpec(version.spec);
-    load.current({ name: agentSlug, steps, saved: steps, agent: agentSlug, source: version.ref });
+    load.current({ name: agentSlug, steps, saved: steps, agent: agentSlug, source: version.ref, run });
   }, [agentSlug, agentProject, project?.slug, versions.data, params, setParams]);
   useEffect(() => {
     const version = workflowVersion.data;
@@ -161,7 +167,7 @@ function FlowBoard() {
   if (!project || !canBuild) {
     return (
       <Page>
-        <StudioTabs version={kept.agent ? kept.source : null} />
+        <StudioTabs version={kept.agent ? kept.source : null} run={kept.run} />
         <Card>
           <EmptyState title={t('You cannot build agents in this project.')}>{t('Choose a project where you are an engineer or a lead.')}</EmptyState>
         </Card>
@@ -188,7 +194,7 @@ function FlowBoard() {
   const error = versions.error ?? workflowVersion.error;
   return (
     <Page>
-      <StudioTabs version={kept.agent ? kept.source : null} />
+      <StudioTabs version={kept.agent ? kept.source : null} run={kept.run} />
       <header className="flex flex-wrap items-end gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
           <nav aria-label={t('Path')} className="text-[13px] text-ink-muted">

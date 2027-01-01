@@ -21,21 +21,24 @@ export function OperateTabs() {
   return <LinkTabs label={t('Operate pages')} items={items.filter((item) => item.shown).map(({ label, to }) => ({ label, to, active: pathname === to }))} />;
 }
 
-/** Datasets, prompts and the rows from production. */
+/** What the agents of a project work with, and the archive. */
 export function DataTabs() {
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
   const datasets = useAssets('dataset');
+  const documents = useAssets('corpus');
   const prompts = usePrompts();
-  const imports = pathname === '/datasets' && new URLSearchParams(search).get('tab') === 'imports';
+  const items = [
+    { label: t('Datasets'), to: '/datasets', count: datasets.data?.length },
+    { label: t('Prompts'), to: '/prompts', count: prompts.data?.length },
+    { label: t('Documents'), to: '/documents', count: documents.data?.length },
+    { label: t('From production'), to: '/imports' },
+  ];
+  const archive = { label: t('Archive'), to: '/archive', active: pathname === '/archive' };
   return (
-    <LinkTabs
-      label={t('Data pages')}
-      items={[
-        { label: t('Datasets'), to: '/datasets', active: pathname === '/datasets' && !imports, count: datasets.data?.length },
-        { label: t('Prompts'), to: '/prompts', active: pathname === '/prompts', count: prompts.data?.length },
-        { label: t('From production'), to: '/datasets?tab=imports', active: imports },
-      ]}
-    />
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <LinkTabs label={t('Data pages')} items={items.map((item) => ({ ...item, active: pathname.startsWith(item.to) }))} />
+      <LinkTabs label={t('Put away')} items={[archive]} />
+    </div>
   );
 }
 

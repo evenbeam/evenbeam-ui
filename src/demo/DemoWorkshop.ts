@@ -20,6 +20,7 @@ import type { FlowStep, LiveUse,
 } from '../api/types';
 import { t } from '../i18n';
 import { DemoData } from './data';
+import { DemoDocuments } from './DemoDocuments';
 import { DemoFlow } from './DemoFlow';
 import { DemoModel, type Limits } from './DemoModel';
 import { DemoRefusal, demoSettings, NOT_KEPT } from './DemoSettings';
@@ -63,6 +64,9 @@ export class DemoWorkshop {
     ['GET', /^\/api\/v1\/runs\/([^/]+)$/, (m) => this.runs.get(m[1])?.record() ?? NOT_KEPT],
     ['GET', /^\/api\/v1\/runs\/([^/]+)\/version-spec$/, (m) => this.specOf(m[1])],
     ['POST', /^\/api\/v1\/assets$/, (_, body, url) => this.addAsset(body, url)],
+    ['POST', /^\/api\/v1\/assets\/check$/, (_, body) => DemoDocuments.check(body)],
+    ['GET', /^\/api\/v1\/assets\/\d+\/versions\/\d+\/text$/, (_m, _body, url) => DemoDocuments.text(url)],
+    ['POST', /^\/api\/v1\/assets\/\d+\/versions\/\d+\/pieces$/, (_, body) => DemoDocuments.pieces(body)],
     ['POST', /^\/api\/v1\/assets\/(\d+)\/versions$/, (m, body) => this.upload(Number(m[1]), body)],
     ['POST', /^\/api\/v1\/assets\/(\d+)\/rows$/, (m, body) => this.saveRows(Number(m[1]), body.rows as Body[], text(body.note))],
     ['POST', /^\/api\/v1\/assets\/(\d+)\/rows:append$/, (m, body) => this.saveRows(Number(m[1]), [...DemoData.rows(Number(m[1])), ...(body.rows as Body[])], text(body.note))],
@@ -368,9 +372,9 @@ export class DemoWorkshop {
   }
 
   /** The rows of a dataset file; null for a corpus. */
-  private async read(file: unknown): Promise<Body[] | null | DemoRefusal> {
+  async read(file: unknown): Promise<Body[] | null | DemoRefusal> {
     if (!(file instanceof File)) return [];
-    if (/\.(pdf|txt)$/i.test(file.name)) return null;
+    if (/\.(pdf|txt|docx)$/i.test(file.name)) return null;
     const lines = (await file.text()).split('\n').filter((line) => line.trim());
     const rows: Body[] = [];
     for (const [index, line] of lines.entries()) {

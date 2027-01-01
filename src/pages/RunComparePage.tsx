@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useRunComparison } from '../api/queries';
 import type { RunSummary } from '../api/types';
 import { Card, CardHeader, EmptyState, ErrorState, Mono, PageHeader, Spinner, Table, Td, Th } from '../components/ui';
+import { DiffText } from '../components/DiffText';
 import { Page } from '../layout/AppShell';
 import { formatSeconds } from '../lib/format';
 import { CompareTable } from '../runs/CompareTable';
@@ -69,15 +70,15 @@ export function RunComparePage() {
                 <tbody>
                   {comparison.data.settings.map((diff) => (
                     <tr key={`${diff.node_id}/${diff.field}`}>
-                      <Td>
+                      <Td className="align-top">
                         <Mono>{diff.node_id}</Mono>
                       </Td>
-                      <Td>{diff.field}</Td>
-                      <Td className="max-w-xs truncate font-mono text-xs" title={show(diff.a)}>
-                        {show(diff.a)}
+                      <Td className="align-top">{diff.field}</Td>
+                      <Td className="w-2/5 align-top">
+                        <DiffText side="a" text={show(diff.a)} other={show(diff.b)} />
                       </Td>
-                      <Td className="max-w-xs truncate font-mono text-xs" title={show(diff.b)}>
-                        {show(diff.b)}
+                      <Td className="w-2/5 align-top">
+                        <DiffText side="b" text={show(diff.b)} other={show(diff.a)} />
                       </Td>
                     </tr>
                   ))}

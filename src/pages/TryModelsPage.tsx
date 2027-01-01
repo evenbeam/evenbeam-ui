@@ -206,7 +206,7 @@ function Answer({ model, result, asking, best, onBest }: { model: string; result
     <Card aria-label={model} className={cn(best === model && 'border-primary-500')}>
       <CardHeader
         title={model}
-        note={result && !failed ? [formatSeconds(result.latency_s), result.tokens_per_s && t('{0} tok/s', Math.round(result.tokens_per_s))].filter(Boolean).join(' · ') : undefined}
+        note={result && !failed ? [formatSeconds(result.latency_s), result.load_s && t('+ {0} model load', formatSeconds(result.load_s)), result.tokens_per_s && t('{0} tok/s', Math.round(result.tokens_per_s))].filter(Boolean).join(' · ') : undefined}
         actions={
           onBest &&
           result &&

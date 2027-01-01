@@ -4,17 +4,26 @@ import type { NodeRun } from '../api/types';
 import { Button, IntervalTrack, Modal, Mono, Pager, SearchBox, Segmented, StateChip, Table, Td, Th, useToast } from '../components/ui';
 import { I18n, t } from '../i18n';
 import { formatSeconds } from '../lib/format';
+import { AnswerTable, type AnswerRow } from './AnswerTable';
 import { portColor, type StudioEdge, type StudioNode } from './model';
 import { NodeData, type PortData } from './NodeData';
+import { useNodeAnswers } from './useNodeAnswers';
 
 const PAGE = 20;
 
 /** A window with what a node got before it ran and what it gave after. */
-export function NodeDataWindow({ node, runs, lines, onClose }: { node: StudioNode; runs: NodeRun[]; lines: StudioEdge[]; onClose: () => void }) {
+export function NodeDataWindow({ runId = null, node, runs, lines, onClose }: { runId?: string | null; node: StudioNode; runs: NodeRun[]; lines: StudioEdge[]; onClose: () => void }) {
   const [view, setView] = useState<'table' | 'json'>('table');
   const data = new NodeData(runs, lines);
   const run = runs.find((item) => item.node_id === node.id);
   const { spec, config } = node.data;
+  const questions = data.questions();
+  const working = run?.status === 'running';
+  // A node that asks a model keeps each answer as it comes; its output is there only at the end.
+  const waits = run?.total != null && !run.outputs;
+  const answers = useNodeAnswers(runId, node.id, { working, enabled: waits });
+  const total = run?.total ?? 0;
+  const soFar = waits && answers.data?.length ? answers.data.map((answer) => answer.row as unknown as AnswerRow) : null;
   const settings = Object.fromEntries(Object.entries(config).filter(([, value]) => value !== null && value !== undefined && value !== ''));
   return (
     <Modal
@@ -42,17 +51,26 @@ export function NodeDataWindow({ node, runs, lines, onClose }: { node: StudioNod
       <div className="grid gap-4 lg:grid-cols-2">
         <Side title={t('Input')} note={t('before it ran')}>
           {data.inputs(node.id, spec.inputs).map((item) => (
-            <PortValue key={`${item.port}-${item.from}`} item={item} view={view} />
+            <PortValue key={`${item.port}-${item.from}`} item={item} view={view} questions={questions} />
           ))}
-          {spec.inputs.length === 0 && <PortValue item={{ port: t('Settings'), type: 'settings', from: '', value: settings }} view={view} />}
+          {spec.inputs.length === 0 && <PortValue item={{ port: t('Settings'), type: 'settings', from: '', value: settings }} view={view} questions={questions} />}
         </Side>
-        <Side title={t('Output')} note={t('after it ran')}>
-          {run?.error_message ? (
+        <Side title={t('Output')} note={working ? t('as it comes') : t('after it ran')}>
+          {run?.error_message && (
             <p role="alert" className="rounded-xl border border-fail-bar px-3 py-2.5 text-[13px] break-words text-fail">
               {run.error_message}
             </p>
+          )}
+          {soFar ? (
+            <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-line bg-pop p-3">
+              <p role="status" className="flex items-center gap-2 text-[13px] font-semibold text-strong">
+                {working && <span aria-hidden className="size-2 animate-pulse rounded-full bg-primary-500" />}
+                {t('{0} of {1} answers', soFar.length, total)}
+              </p>
+              {view === 'json' ? <pre className="max-h-96 overflow-auto rounded-lg bg-canvas p-2.5 font-mono text-[11px] leading-relaxed text-ink-soft">{JSON.stringify(soFar, null, 2)}</pre> : <AnswerTable rows={soFar} questions={questions} live={working} />}
+            </div>
           ) : (
-            data.outputs(node.id, spec.outputs).map((item) => <PortValue key={item.port} item={item} view={view} />)
+            !run?.error_message && data.outputs(node.id, spec.outputs).map((item) => <PortValue key={item.port} item={item} view={view} questions={questions} />)
           )}
         </Side>
       </div>
@@ -72,7 +90,7 @@ function Side({ title, note, children }: { title: string; note: string; children
   );
 }
 
-function PortValue({ item, view }: { item: PortData; view: 'table' | 'json' }) {
+function PortValue({ item, view, questions }: { item: PortData; view: 'table' | 'json'; questions: Map<string, string> }) {
   const toast = useToast();
   const json = JSON.stringify(item.value, null, 2);
   return (
@@ -93,13 +111,15 @@ function PortValue({ item, view }: { item: PortData; view: 'table' | 'json' }) {
       ) : view === 'json' ? (
         <pre className="max-h-96 overflow-auto rounded-lg bg-canvas p-2.5 font-mono text-[11px] leading-relaxed text-ink-soft">{json}</pre>
       ) : (
-        <Value value={item.value} />
+        <Value value={item.value} questions={questions} />
       )}
     </div>
   );
 }
 
-function Value({ value }: { value: unknown }) {
+function Value({ value, questions }: { value: unknown; questions: Map<string, string> }) {
+  const answers = NodeData.answers(value);
+  if (answers) return <AnswerTable rows={answers} questions={questions} />;
   const table = NodeData.table(value);
   if (table) return <Rows {...table} />;
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return <Text>{NodeData.text(value)}</Text>;

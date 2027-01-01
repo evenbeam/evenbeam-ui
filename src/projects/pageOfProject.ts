@@ -4,7 +4,7 @@
  * of that kind opens.
  */
 export class PageOfProject {
-  private static readonly LISTS = ['agents', 'datasets', 'prompts', 'suites', 'runs', 'gates', 'imports'];
+  private static readonly LISTS = ['agents', 'datasets', 'documents', 'prompts', 'suites', 'runs', 'gates', 'imports'];
 
   /** Pages that show nothing of the project. */
   private static readonly FREE = ['projects', 'profile', 'help', 'access', 'teams', 'audit', 'providers', 'settings'];

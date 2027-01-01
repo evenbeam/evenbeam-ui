@@ -10,13 +10,12 @@ import { FlowDraft } from './FlowDraft';
 interface FlowCardsProps {
   flow: FlowDraft;
   project: string;
-  /** Without these the flow is read only. */
-  selected?: number;
-  onSelect?: (index: number) => void;
-  onInsert?: (index: number, kind: FlowStep['kind']) => void;
+  selected: number;
+  onSelect: (index: number) => void;
+  onInsert: (index: number, kind: FlowStep['kind']) => void;
 }
 
-/** The steps from the question to the answer, left to right. */
+/** The steps from the question to the answer, left to right, to choose and to add. ``FlowGraph`` draws them read only. */
 export function FlowCards({ flow, project, selected, onSelect, onInsert }: FlowCardsProps) {
   const inputs = flow.inputs();
   return (
@@ -31,19 +30,13 @@ export function FlowCards({ flow, project, selected, onSelect, onInsert }: FlowC
       </li>
       {flow.steps.map((step, index) => (
         <Fragment key={index}>
-          <li aria-hidden={onInsert ? undefined : true} className="grid shrink-0 place-items-center">
-            {onInsert && flow.steps.length < FlowDraft.MOST_STEPS ? <Insert at={index} onInsert={onInsert} /> : <ArrowRight className="size-5 rotate-90 text-primary-500 lg:rotate-0" />}
+          <li className="grid shrink-0 place-items-center">
+            {flow.steps.length < FlowDraft.MOST_STEPS ? <Insert at={index} onInsert={onInsert} /> : <ArrowRight className="size-5 rotate-90 text-primary-500 lg:rotate-0" />}
           </li>
           <li className="min-w-0 lg:min-w-48 lg:flex-1">
-            {onSelect ? (
-              <button type="button" aria-pressed={selected === index} onClick={() => onSelect(index)} className={cn(CARD, 'w-full cursor-pointer text-left hover:border-primary-500', selected === index && 'border-primary-500')}>
-                <StepBody step={step} project={project} />
-              </button>
-            ) : (
-              <div className={CARD}>
-                <StepBody step={step} project={project} />
-              </div>
-            )}
+            <button type="button" aria-pressed={selected === index} onClick={() => onSelect(index)} className={cn(CARD, 'w-full cursor-pointer text-left hover:border-primary-500', selected === index && 'border-primary-500')}>
+              <StepBody step={step} project={project} />
+            </button>
           </li>
         </Fragment>
       ))}
@@ -89,7 +82,7 @@ function Output({ names }: { names: string[] }) {
 }
 
 /** The arrow between two steps, and the way to put one there. */
-function Insert({ at, onInsert }: { at: number; onInsert: NonNullable<FlowCardsProps['onInsert']> }) {
+function Insert({ at, onInsert }: { at: number; onInsert: FlowCardsProps['onInsert'] }) {
   const [open, setOpen] = useState(false);
   const pick = (kind: FlowStep['kind']) => () => {
     setOpen(false);
@@ -97,10 +90,17 @@ function Insert({ at, onInsert }: { at: number; onInsert: NonNullable<FlowCardsP
   };
   if (!open) {
     return (
-      <button type="button" aria-label={t('Add a step here')} title={t('Add a step here')} onClick={() => setOpen(true)} className="group grid size-9 cursor-pointer place-items-center rounded-full text-primary-500 hover:bg-raised">
-        <ArrowRight aria-hidden className="size-5 rotate-90 group-hover:hidden lg:rotate-0" />
-        <Plus aria-hidden className="hidden size-5 group-hover:block" />
-      </button>
+      <span className="flex flex-col items-center gap-1.5">
+        <button
+          type="button"
+          title={t('Add a step here')}
+          onClick={() => setOpen(true)}
+          className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-primary-500 bg-surface px-3 text-[13px] font-semibold whitespace-nowrap text-link transition-colors hover:border-solid hover:bg-raised"
+        >
+          <Plus aria-hidden className="size-4" /> {t('Add step')}
+        </button>
+        <ArrowRight aria-hidden className="size-5 rotate-90 text-primary-500 lg:rotate-0" />
+      </span>
     );
   }
   return (

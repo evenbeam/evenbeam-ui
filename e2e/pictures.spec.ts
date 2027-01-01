@@ -19,6 +19,9 @@ const PAGES: [string, string][] = [
   ['flow', '/studio/flow'],
   ['studio', '/studio'],
   ['datasets', '/datasets'],
+  ['documents', '/documents'],
+  ['prompts', '/prompts'],
+  ['archive', '/archive'],
   ['providers', '/providers'],
   ['labs', '/operate/labs'],
   ['settings', '/settings'],
@@ -45,7 +48,7 @@ async function settle(page: Page): Promise<void> {
 /** An agent that searches its documents and answers one question. */
 async function fillFlow(page: Page): Promise<void> {
   await new DemoSession(page).selectModel('llama3.2:3b');
-  await page.getByRole('button', { name: 'Add a step here' }).first().click();
+  await page.getByRole('button', { name: 'Add step' }).first().click();
   await page.getByRole('group', { name: 'Add a step here' }).getByRole('button', { name: 'Document search' }).click();
   await page.getByLabel('Documents').selectOption({ index: 1 });
   await page.waitForTimeout(800);

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { fetchAssetFile, useAsset, useAssets } from '../api/queries';
 import { SelectField } from '../components/ui';
+import { AssetOptions } from '../data/AssetOptions';
 import { t } from '../i18n';
 
 /**
@@ -22,13 +23,9 @@ export function CorpusPicker({ onPick }: { onPick: (file: File, label: string) =
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <SelectField label={t('Saved corpus')} value={id ?? ''} onChange={(event) => setId(event.target.value ? Number(event.target.value) : null)}>
+      <SelectField search label={t('Saved corpus')} value={id ?? ''} onChange={(event) => setId(event.target.value ? Number(event.target.value) : null)}>
         <option value="">{t('None')}</option>
-        {corpora.data.map((asset) => (
-          <option key={asset.id} value={asset.id}>
-            {asset.name}
-          </option>
-        ))}
+        <AssetOptions assets={corpora.data} />
       </SelectField>
       {detail.data && (
         <SelectField label={t('Corpus version')} defaultValue="" onChange={(event) => event.target.value && void pick(Number(event.target.value))}>

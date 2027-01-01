@@ -1,13 +1,11 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AppShell } from '../layout/AppShell';
 import { ME } from '../test/fixtures';
 import { FetchStub, renderRoutes } from '../test/render';
-import { DatasetsPage } from './DatasetsPage';
 import { FleetPage } from './FleetPage';
 import { HelpPage } from './HelpPage';
 import { ObservabilityPage } from './ObservabilityPage';
-import { PromptsPage } from './PromptsPage';
 
 const STATUS = { executor: 'inline', gateway: { reachable: true, egress_mode: 'local-only', providers: [] }, runs: { waiting: 0, running: 0 } };
 
@@ -15,8 +13,6 @@ const routes = [
   {
     element: <AppShell />,
     children: [
-      { path: '/datasets', element: <DatasetsPage /> },
-      { path: '/prompts', element: <PromptsPage /> },
       { path: '/observability', element: <ObservabilityPage /> },
       { path: '/fleet', element: <FleetPage /> },
       { path: '/help/:topic', element: <HelpPage /> },
@@ -28,161 +24,13 @@ function stub(): FetchStub {
   return new FetchStub().on('GET', '/api/v1/me', 200, ME).on('GET', '/api/v1/system/status', 200, STATUS);
 }
 
-const WRITER = { ...ME, permissions: { support: [...ME.permissions.support, 'asset.write'] } };
-const SHA1 = 'a1'.repeat(32);
-const SHA2 = 'b2'.repeat(32);
-const VERSION_1 = {
-  id: 11,
-  number: 1,
-  sha256: SHA1,
-  media_type: 'jsonl',
-  size_bytes: 80,
-  rows: 2,
-  fields: ['question', 'label'],
-  note: '',
-  created_by: 'lead',
-  created_at: '2026-12-08T10:00:00Z',
-  used_by: ['support/refund-bot'],
-};
-const GOLDEN = { id: 3, project: 'personal', kind: 'dataset', name: 'refund-golden', description: '', created_at: '2026-12-08T10:00:00Z', latest: VERSION_1, versions: 1 };
-
-describe('datasets', () => {
-  it('edits rows of a version and saves them as a new version', async () => {
-    const fetch = new FetchStub()
-      .on('GET', '/api/v1/me', 200, WRITER)
-      .on('GET', '/api/v1/system/status', 200, STATUS)
-      .on('GET', '/api/v1/suites', 200, ['chat'])
-      .on('GET', '/api/v1/assets', 200, [GOLDEN])
-      .on('GET', '/api/v1/assets/3', 200, { ...GOLDEN, history: [VERSION_1] })
-      .on('GET', '/api/v1/assets/3/versions/1/rows', 200, {
-        number: 1,
-        total: 2,
-        offset: 0,
-        rows: [
-          { question: 'Refund after 10 days?', label: 'yes' },
-          { question: 'Refund after 90 days?', label: 'yes' },
-        ],
-      })
-      .on('POST', '/api/v1/assets/3/rows', 201, { ...VERSION_1, id: 12, number: 2, sha256: SHA2, rows: 1, note: 'drop a wrong row', used_by: [], created: true });
-    fetch.install();
-    renderRoutes(routes, '/datasets');
-
-    expect(await screen.findByText(/gates of support\/refund-bot/)).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete row 2' }));
-    await userEvent.type(screen.getByLabelText('Note'), 'drop a wrong row');
-    await userEvent.click(screen.getByRole('button', { name: /Save as new version/ }));
-
-    expect(await screen.findByText('Version 2 saved.')).toBeInTheDocument();
-    const request = fetch.requests.find((item) => item.method === 'POST')!;
-    expect(await request.clone().json()).toEqual({ rows: [{ question: 'Refund after 10 days?', label: 'yes' }], note: 'drop a wrong row', known_version: 1 });
-  });
-
-  it('refuses a row that is not a JSON object before it is saved', async () => {
-    new FetchStub()
-      .on('GET', '/api/v1/me', 200, WRITER)
-      .on('GET', '/api/v1/system/status', 200, STATUS)
-      .on('GET', '/api/v1/suites', 200, [])
-      .on('GET', '/api/v1/assets', 200, [GOLDEN])
-      .on('GET', '/api/v1/assets/3', 200, { ...GOLDEN, history: [VERSION_1] })
-      .on('GET', '/api/v1/assets/3/versions/1/rows', 200, { number: 1, total: 1, offset: 0, rows: [{ question: 'q', label: 'yes' }] })
-      .install();
-    renderRoutes(routes, '/datasets');
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit row 1' }));
-    const editor = screen.getByLabelText('Row 1 JSON');
-    await userEvent.clear(editor);
-    await userEvent.type(editor, '[[1]');
-    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
-
-    expect(screen.getByText('A row must be a JSON object.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Save as new version/ })).toBeDisabled();
-  });
-
-  it('hides editing from a user without asset.write', async () => {
-    stub()
-      .on('GET', '/api/v1/assets', 200, [GOLDEN])
-      .on('GET', '/api/v1/assets/3', 200, { ...GOLDEN, history: [VERSION_1] })
-      .on('GET', '/api/v1/assets/3/versions/1/rows', 200, { number: 1, total: 1, offset: 0, rows: [{ question: 'q', label: 'yes' }] })
-      .install();
-    renderRoutes(routes, '/datasets');
-    expect(await screen.findByText(/"question":"q"/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Edit row 1' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Upload/ })).not.toBeInTheDocument();
-  });
-});
-
-const PROMPT_V1 = { number: 1, system: 'Be brief.', template: '{question}', variables: ['question'], content_hash: 'h1', note: '', created_by: 'lead', created_at: '2026-12-06T10:00:00Z', used_by: ['support/refund-bot@v1'] };
-const PROMPT_V2 = { ...PROMPT_V1, number: 2, template: 'Answer: {question}', content_hash: 'h2', note: 'shorter', used_by: [] };
-const PROMPT = { id: 5, project: 'personal', name: 'refund-answer', description: '', created_at: '2026-12-06T10:00:00Z', latest: PROMPT_V2, versions: 2 };
-
-describe('prompts', () => {
-  it('shows the next step when there are none', async () => {
-    stub().on('GET', '/api/v1/prompts', 200, []).on('GET', '/api/v1/prompts/in-use', 200, []).install();
-    renderRoutes(routes, '/prompts');
-    expect(await screen.findByText('No saved prompts yet.')).toBeInTheDocument();
-  });
-
-  it('lists saved prompts with their versions and users', async () => {
-    stub()
-      .on('GET', '/api/v1/prompts', 200, [PROMPT])
-      .on('GET', '/api/v1/prompts/5', 200, { ...PROMPT, history: [PROMPT_V2, PROMPT_V1] })
-      .on('GET', '/api/v1/prompts/in-use', 200, [])
-      .install();
-    renderRoutes(routes, '/prompts');
-    // v2 shows first; v1 is used by an agent version.
-    expect(await screen.findByText('· shorter')).toBeInTheDocument();
-    expect(screen.getByText('no agent version')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'v1' }));
-    expect(screen.getByRole('link', { name: 'support/refund-bot@v1' })).toHaveAttribute('href', '/agents/support/refund-bot?v=1');
-    expect(screen.queryByRole('button', { name: /Save version/ })).not.toBeInTheDocument();
-  });
-
-  it('shows the line diff of two versions', async () => {
-    stub()
-      .on('GET', '/api/v1/prompts', 200, [PROMPT])
-      .on('GET', '/api/v1/prompts/5', 200, { ...PROMPT, history: [PROMPT_V2, PROMPT_V1] })
-      .on('GET', '/api/v1/prompts/in-use', 200, [])
-      .on('GET', '/api/v1/prompts/5/diff', 200, {
-        base: 1,
-        head: 2,
-        system: [],
-        template: [
-          { op: '-', text: 'Answer yes or no.' },
-          { op: '+', text: 'Answer: {question}' },
-        ],
-      })
-      .install();
-    renderRoutes(routes, '/prompts');
-    expect(await screen.findByText('Diff v1 → v2')).toBeInTheDocument();
-    expect(await screen.findByText(/\+ Answer: \{question\}/)).toHaveClass('text-pass');
-    expect(screen.getByText(/- Answer yes or no\./)).toHaveClass('text-fail');
-    expect(within(screen.getByRole('main')).queryByText('System')).not.toBeInTheDocument();
-  });
-
-  it('saves an edit as a new version', async () => {
-    const fetch = new FetchStub()
-      .on('GET', '/api/v1/me', 200, WRITER)
-      .on('GET', '/api/v1/system/status', 200, STATUS)
-      .on('GET', '/api/v1/prompts', 200, [PROMPT])
-      .on('GET', '/api/v1/prompts/5', 200, { ...PROMPT, history: [PROMPT_V2, PROMPT_V1] })
-      .on('GET', '/api/v1/prompts/in-use', 200, [])
-      .on('POST', '/api/v1/prompts/5/versions', 201, { ...PROMPT_V2, number: 3, created: true });
-    fetch.install();
-    renderRoutes(routes, '/prompts');
-    await screen.findByText('· shorter');
-    const templates = screen.getAllByLabelText('Template');
-    await userEvent.type(templates[0], ' Cite the policy.');
-    await userEvent.click(screen.getByRole('button', { name: /Save version/ }));
-    expect(await screen.findByText('refund-answer v3 saved.')).toBeInTheDocument();
-    const request = fetch.requests.find((item) => item.method === 'POST')!;
-    expect(await request.clone().json()).toMatchObject({ template: 'Answer: {question} Cite the policy.' });
-  });
-});
-
 describe('observability', () => {
   it('shows percentiles with n per key and model', async () => {
     stub()
       .on('GET', '/api/v1/observability', 200, {
+        platform: true,
+        days: 30,
+        projects: [{ project: 'support', requests: 12, tokens: 3400 }],
         reachable: true,
         window: 'since the gateway started',
         totals: { n: 100, p50_s: 0.5, p95_s: 1.5, overhead_p95_s: 0.004, queue_wait_p95_s: null, rejected: 3 },
@@ -198,8 +46,19 @@ describe('observability', () => {
     expect(screen.getByText('support/bot')).toBeInTheDocument();
   });
 
+  it('shows a user only the use of their projects', async () => {
+    stub()
+      .on('GET', '/api/v1/observability', 200, { platform: false, days: 30, projects: [{ project: 'shop', requests: 12, tokens: 3400 }], reachable: true, window: 'x', totals: null, rows: [], rejections: [], runs: null })
+      .install();
+    renderRoutes(routes, '/observability');
+    const row = (await screen.findByText('shop')).closest('tr')!;
+    expect(row).toHaveTextContent('shop123.4 k');
+    expect(screen.queryByText('The gateway does not answer.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Latency by key and model')).not.toBeInTheDocument();
+  });
+
   it('says when the gateway does not answer', async () => {
-    stub().on('GET', '/api/v1/observability', 200, { reachable: false, window: 'x', totals: null, rows: [], rejections: [], runs: { waiting: 0, running: 0 } }).install();
+    stub().on('GET', '/api/v1/observability', 200, { platform: true, days: 30, projects: [], reachable: false, window: 'x', totals: null, rows: [], rejections: [], runs: { waiting: 0, running: 0 } }).install();
     renderRoutes(routes, '/observability');
     expect(await screen.findByText('The gateway does not answer.')).toBeInTheDocument();
   });

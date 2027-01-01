@@ -21,7 +21,7 @@ function useSetupSteps(): Step[] | null {
   const steps: Step[] = [
     { title: t('Register an agent'), to: page, done: Boolean(firstAgent) },
     { title: t('Push a version'), to: page, done: (fleet.data?.length ?? 0) > 0 },
-    { title: t('Add your questions'), to: firstAgent ? `${page}?tab=datasets` : '/datasets', done: Boolean(settings.data?.dataset) },
+    { title: t('Add your questions'), to: firstAgent ? `${page}?tab=datasets` : '/datasets/new', done: Boolean(settings.data?.dataset) },
     { title: t('Run a release gate'), to: firstAgent ? `${page}?tab=gates` : '/gates', done: (gates.data ?? []).some((gate) => agents.data?.some((agent) => gate.version.startsWith(`${agent.project}/${agent.slug}@`))) },
     { title: t('Promote to production'), to: page, done: (fleet.data ?? []).some((entry) => entry.stage === 'production') },
   ];

@@ -5,25 +5,16 @@ import { Button, Card, CardHeader, ErrorState, Mono, Spinner, useToast } from '.
 import { t } from '../i18n';
 import { formatSeconds } from '../lib/format';
 import { useCreateAppKey, useLiveUse } from './api';
-import { FlowCards } from './FlowCards';
 import { FlowDraft } from './FlowDraft';
 
-/** The live version: its flow, its address and what it did today. */
+/** The live version: its address and what it did today. */
 export function LiveCards({ agent, production }: { agent: Agent; production: Version }) {
   const flow = FlowDraft.ofSpec(production.spec);
   return (
-    <>
-      <Card>
-        <CardHeader title={t('Flow')} note={t('live v{0} · read only', production.number)} />
-        <div className="border-t border-line p-[18px]">
-          <FlowCards flow={flow} project={agent.project} />
-        </div>
-      </Card>
-      <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
-        <Address agent={agent} production={production} inputs={flow.inputs()} />
-        <Today agent={agent} />
-      </div>
-    </>
+    <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+      <Address agent={agent} production={production} inputs={flow.inputs()} />
+      <Today agent={agent} />
+    </div>
   );
 }
 

@@ -5,9 +5,8 @@ import type { Agent, GateSettings } from '../api/types';
 import { useAccess } from '../auth/session';
 import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Button, Card, CardHeader, SelectField, StateChip, useToast } from '../components/ui';
 import { t } from '../i18n';
+import { LowEnd } from '../judge/LowEnd';
 import { cn } from '../lib/utils';
-
-export const LOW_ENDS = [0.6, 0.7, 0.8, 0.9];
 
 /** Checks that read free text: a judge model and an own service (canvas: Judge). */
 export function ExtraChecks({ agent }: { agent: Agent }) {
@@ -57,18 +56,7 @@ export function ExtraChecks({ agent }: { agent: Agent }) {
               ))}
             </SelectField>
             {service && (
-              <SelectField
-                label={t('At least this share must be good (low end)')}
-                value={service.min_ci_lower}
-                disabled={!canEdit || save.isPending}
-                onChange={(event) => put({ service: { name: service.name, min_ci_lower: Number(event.target.value) } })}
-              >
-                {[...new Set([...LOW_ENDS, service.min_ci_lower])].sort().map((value) => (
-                  <option key={value} value={value}>
-                    {value.toFixed(2)}
-                  </option>
-                ))}
-              </SelectField>
+              <LowEnd value={service.min_ci_lower} disabled={!canEdit || save.isPending} onChange={(min_ci_lower) => put({ service: { name: service.name, min_ci_lower } })} />
             )}
           </div>
         </li>

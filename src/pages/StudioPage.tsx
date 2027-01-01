@@ -28,7 +28,7 @@ import { QueuePlace } from '../runs/QueuePlace';
 import { ContinueRunButton } from '../runs/ContinueRunButton';
 import { RunControls } from '../runs/RunControls';
 import { useInstalledLabs } from '../labs/installed';
-import { LineButtons, OnCanvas, PortMenu, RefusedLine, type Point } from '../studio/CanvasHints';
+import { LineButtons, NextNodeGhost, OnCanvas, PortMenu, RefusedLine, type Point } from '../studio/CanvasHints';
 import { Inspector, type NextChoice } from '../studio/Inspector';
 import type { StudioEdge, StudioNode } from '../studio/model';
 import { DRAG_TYPE, NodeShelf } from '../studio/NodeShelf';
@@ -42,6 +42,7 @@ import { RunStory } from '../studio/RunStory';
 import { QuestionsCheck } from '../studio/QuestionsCheck';
 import { StartFrom, TEMPLATES, type Template } from '../studio/StartFrom';
 import { FlowDraft } from '../flow/FlowDraft';
+import { DataPath } from '../data/DataPath';
 import { StudioTabs } from '../flow/StudioTabs';
 import { StudioHeader, StudioStateBar, type StudioState } from '../studio/StudioHeader';
 import { StudioStart } from '../studio/StudioStart';
@@ -671,6 +672,7 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   const questions = readOnly || missing ? null : QuestionsCheck.of(nodes, values);
   const canStart = canRun && !readOnly && !paused && nodes.length > 0 && !missing && Boolean(validation.data?.valid) && !questions?.stops;
   const suggested = readOnly || running || starting ? [] : wiring.suggestions();
+  const ghost = !readOnly && !running && !starting && missing && suggested.length === 0 ? { spec: missing.spec, at: placeOf(missing, nodes), add: () => add(missing.spec.type, missing.open) } : null;
   const accept = (lines: StudioEdge[]) => setEdges(wiring.withLines(lines));
   const removeChosen = () => {
     const gone = new Set(chosen.length > 1 ? chosen : [selected]);
@@ -748,7 +750,7 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
       return {
         hint: questions,
         action: (
-          <Link to={`/datasets?tab=dataset${origin?.agent ? `&for=${origin.agent}` : ''}#upload`} className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.secondary)}>
+          <Link to={DataPath.newDataset(origin?.agent)} className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.secondary)}>
             {t('Add questions')}
           </Link>
         ),
@@ -891,6 +893,7 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
                 <LineButtons kind="cut" lines={edges.filter((edge) => edge.source === selectedNode.id || edge.target === selectedNode.id)} nodes={nodes} onPick={({ id }) => setEdges((current) => current.filter((edge) => edge.id !== id))} />
               )}
               {suggested.length > 0 && <LineButtons kind="accept" lines={suggested} nodes={nodes} onPick={(line) => accept([line])} />}
+              {ghost && <NextNodeGhost spec={ghost.spec} at={ghost.at} onAdd={ghost.add} />}
               {canStart && !running && ready && gateNode && (
                 <OnCanvas at={{ x: gateNode.position.x, y: gateNode.position.y + nodeHeight(gateNode.data.spec) + 8 }}>
                   <div style={{ width: NODE_WIDTH }}>{runButton('eb-beckon min-h-[38px] w-full')}</div>
@@ -989,7 +992,7 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
           onData={nodeRuns.data && selected ? () => setInside(selected) : undefined}
         />
       </div>
-      {insideNode && nodeRuns.data && <NodeDataWindow node={insideNode} runs={nodeRuns.data.nodes} lines={edges} onClose={() => setInside(null)} />}
+      {insideNode && nodeRuns.data && <NodeDataWindow runId={runId} node={insideNode} runs={nodeRuns.data.nodes} lines={edges} onClose={() => setInside(null)} />}
     </div>
   );
 }
@@ -1011,6 +1014,20 @@ function choices(wiring: Wiring, node: StudioNode, nodes: StudioNode[], add: (ty
   });
   const added = wiring.next(node).map(({ spec, open }): NextChoice => ({ key: spec.type, label: spec.title, spec, onPick: () => add(spec.type, open) }));
   return [...lines, ...added].slice(0, Math.max(SHOWN, lines.length));
+}
+
+/** Where the missing node will stand: left of an open input, else on the right. */
+function placeOf(step: MissingStep, nodes: StudioNode[]): Point {
+  if (nodes.length === 0) return { x: 0, y: 0 };
+  const waits = step.open && nodes.find((node) => node.id === step.open!.node);
+  const data = stageOf(step.spec) === 'data';
+  const middle = nodes.reduce((sum, node) => sum + node.position.y + nodeHeight(node.data.spec) / 2, 0) / nodes.length;
+  const at = {
+    x: waits ? waits.position.x - COLUMN : data ? Math.min(...nodes.map((node) => node.position.x)) : Math.max(...nodes.map((node) => node.position.x)) + COLUMN,
+    y: waits ? waits.position.y : middle - nodeHeight(step.spec) / 2,
+  };
+  while (nodes.some((node) => Math.abs(node.position.x - at.x) < NODE_WIDTH + 16 && at.y < node.position.y + nodeHeight(node.data.spec) + 12 && at.y + nodeHeight(step.spec) + 12 > node.position.y)) at.y += 14;
+  return at;
 }
 
 /** The state of the workflow in one or two words, and why. */

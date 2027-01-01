@@ -1,6 +1,6 @@
 import { ArrowRightLeft, Cable, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { NodeDescription, NodeRun } from '../api/types';
+import type { FlowStep, NodeDescription, NodeRun } from '../api/types';
 import { Button, Mono, SelectField } from '../components/ui';
 import { t } from '../i18n';
 import { formatSeconds } from '../lib/format';
@@ -10,6 +10,7 @@ import { NodePicture } from './NodePicture';
 import { nodeTag } from './nodeTag';
 import type { SavedValue } from './SavedValues';
 import { SchemaForm } from './SchemaForm';
+import { FlowSteps } from './FlowSteps';
 
 /** What can follow, as buttons of the panel. */
 export interface NextChoice {
@@ -82,6 +83,25 @@ export function Inspector({ node, chosen, run, readOnly, hint, action, next, sav
   );
 }
 
+/** The steps inside the node. They change on the board of the agent flow. */
+function StepList({ steps }: { steps: FlowStep[] }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium text-ink-soft">{t('Steps')}</span>
+      <ol aria-label={t('Steps')} className="flex flex-col gap-1.5">
+        {steps.map((step, index) => (
+          <li key={step.name} className="flex items-baseline gap-2 rounded-lg bg-well px-3 py-2 text-[13px]">
+            <span className="text-ink-muted">{index + 1}</span>
+            <span className="font-semibold text-strong">{step.name}</span>
+            <span className="truncate text-xs text-ink-muted">{step.kind === 'search' ? t('Document search') : step.model}</span>
+          </li>
+        ))}
+      </ol>
+      <span className="text-xs text-ink-muted">{t('Change the steps in the tab Agent flow.')}</span>
+    </div>
+  );
+}
+
 function Key({ name, children }: { name: string; children: ReactNode }) {
   return (
     <>
@@ -104,6 +124,7 @@ function NodePanel({
   onData,
 }: Pick<InspectorProps, 'onData' | 'run' | 'readOnly' | 'saved' | 'using' | 'source' | 'original' | 'onConfig' | 'onDelete'> & { node: StudioNode }) {
   const { spec, config, issues, status } = node.data;
+  const flow = FlowSteps.of(config);
   return (
     <>
       <div className="flex items-start justify-between gap-2">
@@ -141,7 +162,7 @@ function NodePanel({
       <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-3">
         <legend className="sr-only">{t('Settings')}</legend>
         {saved.length > 0 && (
-          <SelectField label={t('Use a saved one')} value={using?.key ?? ''} onChange={(event) => onConfig({ ...config, ...saved.find((item) => item.key === event.target.value)?.config })}>
+          <SelectField search label={t('Use a saved one')} value={using?.key ?? ''} onChange={(event) => onConfig({ ...config, ...saved.find((item) => item.key === event.target.value)?.config })}>
             {!using && <option value="">{t('choose')}</option>}
             {saved.map((item) => (
               <option key={item.key} value={item.key}>
@@ -150,7 +171,8 @@ function NodePanel({
             ))}
           </SelectField>
         )}
-        <SchemaForm key={using?.key} schema={spec.config_schema} value={config} onChange={onConfig} source={source} original={original} />
+        {flow && <StepList steps={flow} />}
+        <SchemaForm key={using?.key} schema={flow ? FlowSteps.without(spec.config_schema) : spec.config_schema} value={config} onChange={onConfig} source={source} original={original} />
       </fieldset>
       {status && (
         <div className="border-t border-line pt-3 text-xs">

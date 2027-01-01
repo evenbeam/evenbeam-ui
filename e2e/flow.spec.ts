@@ -45,11 +45,7 @@ test.beforeAll(async () => {
 });
 
 async function giveQuestions(page: Page, name: string, content: string): Promise<void> {
-  await page.goto(`/datasets?tab=dataset&for=${PROJECT}/${AGENT}&project=${PROJECT}`);
-  const form = page.locator('#upload');
-  await form.getByLabel('Name', { exact: true }).fill(name);
-  await form.locator('input[type=file]').setInputFiles({ name: `${name}.jsonl`, mimeType: 'application/jsonl', buffer: Buffer.from(content) });
-  await form.getByRole('button', { name: 'Upload', exact: true }).click();
+  await new DemoSession(page).addFile(`/datasets/new?for=${PROJECT}/${AGENT}&project=${PROJECT}`, name, { name: `${name}.jsonl`, mimeType: 'application/jsonl', buffer: Buffer.from(content) });
 }
 
 test('from a new project to an answer of the live address', async ({ page, request }) => {
@@ -63,12 +59,8 @@ test('from a new project to an answer of the live address', async ({ page, reque
     await page.getByLabel('Slug').fill(PROJECT);
     await page.getByRole('dialog', { name: 'New project' }).locator('button[type=submit]').click();
     await expect(page.locator('main').getByText(PROJECT)).toBeVisible();
-    await page.goto(`/datasets?tab=corpus&project=${PROJECT}`);
-    const form = page.locator('#upload');
-    await form.getByLabel('Name', { exact: true }).fill('refund-policy');
-    await form.locator('input[type=file]').setInputFiles({ name: 'policy.txt', mimeType: 'text/plain', buffer: Buffer.from(POLICY) });
-    await form.getByRole('button', { name: 'Upload', exact: true }).click();
-    await expect(page.getByText('refund-policy is uploaded, version 1.')).toBeVisible();
+    await session.addFile(`/documents/new?project=${PROJECT}`, 'refund-policy', { name: 'policy.txt', mimeType: 'text/plain', buffer: Buffer.from(POLICY) });
+    await expect(page.getByRole('heading', { level: 1, name: 'refund-policy' })).toBeVisible();
   });
 
   await test.step('the flow searches the document, then answers', async () => {
@@ -77,7 +69,7 @@ test('from a new project to an answer of the live address', async ({ page, reque
     await expect(state.getByText('NOT READY')).toBeVisible();
     await expect(page.locator('main').getByText(/Request failed/)).toHaveCount(0);
     await session.selectModel(MODEL);
-    await page.getByRole('button', { name: 'Add a step here' }).first().click();
+    await page.getByRole('button', { name: 'Add step' }).first().click();
     await page.getByRole('group', { name: 'Add a step here' }).getByRole('button', { name: 'Document search' }).click();
     await page.getByLabel('Documents').selectOption({ label: 'refund-policy v1' });
     await page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: /^Model/ }).click();

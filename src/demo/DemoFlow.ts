@@ -20,21 +20,30 @@ export class DemoFlow {
       return result;
     });
     const seconds = results.reduce((sum, step) => sum + step.latency_s!, 0);
-    return { output: results[results.length - 1].output ?? null, latency_s: Math.round(seconds * 100) / 100, error: null, ttft_s: null, steps: results };
+    return { output: results[results.length - 1].output ?? null, latency_s: Math.round(seconds * 100) / 100, error: null, ttft_s: null, load_s: 0, steps: results };
   }
 
   private static search(name: string, values: Record<string, string>, count: number): StepResult {
+    const pieces = DemoFlow.pieces(values, count);
+    return { name, kind: 'search', output: pieces.join('\n\n'), pieces, latency_s: 0.1, load_s: 0, cut: false };
+  }
+
+  static get document(): string {
+    return PIECES.join('\n\n');
+  }
+
+  /** The pieces with the most words of the values first. */
+  static pieces(values: Record<string, string>, count: number): string[] {
     const words = new Set(Object.values(values).join(' ').toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []);
     const hits = (piece: string) => (piece.toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []).filter((word) => words.has(word)).length;
-    const pieces = [...PIECES].sort((a, b) => hits(b) - hits(a)).slice(0, count);
-    return { name, kind: 'search', output: pieces.join('\n\n'), pieces, latency_s: 0.1, cut: false };
+    return [...PIECES].sort((a, b) => hits(b) - hits(a)).slice(0, count);
   }
 
   private static ask(step: Extract<FlowStep, { kind: 'model' }>, values: Record<string, string>): StepResult {
     const question = values.question ?? Object.values(values)[0] ?? '';
     const context = FlowDraft.fields(step.template).filter((name) => name !== 'question').map((name) => values[name] ?? '').join(' ');
     const output = DemoModel.answer(question, step.model, context);
-    return { name: step.name, kind: 'model', model: step.model, output, pieces: [], latency_s: DemoModel.seconds(question, step.model), prompt_tokens: Math.round((question.length + context.length) / 4) + 24, completion_tokens: Math.round(output.length / 4), cut: false };
+    return { name: step.name, kind: 'model', model: step.model, output, pieces: [], latency_s: DemoModel.seconds(question, step.model), load_s: 0, prompt_tokens: Math.round((question.length + context.length) / 4) + 24, completion_tokens: Math.round(output.length / 4), cut: false };
   }
 
   static use(requests: number, limit: number | null, live: boolean): LiveUse {

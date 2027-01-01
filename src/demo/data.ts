@@ -21,7 +21,7 @@ import type {
   Project,
   ProjectMember,
   PromptDetail,
-  PromptEntry,
+  PromptUse,
   ProviderAccess,
   ProviderReport,
   RateSummary,
@@ -216,7 +216,7 @@ export class DemoData {
       own_data: true,
       can_continue: false,
       trigger,
-      summary: { rates, checks, latency: { n: rates[0].n, p50: latency.p50, p95: latency.p95, ttft_n: rates[0].n, ttft_p50: latency.p50 / 3, ttft_p95: latency.p95 / 3, tokens_per_s: 62 }, cut_answers: 0, steps: DemoSteps.summaries(DemoData.versions[agent][number - 1].spec, rates[0].n, rates[0].n - rates[0].k, latency.p95) },
+      summary: { rates, checks, latency: { n: rates[0].n, p50: latency.p50, p95: latency.p95, ttft_n: rates[0].n, ttft_p50: latency.p50 / 3, ttft_p95: latency.p95 / 3, tokens_per_s: 62, load_s: 0 }, cut_answers: 0, steps: DemoSteps.summaries(DemoData.versions[agent][number - 1].spec, rates[0].n, rates[0].n - rates[0].k, latency.p95) },
       resolved: {
         candidate: { name: model, provider: model.startsWith('groq') ? 'groq' : 'ollama', digest: model.startsWith('groq') ? null : model.startsWith('qwen') ? 'sha256:845dbda0ea48' : 'sha256:a80c4f17acd5', upstream: model.startsWith('groq') ? 'openai/gpt-oss-120b' : model },
         dataset_sha256: DemoData.GATE_DATA[id],
@@ -245,7 +245,7 @@ export class DemoData {
       const out = all.filter((version) => version.stage === 'production' || version.stage === 'candidate');
       const newest = all.at(-1);
       const last = newest?.stage === 'dev' ? DemoData.gateOf(agent.slug, newest.number)[0] : undefined;
-      const failed = newest && last?.verdict === 'FAIL' ? { ref: newest.ref, number: newest.number, model: newest.spec.model, gate: last } : null;
+      const failed = newest && last?.verdict === 'FAIL' ? { ref: newest.ref, number: newest.number, stage: 'dev' as const, model: newest.spec.model, gate: last } : null;
       return (out.length ? out : all.slice(-1)).map((version, index) => ({
           ref: version.ref,
           project: agent.project,
@@ -428,23 +428,15 @@ export class DemoData {
   ];
 
   private static promptVersion(number: number, system: string, template: string, note: string, hours: number, usedBy: string[]) {
-    return { id: number + template.length, number, system, template, note, variables: [...template.matchAll(/\{(\w+)\}/g)].map((match) => match[1]), content_hash: `${number}${template.length}`.padEnd(64, 'b'), created_by: 'can', created_at: DemoData.ago(hours), used_by: usedBy };
+    return { id: number + template.length, number, system, template, note, variables: [...template.matchAll(/\{(\w+)\}/g)].map((match) => match[1]), content_hash: `${number}${template.length}`.padEnd(64, 'b'), created_by: 'can', created_at: DemoData.ago(hours), used_by: usedBy, uses: DemoData.promptUses(usedBy) };
   }
 
-  static get inUse(): PromptEntry[] {
-    return Object.values(DemoData.versions)
-      .flat()
-      .map((version) => ({
-        version: version.ref,
-        name: version.spec.prompt.name,
-        project: version.ref.split('/')[0],
-        team: 'support',
-        system: version.spec.prompt.system ?? '',
-        template: version.spec.prompt.template,
-        variables: [...version.spec.prompt.template.matchAll(/\{(\w+)\}/g)].map((match) => match[1]),
-        used_by: [version.ref],
-        created_at: version.created_at,
-      }));
+  private static promptUses(refs: string[]): PromptUse[] {
+    const all = Object.values(DemoData.versions).flat();
+    return refs.map((ref) => {
+      const version = all.find((item) => item.ref === ref);
+      return { ref, stage: version?.stage ?? 'dev', verdict: version?.last_gate ?? null };
+    });
   }
 
   // Workflows and runs ------------------------------------------------------
@@ -577,6 +569,12 @@ export class DemoData {
   };
 
   static readonly observability: ObservabilityReport = {
+    platform: true,
+    days: 30,
+    projects: [
+      { project: 'support', requests: 9_420, tokens: 2_140_000 },
+      { project: 'docs', requests: 3_105, tokens: 890_000 },
+    ],
     reachable: true,
     window: '24h',
     runs: { running: 0, waiting: 0 },

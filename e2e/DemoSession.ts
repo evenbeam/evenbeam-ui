@@ -59,4 +59,34 @@ export class DemoSession {
     await expect(field).toBeVisible();
     await field.selectOption(model);
   }
+
+  /** The form with two steps on the Agents page. */
+  async registerAgent(slug: string, project?: string): Promise<void> {
+    await this.page.getByRole('button', { name: 'New agent' }).click();
+    const form = this.page.getByRole('dialog');
+    await form.getByRole('button', { name: /^Next/ }).click();
+    if (project) await form.getByLabel('Project', { exact: true }).selectOption(project);
+    await form.getByLabel('Agent name').fill(slug);
+    await form.getByRole('button', { name: 'Register' }).click();
+  }
+
+  /** Model, prompt and save, for the first version of an agent. */
+  async createVersion(model: string, system: string): Promise<void> {
+    await this.selectModel(model);
+    await this.page.getByRole('button', { name: /^Next/ }).click();
+    await this.page.getByLabel('System prompt').fill(system);
+    await this.page.getByRole('button', { name: /^Next/ }).click();
+    await this.page.getByRole('button', { name: 'Create version' }).click();
+  }
+
+  /** A new dataset or document: the file, what we read, the name. */
+  async addFile(address: string, name: string, file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
+    await this.page.goto(address);
+    await this.page.getByLabel('File', { exact: true }).setInputFiles(file);
+    await this.page.getByRole('button', { name: /^Next/ }).click();
+    await expect(this.page.getByRole('status').filter({ hasText: /read/ })).toBeVisible();
+    await this.page.getByRole('button', { name: /^Next/ }).click();
+    await this.page.getByLabel('Name', { exact: true }).fill(name);
+    await this.page.getByRole('button', { name: /^Create (dataset|document)$/ }).click();
+  }
 }

@@ -1,8 +1,8 @@
 import { ModelName } from '../agent/ModelPlace';
 import { useObservability } from '../api/queries';
-import type { LatencyRow } from '../api/types';
+import type { LatencyRow, ObservabilityReport } from '../api/types';
 import { Kpi } from '../components/release';
-import { Card, EmptyState, ErrorState, Eyebrow, Mono, PageHeader, Spinner, Term } from '../components/ui';
+import { Card, EmptyState, ErrorState, Eyebrow, Mono, PageHeader, Spinner, Table, Td, Term, Th } from '../components/ui';
 import { Page } from '../layout/AppShell';
 import { formatSeconds } from '../lib/format';
 import { t } from '../i18n';
@@ -21,7 +21,9 @@ export function ObservabilityPage() {
       <PageHeader
         title={t('Observability')}
         description={
-          report.data?.reachable
+          report.data && !report.data.platform
+            ? t('The model calls of your projects in the last {0} days.', report.data.days)
+            : report.data?.reachable
             ? t('Every model call goes through the gateway. Figures {0}.', t(report.data.window))
             : t('Every model call goes through the gateway. Latency is shown as percentiles with n. Means are not shown.')
         }
@@ -30,10 +32,18 @@ export function ObservabilityPage() {
         <ErrorState error={report.error} />
       ) : report.isPending ? (
         <Spinner />
+      ) : !report.data.platform ? (
+        <>
+          <ProjectUse report={report.data} />
+          <p className="text-[13px] text-ink-muted">{t('The numbers of the whole platform are for admins and auditors.')}</p>
+        </>
       ) : !report.data.reachable || !report.data.totals ? (
-        <Card>
-          <EmptyState title={t('The gateway does not answer.')}>{t('Start the platform with make up. Numbers appear after the first model call.')}</EmptyState>
-        </Card>
+        <>
+          <Card>
+            <EmptyState title={t('The gateway does not answer.')}>{t('Start the platform with make up. Numbers appear after the first model call.')}</EmptyState>
+          </Card>
+          <ProjectUse report={report.data} />
+        </>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
@@ -49,7 +59,7 @@ export function ObservabilityPage() {
               <dl className="flex flex-col gap-2 text-[13px]">
                 <Line label={<Term name="overhead">{t('Gateway overhead p95')}</Term>} value={seconds(report.data.totals.overhead_p95_s)} />
                 <Line label={t('Queue wait p95')} value={seconds(report.data.totals.queue_wait_p95_s)} />
-                <Line label={t('Runs')} value={`${report.data.runs.running} running · ${report.data.runs.waiting} waiting`} />
+                {report.data.runs && <Line label={t('Runs')} value={t('{0} running · {1} waiting', report.data.runs.running, report.data.runs.waiting)} />}
               </dl>
               <Eyebrow className="mt-2">{t('Rejections')}</Eyebrow>
               {report.data.rejections.length === 0 ? (
@@ -71,9 +81,43 @@ export function ObservabilityPage() {
               )}
             </Card>
           </div>
+          <ProjectUse report={report.data} />
         </>
       )}
     </Page>
+  );
+}
+
+/** The requests and tokens of the projects that the user can open. */
+function ProjectUse({ report }: { report: ObservabilityReport }) {
+  return (
+    <Card className="overflow-hidden">
+      <h2 className="px-5 pt-[18px] pb-2 text-[15px] font-semibold text-strong">{t('Your projects, last {0} days', report.days)}</h2>
+      {report.projects.length === 0 ? (
+        <EmptyState title={t('No model calls yet.')}>{t('Run a gate or try an agent: its requests and tokens appear here.')}</EmptyState>
+      ) : (
+        <Table aria-label={t('Model use of your projects')}>
+          <thead>
+            <tr>
+              <Th>{t('Project')}</Th>
+              <Th className="text-right">{t('Requests')}</Th>
+              <Th className="text-right">{t('Tokens')}</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.projects.map((use) => (
+              <tr key={use.project}>
+                <Td>
+                  <Mono className="font-semibold text-strong">{use.project}</Mono>
+                </Td>
+                <Td className="text-right font-mono">{use.requests.toLocaleString()}</Td>
+                <Td className="text-right font-mono">{compact(use.tokens)}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+    </Card>
   );
 }
 

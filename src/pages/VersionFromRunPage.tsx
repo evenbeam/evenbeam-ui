@@ -60,10 +60,10 @@ export function VersionFromRunPage() {
             </Card>
           ) : (
             <div className="max-w-sm">
-              <SelectField label={t('Agent')} value={chosen} onChange={(event) => setChosen(event.target.value)}>
+              <SelectField search label={t('Agent')} value={chosen} onChange={(event) => setChosen(event.target.value)}>
                 <option value="">{t('Choose an agent…')}</option>
                 {writable.map((item) => (
-                  <option key={`${item.project}/${item.slug}`} value={`${item.project}/${item.slug}`}>
+                  <option key={`${item.project}/${item.slug}`} value={`${item.project}/${item.slug}`} data-line={item.description}>
                     {item.project}/{item.slug} ({item.type})
                   </option>
                 ))}

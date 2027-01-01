@@ -1,4 +1,5 @@
 import {
+  Archive,
   Boxes,
   BrainCircuit,
   Database,
@@ -7,6 +8,7 @@ import {
   Gauge,
   GitPullRequestArrow,
   History,
+  Import,
   Layers,
   LineChart,
   ListChecks,
@@ -50,9 +52,12 @@ export const NAVIGATION: NavGroup[] = [
   {
     label: t('Data'),
     items: [
-      { label: t('Datasets'), to: '/datasets', icon: Database, hint: t('Golden sets and corpora with versions') },
+      { label: t('Datasets'), to: '/datasets', icon: Database, hint: t('Questions with the answers you expect') },
       { label: t('Suites'), to: '/suites', icon: ListTodo, hint: t('The checks of each agent type') },
-      { label: t('Prompts'), to: '/prompts', icon: NotebookText, hint: t('Templates and the versions that use them') },
+      { label: t('Prompts'), to: '/prompts', icon: NotebookText, hint: t('Every prompt, and the agents that use it') },
+      { label: t('Documents'), to: '/documents', icon: FileSearch, hint: t('Texts that an agent searches') },
+      { label: t('From production'), to: '/imports', icon: Import, hint: t('Real questions as rows of a dataset') },
+      { label: t('Archive'), to: '/archive', icon: Archive, hint: t('Things put away, and the way back') },
     ],
   },
   {

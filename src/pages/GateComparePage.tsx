@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useGateComparison } from '../api/queries';
 import type { GateRun } from '../api/types';
 import { Card, CardHeader, EmptyState, ErrorState, Mono, PageHeader, Spinner, Table, Td, Th, VerdictBadge } from '../components/ui';
+import { DiffText } from '../components/DiffText';
 import { Page } from '../layout/AppShell';
 import { CompareTable } from '../runs/CompareTable';
 import { t } from '../i18n';
@@ -75,14 +76,14 @@ export function GateComparePage() {
                 <tbody>
                   {comparison.data.spec.map((diff) => (
                     <tr key={diff.field}>
-                      <Td>
+                      <Td className="align-top">
                         <Mono>{diff.field}</Mono>
                       </Td>
-                      <Td className="max-w-sm truncate font-mono text-xs" title={show(diff.a)}>
-                        {show(diff.a)}
+                      <Td className="w-2/5 align-top">
+                        <DiffText side="a" text={show(diff.a)} other={show(diff.b)} />
                       </Td>
-                      <Td className="max-w-sm truncate font-mono text-xs" title={show(diff.b)}>
-                        {show(diff.b)}
+                      <Td className="w-2/5 align-top">
+                        <DiffText side="b" text={show(diff.b)} other={show(diff.a)} />
                       </Td>
                     </tr>
                   ))}

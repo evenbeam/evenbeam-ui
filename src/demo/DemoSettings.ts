@@ -457,7 +457,7 @@ export class DemoSettings {
     const output = found?.output ?? DemoModel.answer(question, model, String(body.system ?? ''));
     const latency = found?.latency_s ?? DemoModel.seconds(question, model);
     const tokens = found?.completion_tokens ?? Math.round(output.length / 4);
-    return { model, output, latency_s: latency, tokens_per_s: found?.tokens_per_s ?? Math.round((tokens / latency) * 10) / 10, prompt_tokens: found?.prompt_tokens ?? Math.round(question.length / 4) + 24, completion_tokens: tokens, ttft_s: null };
+    return { model, output, latency_s: latency, tokens_per_s: found?.tokens_per_s ?? Math.round((tokens / latency) * 10) / 10, prompt_tokens: found?.prompt_tokens ?? Math.round(question.length / 4) + 24, completion_tokens: tokens, ttft_s: null, load_s: 0 };
   }
 }
 

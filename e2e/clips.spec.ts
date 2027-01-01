@@ -270,29 +270,31 @@ test.describe('promo clips', () => {
     const created = await page.request.post('/api/v1/projects', { data: { slug: project, name: 'Support traces' }, headers: { 'X-CSRF-Token': csrf } });
     expect(created.ok(), await created.text()).toBeTruthy();
 
-    await page.goto(`/datasets?tab=imports&project=${project}`);
-    await expect(page.getByRole('heading', { level: 1, name: 'From production' })).toBeVisible();
+    await page.goto(`/imports/new?project=${project}`);
+    const next = page.getByRole('button', { name: /^Next/ });
     await act.select(page.getByLabel('Format'), 'langfuse');
-    await act.point(page.getByLabel('Trace file'));
-    await page.getByLabel('Trace file').setInputFiles({ name: 'langfuse-traces.json', mimeType: 'application/json', buffer: readFileSync(TRACES) });
-    await act.click(page.getByRole('button', { name: 'Upload' }));
-    await act.select(page.getByLabel('Fields of'), 'suite:chat');
-    const paths = page.getByLabel('From the trace');
+    await act.point(page.getByText('Choose a file or drop it here'));
+    await page.getByLabel('File', { exact: true }).setInputFiles({ name: 'langfuse-traces.json', mimeType: 'application/json', buffer: readFileSync(TRACES) });
+    await act.click(next);
+    await act.select(page.getByLabel(/^Take the field names/), 'suite:chat');
+    const paths = page.getByLabel('comes from');
     await act.select(paths.nth(0), 'last_user');
     await act.select(paths.nth(1), 'metadata.expected');
     await act.pause(1500);
-    await act.click(page.getByRole('button', { name: 'Make candidates' }));
-    await act.click(page.getByRole('button', { name: 'Edit trace-5' }));
-    await act.type(page.getByLabel('label of trace-5'), 'yes');
-    await act.click(page.getByRole('button', { name: 'Save trace-5' }));
-    await act.click(page.getByRole('button', { name: 'Reject trace-4' }));
-    await act.click(page.getByLabel('Select every pending row'));
+    await act.click(next);
+    const trace = page.getByText(/^trace-\d+$/);
+    while ((await trace.count()) > 0) {
+      const name = (await trace.textContent())!;
+      if (name === 'trace-5') await act.type(page.getByLabel('label', { exact: true }), 'yes');
+      await act.click(page.getByRole('button', { name: name === 'trace-4' ? 'Reject' : 'Accept and next' }));
+      await act.pause(400);
+    }
+    await act.click(next);
     const name = page.getByLabel('Dataset name');
     await act.point(name);
     await name.fill('');
     await name.pressSequentially('support-golden', { delay: 60 });
-    await act.select(page.getByLabel('Check fields of'), 'chat');
-    await act.click(page.getByRole('button', { name: /^Add \d+ to dataset$/ }));
+    await act.click(page.getByRole('button', { name: /^Add \d+ rows$/ }));
     await expect(page.getByText(/rows added: version 1 of the dataset/)).toBeVisible();
     await act.pause(2500);
   });

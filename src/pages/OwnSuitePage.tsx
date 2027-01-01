@@ -1,5 +1,5 @@
 import { ModelOptions } from '../agent/ModelPlace';
-import { Minus, Plus, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useModels, useProjects } from '../api/queries';
@@ -25,6 +25,7 @@ import {
   useToast,
   type StateTone,
 } from '../components/ui';
+import { LimitField } from '../gates/LimitField';
 import { Limits, type LimitWord } from '../gates/Limits';
 import { t } from '../i18n';
 import { Page } from '../layout/AppShell';
@@ -110,7 +111,9 @@ function OwnSuiteView({ own }: { own: OwnSuite }) {
       },
     );
   const latest = own.versions.at(-1);
-  const at = STEPS.findIndex(([state]) => state === own.state);
+  // A person who may publish asks nobody: the step in the middle is only for the others.
+  const steps = STEPS.filter(([state]) => state !== 'proposed' || !canPublish || own.state === 'proposed');
+  const at = steps.findIndex(([state]) => state === own.state);
   const moved = trial.data?.filter((row) => row.before !== row.after).length ?? 0;
   return (
     <>
@@ -120,7 +123,9 @@ function OwnSuiteView({ own }: { own: OwnSuite }) {
         tone={STATES[own.state].tone}
         line={
           own.state === 'draft'
-            ? t('{0} works on it. No agent uses the draft.', own.changed_by ?? t('a removed user'))
+            ? canPublish
+              ? t('You can publish it yourself. No agent uses the draft.')
+              : t('{0} works on it. No agent uses the draft.', own.changed_by ?? t('a removed user'))
             : own.state === 'proposed'
               ? canPublish
                 ? t('from {0}', own.changed_by ?? t('a removed user'))
@@ -148,10 +153,10 @@ function OwnSuiteView({ own }: { own: OwnSuite }) {
         )}
         {own.state !== 'draft' && canWrite && !editing && !asking && <Button onClick={() => setEditing(true)}>{own.state === 'published' ? t('Make a new version') : t('Change')}</Button>}
       </StateBar>
-      <ol aria-label={t('State')} className="grid grid-cols-3 gap-2.5">
-        {STEPS.map(([state, label], index) => (
+      <ol aria-label={t('State')} className="grid auto-cols-fr grid-flow-col gap-2.5">
+        {steps.map(([state, label], index) => (
           <li key={state} aria-current={index === at ? 'step' : undefined} className="flex flex-col gap-2">
-            <span aria-hidden className={cn('h-1 rounded-[3px]', index < at || at === 2 ? 'bg-done' : index === at ? 'bg-primary-500' : 'bg-track')} />
+            <span aria-hidden className={cn('h-1 rounded-[3px]', index < at || own.state === 'published' ? 'bg-done' : index === at ? 'bg-primary-500' : 'bg-track')} />
             <span className={cn('text-[13px] font-semibold', index === at ? 'text-strong' : 'text-ink-muted')}>{label}</span>
           </li>
         ))}
@@ -177,22 +182,10 @@ function OwnSuiteView({ own }: { own: OwnSuite }) {
                   <span className={cn('min-w-36 flex-1 font-semibold', limit.value === undefined ? 'text-ink-muted line-through' : 'text-strong')}>{limit.name}</span>
                   {limit.word && <span className={cn('text-xs font-semibold', WORDS[limit.word].ink)}>{WORDS[limit.word].text}</span>}
                   {limit.before !== undefined && limit.word !== '' && <span className="font-mono text-xs text-ink-muted">{t('was {0}', Limits.show(limit.id, limit.before))}</span>}
-                  {limit.value !== undefined && edit && (
-                    <Button size="sm" className="px-2" aria-label={t('{0}: lower number', limit.name)} onClick={() => setDraft(Limits.with(draft, limit.id, Limits.step(limit.id, limit.value!, -1)))}>
-                      <Minus aria-hidden className="size-3.5" />
-                    </Button>
-                  )}
-                  <span className="min-w-16 text-center font-mono text-link">{limit.value === undefined ? '–' : Limits.show(limit.id, limit.value)}</span>
+                  {(limit.value === undefined || !edit) && <span className="min-w-16 text-center font-mono text-link">{limit.value === undefined ? '–' : Limits.show(limit.id, limit.value)}</span>}
                   {limit.value !== undefined && edit && (
                     <>
-                      <Button
-                        size="sm"
-                        className="px-2"
-                        aria-label={t('{0}: higher number', limit.name)}
-                        onClick={() => setDraft(Limits.with(draft, limit.id, Limits.step(limit.id, limit.value!, 1)))}
-                      >
-                        <Plus aria-hidden className="size-3.5" />
-                      </Button>
+                      <LimitField limit={limit} value={limit.value} onChange={(value) => setDraft(Limits.with(draft, limit.id, value))} />
                       <Button size="sm" variant="ghost" className="px-2" aria-label={t('Take out {0}', limit.name)} onClick={() => setDraft(Limits.with(draft, limit.id, undefined))}>
                         <Trash2 aria-hidden className="size-3.5" />
                       </Button>

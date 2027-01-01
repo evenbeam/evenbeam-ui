@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useAppendAssetRows, useAssets, useCreateAsset } from '../api/queries';
 import { useCanWrite } from '../projects/ProjectContext';
 import { Button, Card, CardHeader, ErrorState, SelectField, TextField } from '../components/ui';
+import { AssetOptions } from '../data/AssetOptions';
 import { t } from '../i18n';
 
 const NEW = 'new';
@@ -43,13 +44,9 @@ export function GoldenSetCard({ rows, note, what }: { rows: Record<string, unkno
         <p className="text-sm text-ink-soft">
           {rows.length === 0 ? t('Mark {0} as wrong to add them to a dataset.', what) : t('{0} turns marked wrong.', rows.length)}
         </p>
-        <SelectField label={t('Dataset')} value={target} onChange={(event) => setTarget(event.target.value)}>
+        <SelectField search label={t('Dataset')} value={target} onChange={(event) => setTarget(event.target.value)}>
           <option value={NEW}>{t('New dataset…')}</option>
-          {(datasets.data ?? []).map((asset) => (
-            <option key={asset.id} value={asset.id}>
-              {asset.name} · v{asset.latest?.number}
-            </option>
-          ))}
+          <AssetOptions assets={datasets.data ?? []} />
         </SelectField>
         {target === NEW && <TextField label={t('Dataset name')} value={name} onChange={(event) => setName(event.target.value)} />}
         <Button

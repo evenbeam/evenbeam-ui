@@ -1217,6 +1217,50 @@
         "title": "Body_add_file_api_v1_assets__asset_id__versions_post",
         "type": "object"
       },
+      "Body_check_api_v1_assets_check_post": {
+        "properties": {
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AssetKind"
+          },
+          "suite": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suite"
+          }
+        },
+        "required": [
+          "kind",
+          "file"
+        ],
+        "title": "Body_check_api_v1_assets_check_post",
+        "type": "object"
+      },
       "Body_create_api_v1_assets_post": {
         "properties": {
           "description": {
@@ -1846,6 +1890,54 @@
         "title": "DiffLine",
         "type": "object"
       },
+      "DocumentPieces": {
+        "properties": {
+          "pieces": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pieces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pieces"
+        ],
+        "title": "DocumentPieces",
+        "type": "object"
+      },
+      "DocumentText": {
+        "description": "A part of the text of a document, from the character ``offset`` on.",
+        "properties": {
+          "characters": {
+            "title": "Characters",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "places": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "characters",
+          "offset",
+          "text"
+        ],
+        "title": "DocumentText",
+        "type": "object"
+      },
       "EgressChange": {
         "description": "The egress mode and the hosts of remote providers that the gateway\nmay reach. None: no change. In local-only mode no remote host is\nreachable, whatever the list.",
         "properties": {
@@ -1890,7 +1982,7 @@
         "type": "object"
       },
       "FailedVersion": {
-        "description": "The newest version of an agent when its last gate says FAIL and it is\nnot a candidate: no other row of the fleet shows it.",
+        "description": "The newest version of an agent when its last gate says FAIL and it is\nnot live, also when it is a candidate.",
         "properties": {
           "gate": {
             "$ref": "#/components/schemas/GateRunRecord"
@@ -1906,12 +1998,16 @@
           "ref": {
             "title": "Ref",
             "type": "string"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
           }
         },
         "required": [
           "ref",
           "number",
           "model",
+          "stage",
           "gate"
         ],
         "title": "FailedVersion",
@@ -1933,6 +2029,63 @@
           "fields"
         ],
         "title": "FieldMapping",
+        "type": "object"
+      },
+      "FileCheck": {
+        "description": "A file that passed the checks of an upload and is not stored yet. A\ndataset has rows, a document has text. Neither: the text of this PDF\ncannot be read now.",
+        "properties": {
+          "characters": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Characters"
+          },
+          "fields": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows"
+          },
+          "sample": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Sample",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "FileCheck",
         "type": "object"
       },
       "FleetEntry": {
@@ -2059,6 +2212,11 @@
           },
           "latency_s": {
             "title": "Latency S",
+            "type": "number"
+          },
+          "load_s": {
+            "default": 0.0,
+            "title": "Load S",
             "type": "number"
           },
           "output": {
@@ -2243,6 +2401,17 @@
               }
             ],
             "title": "Created By"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset"
           },
           "id": {
             "title": "Id",
@@ -3332,8 +3501,32 @@
         "type": "object"
       },
       "JudgeAgreement": {
-        "description": "A judge counts only when it says the same as a person: at least\n``LEAST`` answers, and ``SHARE`` of them alike.",
+        "description": "A judge counts only when it says the same as a person: at least\n``LEAST`` answers, ``SHARE`` of them alike, and a ``KAPPA`` that luck does\nnot explain. A judge that always says good agrees often when most answers\nare good, but its kappa is 0.",
         "properties": {
+          "good": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Good"
+          },
+          "missed": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missed"
+          },
           "model": {
             "default": "",
             "title": "Model",
@@ -3726,6 +3919,11 @@
       },
       "LatencySummary": {
         "properties": {
+          "load_s": {
+            "default": 0.0,
+            "title": "Load S",
+            "type": "number"
+          },
           "n": {
             "title": "N",
             "type": "integer"
@@ -4541,6 +4739,36 @@
         "title": "NightSummary",
         "type": "object"
       },
+      "NodeAnswer": {
+        "description": "One answer of a node that still works: what the model said to one item.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "rerun": {
+            "title": "Rerun",
+            "type": "integer"
+          },
+          "row": {
+            "additionalProperties": true,
+            "title": "Row",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "item_id",
+          "rerun",
+          "row"
+        ],
+        "title": "NodeAnswer",
+        "type": "object"
+      },
       "NodeDescription": {
         "description": "A node type as ``GET /api/v1/nodes`` gives it: the spec and the JSON\nSchema of its config, for the palette and the config form.",
         "properties": {
@@ -4948,7 +5176,23 @@
         "type": "string"
       },
       "ObservabilityReport": {
+        "description": "Platform admins and auditors read the whole platform. Another user\nreads the use of the projects that they can open, and nothing of others.",
         "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "boolean"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectUse"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
           "reachable": {
             "title": "Reachable",
             "type": "boolean"
@@ -4968,7 +5212,14 @@
             "type": "array"
           },
           "runs": {
-            "$ref": "#/components/schemas/RunCounts"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "totals": {
             "anyOf": [
@@ -4987,7 +5238,10 @@
           }
         },
         "required": [
+          "platform",
           "reachable",
+          "projects",
+          "days",
           "totals",
           "rows",
           "rejections",
@@ -5690,6 +5944,43 @@
         "title": "PendingChange",
         "type": "object"
       },
+      "PieceQuestion": {
+        "description": "A question to the document search, with the settings of an agent.",
+        "properties": {
+          "chunk_overlap": {
+            "default": 30,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Chunk Overlap",
+            "type": "integer"
+          },
+          "chunk_size": {
+            "default": 300,
+            "maximum": 4000.0,
+            "minimum": 50.0,
+            "title": "Chunk Size",
+            "type": "integer"
+          },
+          "question": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "top_k": {
+            "default": 2,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "PieceQuestion",
+        "type": "object"
+      },
       "Port": {
         "properties": {
           "description": {
@@ -6219,6 +6510,30 @@
         "title": "ProjectUpdate",
         "type": "object"
       },
+      "ProjectUse": {
+        "description": "The model use of one project in the last days.",
+        "properties": {
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project",
+          "requests",
+          "tokens"
+        ],
+        "title": "ProjectUse",
+        "type": "object"
+      },
       "PromptCreate": {
         "properties": {
           "description": {
@@ -6302,6 +6617,13 @@
           "project": {
             "title": "Project",
             "type": "string"
+          },
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/PromptUse"
+            },
+            "title": "Uses",
+            "type": "array"
           },
           "versions": {
             "title": "Versions",
@@ -6449,6 +6771,13 @@
             "title": "Project",
             "type": "string"
           },
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/PromptUse"
+            },
+            "title": "Uses",
+            "type": "array"
+          },
           "versions": {
             "title": "Versions",
             "type": "integer"
@@ -6533,6 +6862,36 @@
         "title": "PromptText",
         "type": "object"
       },
+      "PromptUse": {
+        "description": "An agent version with a prompt text, and its last gate result.",
+        "properties": {
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "required": [
+          "ref",
+          "stage",
+          "verdict"
+        ],
+        "title": "PromptUse",
+        "type": "object"
+      },
       "PromptVersionCreated": {
         "properties": {
           "content_hash": {
@@ -6584,6 +6943,13 @@
               "type": "string"
             },
             "title": "Used By",
+            "type": "array"
+          },
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/PromptUse"
+            },
+            "title": "Uses",
             "type": "array"
           },
           "variables": {
@@ -6656,6 +7022,13 @@
               "type": "string"
             },
             "title": "Used By",
+            "type": "array"
+          },
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/PromptUse"
+            },
+            "title": "Uses",
             "type": "array"
           },
           "variables": {
@@ -8126,6 +8499,11 @@
             "title": "Latency S",
             "type": "number"
           },
+          "load_s": {
+            "default": 0.0,
+            "title": "Load S",
+            "type": "number"
+          },
           "model": {
             "anyOf": [
               {
@@ -8888,6 +9266,11 @@
           },
           "latency_s": {
             "title": "Latency S",
+            "type": "number"
+          },
+          "load_s": {
+            "default": 0.0,
+            "title": "Load S",
             "type": "number"
           },
           "model": {
@@ -12266,6 +12649,66 @@
         ]
       }
     },
+    "/api/v1/assets/check": {
+      "post": {
+        "description": "The checks of an upload without the upload: the first rows or the\nfirst text, or what is wrong. Nothing is stored.",
+        "operationId": "check_api_v1_assets_check_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_check_api_v1_assets_check_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
     "/api/v1/assets/{asset_id}": {
       "get": {
         "operationId": "get_asset_api_v1_assets__asset_id__get",
@@ -12568,6 +13011,68 @@
         ]
       }
     },
+    "/api/v1/assets/{asset_id}/versions/{number}/pieces": {
+      "post": {
+        "description": "The pieces that an agent would get for this question.",
+        "operationId": "pieces_api_v1_assets__asset_id__versions__number__pieces_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PieceQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentPieces"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pieces",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
     "/api/v1/assets/{asset_id}/versions/{number}/rows": {
       "get": {
         "operationId": "rows_api_v1_assets__asset_id__versions__number__rows_get",
@@ -12637,6 +13142,92 @@
           }
         },
         "summary": "Rows",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
+    "/api/v1/assets/{asset_id}/versions/{number}/text": {
+      "get": {
+        "description": "A part of the text of a document, and where ``find`` is in it.",
+        "operationId": "text_api_v1_assets__asset_id__versions__number__text_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 4000,
+              "maximum": 20000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "find",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Find",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentText"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Text",
         "tags": [
           "assets"
         ]
@@ -14570,7 +15161,7 @@
     },
     "/api/v1/observability": {
       "get": {
-        "description": "Gateway latency percentiles by key and model, token counts,\nrejections and the run queue.",
+        "description": "The model use of the user's projects. Admins and auditors also get\nthe latency by key and model, the rejections and the run queue.",
         "operationId": "observability_api_v1_observability_get",
         "responses": {
           "200": {
@@ -16919,6 +17510,85 @@
           }
         },
         "summary": "Stream Events",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/{run_id}/nodes/{node_id}/answers": {
+      "get": {
+        "description": "The answers of a node in a run that did not succeed (yet), after\nthe answer with the id ``after``. A run that succeeded has them in\nthe output of the node.",
+        "operationId": "node_answers_api_v1_runs__run_id__nodes__node_id__answers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "title": "Node Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NodeAnswer"
+                  },
+                  "title": "Response Node Answers Api V1 Runs  Run Id  Nodes  Node Id  Answers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Node Answers",
         "tags": [
           "runs"
         ]

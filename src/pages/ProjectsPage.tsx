@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useCreateProject, useProjects, useTeams } from '../api/queries';
-import { ArchivedCard } from '../archive/ArchivedCard';
 import { useAccess } from '../auth/session';
 import { Button, Card, EmptyState, ErrorState, Modal, PageHeader, SelectField, Spinner, TextField, useToast } from '../components/ui';
 import { Page } from '../layout/AppShell';
@@ -14,9 +13,8 @@ const SLUG = '[a-z0-9][a-z0-9\\-]*';
 
 /** Personal projects of the user and the projects of the user's teams, one line each (canvas: Teams, Projects). */
 export function ProjectsPage() {
-  const [showArchived, setShowArchived] = useState(false);
   const { selected, select } = useProjectChoice();
-  const projects = useProjects(showArchived);
+  const projects = useProjects();
 
   return (
     <Page>
@@ -25,10 +23,9 @@ export function ProjectsPage() {
         title={t('Projects')}
         actions={
           <>
-            <label className="flex items-center gap-2 text-sm text-ink-muted">
-              <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} className="accent-[#f59e0b]" />
-              {t('Show the archive')}
-            </label>
+            <Link to="/archive" className="px-2 text-sm text-link hover:underline">
+              {t('Archive')}
+            </Link>
             <NewProject />
           </>
         }
@@ -46,7 +43,6 @@ export function ProjectsPage() {
           <ProjectTable label={t('Projects')} projects={projects.data} chosen={selected} onChoose={select} />
         </Card>
       )}
-      {showArchived && <ArchivedCard />}
     </Page>
   );
 }

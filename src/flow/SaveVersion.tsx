@@ -74,9 +74,9 @@ export function SaveVersion({ project, flow, agent, name, onDone, onCancel }: Sa
         <Card>
           <CardHeader title={t('Where')} note={latest && t('{0}, latest version v{1}', chosen, latest.number)} />
           <form onSubmit={submit} className="flex flex-col gap-4 border-t border-line p-[18px]">
-            <SelectField label={t('Agent')} value={chosen} onChange={(event) => setPicked(event.target.value)}>
+            <SelectField search label={t('Agent')} value={chosen} onChange={(event) => setPicked(event.target.value)}>
               {own.map((item) => (
-                <option key={item.slug} value={item.slug}>
+                <option key={item.slug} value={item.slug} data-line={item.description}>
                   {item.slug}
                 </option>
               ))}

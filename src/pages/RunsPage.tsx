@@ -77,6 +77,7 @@ export function RunsPage() {
       />
       <div className="max-w-xs">
         <SelectField
+          search
           label={t('Workflow')}
           value={workflowId ?? ''}
           onChange={(event) => {
@@ -87,7 +88,7 @@ export function RunsPage() {
         >
           <option value="">{t('All runs')}</option>
           {(workflows.data ?? []).map((workflow) => (
-            <option key={workflow.id} value={workflow.id}>
+            <option key={workflow.id} value={workflow.id} data-line={workflow.description}>
               {workflow.name}
             </option>
           ))}

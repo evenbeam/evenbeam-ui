@@ -14,6 +14,7 @@ import { LabShell, type LabInfo } from './LabShell';
 import { ModelSelect } from './ModelSelect';
 import { LineDiff } from './LineDiff';
 import type { LeaderboardRow, PromptRun } from './types';
+import { AssetOptions } from '../data/AssetOptions';
 import { t } from '../i18n';
 
 const lab = LABS.prompt;
@@ -202,17 +203,14 @@ function Editor({ prompts }: { prompts: PromptRecord[] }) {
               </Button>
             </div>
             <SelectField
+              search
               label={t('Dataset for the score')}
               value={datasetId ?? ''}
               onChange={(event) => setDatasetId(Number(event.target.value) || null)}
               hint={rows && !questions.length ? t('No row has the fields context and question.') : rows ? t('{0} questions, each one with a judge model', Math.min(questions.length, MOST_QUESTIONS)) : t('Rows with the fields context and question.')}
             >
               <option value="">{t('Choose a dataset…')}</option>
-              {datasets.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
+              <AssetOptions assets={datasets} />
             </SelectField>
           </div>
         </Card>

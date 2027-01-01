@@ -41,14 +41,25 @@ export class Limits {
 
   /** One step stricter or looser, inside the values that make sense. */
   static step(id: string, value: number, by: 1 | -1): number {
-    if (id === Limits.TIME) return Math.max(1, Math.min(300, Math.round(value) + by));
-    if (id === Limits.MARGIN) return Math.max(0, Math.min(0.5, Math.round((value + by * 0.01) * 100) / 100));
-    return Math.max(0.5, Math.min(0.99, Math.round((value + by * 0.05) * 100) / 100));
+    if (id === Limits.TIME) return Limits.inside(id, Math.round(value) + by);
+    if (id === Limits.MARGIN) return Limits.inside(id, value + by * 0.01);
+    // The next multiple of 0.05: 0.95 goes up to 0.99, and 0.99 goes down to 0.95 again.
+    const steps = Math.round(value * 100) / 5;
+    return Limits.inside(id, (by > 0 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1) * 0.05);
+  }
+
+  /** The nearest value that makes sense. */
+  static inside(id: string, value: number): number {
+    const [least, most] = id === Limits.TIME ? [1, 300] : id === Limits.MARGIN ? [0, 0.5] : [0.5, 0.99];
+    return Math.max(least, Math.min(most, Math.round(value * 100) / 100));
+  }
+
+  static sign(id: string): string {
+    return id === Limits.TIME || id === Limits.MARGIN ? '≤' : '≥';
   }
 
   static show(id: string, value: number): string {
-    if (id === Limits.TIME) return `≤ ${value} s`;
-    return id === Limits.MARGIN ? `≤ ${value.toFixed(2)}` : `≥ ${value.toFixed(2)}`;
+    return id === Limits.TIME ? `${Limits.sign(id)} ${value} s` : `${Limits.sign(id)} ${value.toFixed(2)}`;
   }
 
   private static read(suite: Suite, id: string): number | undefined {

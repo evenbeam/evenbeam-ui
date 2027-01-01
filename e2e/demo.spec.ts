@@ -70,13 +70,9 @@ test.describe('demo script', () => {
       await expect(members.getByText('lena', { exact: true }).first()).toBeVisible();
       await expect(members.getByText('vic', { exact: true }).first()).toBeVisible();
       await session.open('Agents', 'Agents');
-      await page.getByLabel('Project', { exact: true }).selectOption(TEAM);
-      await page.getByLabel('Agent slug').fill(agent);
-      await page.getByRole('button', { name: 'Register' }).click();
+      await session.registerAgent(agent, TEAM);
       await expect(page.getByText('Next step: create the first version below.')).toBeVisible();
-      await session.selectModel(MODEL);
-      await page.getByLabel('System prompt').fill('Answer yes or no.');
-      await page.getByRole('button', { name: 'Create version' }).click();
+      await session.createVersion(MODEL, 'Answer yes or no.');
       await expect(page.getByText(`${TEAM}/${agent}@v1 created.`)).toBeVisible();
     });
 
@@ -175,23 +171,18 @@ test.describe('demo script', () => {
     await test.step('5. datasets and prompts', async () => {
       await session.open('Datasets', 'Datasets');
       await session.open('Prompts', 'Prompts');
-      await expect(page.getByRole('table', { name: 'Saved prompts' }).getByText('refund-answer').first()).toBeVisible();
+      await expect(page.getByRole('table', { name: 'Prompts' }).getByText('refund-answer').first()).toBeVisible();
     });
 
     await test.step('5b. a golden set: upload, fix a row, gate on the new version', async () => {
       const golden = `${agent}-golden`;
-      await session.open('Datasets', 'Datasets');
-      await page.getByLabel('Name').fill(golden);
-      await page.getByLabel('File', { exact: true }).setInputFiles({ name: 'golden.jsonl', mimeType: 'application/jsonl', buffer: Buffer.from(GOLDEN) });
-      await page.getByLabel(/Check for suite/).selectOption('chat');
-      await page.getByRole('button', { name: 'Upload', exact: true }).click();
-      await expect(page.getByText(`${golden} v1 uploaded.`)).toBeVisible();
+      await session.addFile('/datasets/new', golden, { name: 'golden.jsonl', mimeType: 'application/jsonl', buffer: Buffer.from(GOLDEN) });
+      await expect(page.getByRole('heading', { level: 1, name: golden })).toBeVisible();
 
-      await page.getByRole('button', { name: 'Edit row 1' }).click();
-      await page.getByLabel('Row 1 JSON').fill('{"id": "g1", "question": "Can I get a refund on day 3 with 20 API calls?", "label": "yes"}');
-      await page.getByRole('button', { name: 'Apply' }).click();
-      await page.getByLabel('Note').fill('row 1 had the wrong label');
-      await page.getByRole('button', { name: 'Save as new version' }).click();
+      await page.getByRole('link', { name: 'Edit rows' }).click();
+      await page.getByLabel('label of row 1').fill('yes');
+      await page.getByLabel('What changed and why').fill('row 1 had the wrong label');
+      await page.getByRole('button', { name: 'Save version 2' }).click();
       await expect(page.getByText('Version 2 saved.')).toBeVisible();
 
       await session.openVersion(TEAM, agent, 1, 'settings');

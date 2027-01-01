@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { useAssets } from '../api/queries';
 import type { AssetRecord } from '../api/types';
 import { SelectField } from '../components/ui';
+import { AssetOptions } from '../data/AssetOptions';
 import { t } from '../i18n';
 
 const SHA = /^[0-9a-f]{64}$/;
@@ -25,7 +26,7 @@ export function CorpusField({ project, value, onChange }: { project: string; val
     return (
       <p className="text-sm text-ink-soft">
         {t('The project has no documents yet.')}{' '}
-        <Link to="/datasets" className="text-link hover:underline">
+        <Link to="/documents/new" className="text-link hover:underline">
           {t('Upload a document')}
         </Link>
       </p>
@@ -33,14 +34,10 @@ export function CorpusField({ project, value, onChange }: { project: string; val
   }
   const known = corpora.data?.some((item) => item.name === value);
   return (
-    <SelectField label={t('Documents')} value={value} onChange={(event) => onChange(event.target.value)} hint={t('A new version of the documents goes live after a gate has passed with it.')}>
+    <SelectField search label={t('Documents')} value={value} onChange={(event) => onChange(event.target.value)} hint={t('A new version of the documents goes live after a gate has passed with it.')}>
       <option value="">{t('Choose…')}</option>
       {value && !known && <option value={value}>{name}</option>}
-      {corpora.data?.map((item) => (
-        <option key={item.id} value={item.name}>
-          {nameOf(item)}
-        </option>
-      ))}
+      {corpora.data && <AssetOptions assets={corpora.data} keyOf={(item) => item.name} versions />}
     </SelectField>
   );
 }

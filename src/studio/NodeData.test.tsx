@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { NodeDescription, NodeRun } from '../api/types';
-import { renderRoutes } from '../test/render';
+import { FetchStub, renderRoutes } from '../test/render';
 import type { StudioEdge, StudioNode } from './model';
 import { NodeData } from './NodeData';
 import { NodeDataWindow } from './NodeDataWindow';
@@ -54,6 +54,22 @@ describe('NodeDataWindow', () => {
     await userEvent.type(within(input).getByRole('searchbox'), 'question 25');
     expect(within(input).getByText('Question 25')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Output' })).getByText('0.50 s')).toBeInTheDocument();
+  });
+
+  it('shows the answers while the model works, next to the questions', async () => {
+    new FetchStub()
+      .on('GET', '/api/v1/runs/r1/nodes/gen/answers', 200, [
+        { id: 1, item_id: 't0', rerun: 0, row: { item_id: 't0', output: 'yes', expected: 'yes', latency_s: 0.4, load_s: 6.2 } },
+        { id: 2, item_id: 't1', rerun: 0, row: { item_id: 't1', output: 'maybe', expected: 'yes', latency_s: 0.6, load_s: 0 } },
+      ])
+      .install();
+    renderRoutes([{ path: '/', element: <NodeDataWindow runId="r1" node={NODE} runs={[RUNS[0], run('gen', null, { status: 'running', total: 30, answered: 2 })]} lines={LINES} onClose={vi.fn()} /> }], '/');
+    const output = screen.getByRole('region', { name: 'Output' });
+    expect(await within(output).findByText('2 of 30 answers')).toBeInTheDocument();
+    // The newest answer is the first row.
+    const [, first] = within(output).getAllByRole('row');
+    expect(first).toHaveTextContent('Question 1maybeyes0.60 s');
+    expect(within(output).getByText(/Its load took 6\.2/)).toBeInTheDocument();
   });
 
   it('shows the error of a failed node', async () => {

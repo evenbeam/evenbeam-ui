@@ -1,4 +1,5 @@
 import type { NodeRun } from '../api/types';
+import type { AnswerRow } from './AnswerTable';
 
 /** One port of a node in a run, with the value that went through it. */
 export interface PortData {
@@ -53,6 +54,22 @@ export class NodeData {
   /** The values that came out. */
   outputs(node: string, ports: Port[]): PortData[] {
     return ports.map((port) => ({ port: port.name, type: port.type, from: '', value: this.output(node, port.name) }));
+  }
+
+  /** The text of each question of the run, by the id of its row. */
+  questions(): Map<string, string> {
+    const items = this.runs.flatMap((run) => Object.values(run.outputs ?? {})).flatMap((value) => (isBag(value) && Array.isArray(value.items) ? value.items.filter(isBag) : []));
+    return new Map(
+      items.map((item) => {
+        const fields = isBag(item.fields) ? item.fields : {};
+        return [NodeData.text(item.id), NodeData.text(fields.question ?? fields.text ?? Object.values(fields)[0] ?? item.id)];
+      }),
+    );
+  }
+
+  /** The answers of a model; null: the value is something else. */
+  static answers(value: unknown): AnswerRow[] | null {
+    return isBag(value) && Array.isArray(value.rows) && value.rows.every((row) => isBag(row) && 'item_id' in row && 'output' in row) ? (value.rows as unknown as AnswerRow[]) : null;
   }
 
   private output(node: string, port: string): unknown {
