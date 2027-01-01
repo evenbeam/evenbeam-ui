@@ -250,7 +250,9 @@ test.describe('demo script', () => {
         await page.getByRole('button', { name: 'Confirm' }).click();
         if (verdicts[number] === 'PASS') {
           await expect(page.getByText(`v${number} is now production.`)).toBeVisible();
-          await expect(page.getByText(`gate of v${number}: PASS`, { exact: true })).toBeVisible();
+          await page.getByRole('button', { name: 'Overview' }).click();
+          await expect(page.getByRole('dialog').getByText(`gate of v${number}: PASS`, { exact: true })).toBeVisible();
+          await page.keyboard.press('Escape');
           await page.getByRole('tab', { name: /^Versions/ }).click();
           await expect(page.getByLabel('Export text')).toContainText('chat.completions.create');
         } else await expect(page.getByText(/production needs PASS/)).toBeVisible();
@@ -271,13 +273,15 @@ test.describe('demo script', () => {
 
   test('9-10: observability and viewer access', async ({ page }) => {
     const session = new DemoSession(page);
-    await session.signIn('vic', DEMO_PASSWORD);
+    await session.signIn(ADMIN, ADMIN_PASSWORD);
 
-    await test.step('9. observability shows the gateway numbers', async () => {
+    await test.step('9. observability shows the gateway numbers to an admin', async () => {
       await session.open('Observability', 'Observability');
       await expect(page.getByText('Gateway overhead p95')).toBeVisible();
       await expect(page.getByText(MODEL, { exact: true }).first()).toBeVisible();
     });
+    await session.signOut();
+    await session.signIn('vic', DEMO_PASSWORD);
 
     await test.step('10. a viewer reads but does not act', async () => {
       await session.openVersion(TEAM, BOT, 2, 'gates');
@@ -286,10 +290,13 @@ test.describe('demo script', () => {
       // A viewer may write in a personal project, not in the team's project.
       await session.chooseProject(TEAM);
       await session.open('Agents', 'Agents');
-      // The register form offers only the projects where the user may write.
-      const projects = page.getByLabel('Project', { exact: true }).locator('option');
-      await expect(projects.filter({ hasText: /personal/ })).toHaveCount(1);
-      await expect(projects.filter({ hasText: /Customer Support/ })).toHaveCount(0);
+      // Only the personal project is left to write in, so the form does not ask for one.
+      await page.getByRole('button', { name: 'New agent' }).click();
+      const form = page.getByRole('dialog');
+      await form.getByRole('button', { name: /^Next/ }).click();
+      await expect(form.getByLabel('Agent name')).toBeVisible();
+      await expect(form.getByLabel('Project', { exact: true })).toHaveCount(0);
+      await page.keyboard.press('Escape');
     });
     await session.signOut();
   });

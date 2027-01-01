@@ -22,10 +22,10 @@ export function TokensLeft({ project, everywhere = false, className }: { project
     <Link
       to={`/projects?project=${encodeURIComponent(project)}`}
       title={spend.detail}
-      className={cn('inline-flex min-h-9 flex-col justify-center gap-1 text-xs whitespace-nowrap transition-colors hover:text-link', Spend.INK[tone], !everywhere && project === selected && 'min-[1440px]:hidden', className)}
+      className={cn('inline-flex min-h-9 shrink-0 flex-col justify-center gap-1 text-xs whitespace-nowrap transition-colors hover:text-link', Spend.INK[tone], !everywhere && project === selected && 'min-[1440px]:hidden', className)}
     >
       <span className="flex items-center gap-1.5">
-        <Icon aria-hidden className="size-4 shrink-0" /> {percent === 0 ? t('No tokens left today') : t('{0} tokens used', spend.used.toLocaleString())}
+        <Icon aria-hidden className="size-4 shrink-0" /> {percent === 0 ? t('No tokens left today') : percent === null ? t('{0} tokens used', spend.used.toLocaleString()) : t('{0} tokens', spend.used.toLocaleString())}
         {percent !== 0 && <span className={percent === null ? 'text-ink-muted' : undefined}>{percent === null ? t('· no limit') : t('· {0}% left', percent)}</span>}
       </span>
       {percent !== null && (

@@ -45,7 +45,7 @@ export class DemoSession {
   }
 
   /** Opens a version of an agent, on one tab of its page; returns when its state line shows. */
-  async openVersion(project: string, agent: string, number: number, tab = 'overview'): Promise<void> {
+  async openVersion(project: string, agent: string, number: number, tab = 'versions'): Promise<void> {
     await this.page.goto(`/agents/${project}/${agent}?v=${number}&tab=${tab}`);
     await expect(this.page.getByText(`${project}/${agent}@v${number}`).first()).toBeVisible();
   }

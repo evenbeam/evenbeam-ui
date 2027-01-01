@@ -2708,4 +2708,5 @@ export const TR: Record<string, string> = {
   'The tokens of this work are not known before it starts.': 'Bu işin kaç token harcayacağı başlamadan bilinemiyor.',
   'How many tokens each person may use in a day. When they are finished, no model answers this person until 00:00 UTC.': 'Her kişinin günde kullanabileceği token. Bitince 00:00 UTC\'ye kadar bu kişiye hiçbir model cevap vermez.',
   'Start it': 'Başlat',
+  '{0} tokens': '{0} token',
 };

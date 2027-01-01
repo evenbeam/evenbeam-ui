@@ -265,7 +265,7 @@ test.describe('stage 2 acceptance', () => {
         if (page_[other] && page_[other] !== GOLDEN) await expect(page.getByText(page_[other])).toHaveCount(0);
       }
       await session.open('Prompts', 'Prompts');
-      const saved = page.getByRole('table', { name: 'Prompts' });
+      const saved = page.locator('main').getByRole('table');
       await expect(saved.getByText(PROMPT, { exact: true })).toHaveCount(1);
       await (await new MainNav(page).link('Workflow Studio')).click();
       await page.getByRole('link', { name: 'Test workflow' }).click();

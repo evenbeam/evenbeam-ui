@@ -60,7 +60,7 @@ export function ProjectPicker() {
         title={current?.kind === 'team' ? `${label} · ${t('team {0}', current.team)}` : label}
         className="flex min-h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-transparent px-3 text-[13px] text-ink transition-colors hover:bg-raised"
       >
-        <span className="max-w-28 truncate">{label}</span>
+        <span className="max-w-20 truncate min-[1600px]:max-w-28">{label}</span>
         <ChevronDown aria-hidden className="size-3.5 text-ink-muted" />
       </button>
       {open && (
