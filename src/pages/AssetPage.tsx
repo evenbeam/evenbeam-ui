@@ -8,6 +8,7 @@ import { UseInAgent } from '../assets/UseInAgent';
 import { useAccess } from '../auth/session';
 import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Button, Card, EmptyState, ErrorState, Mono, Spinner, StateChip, Table, Tabs, Td, Th, useToast, type TabItem } from '../components/ui';
 import { DataPath } from '../data/DataPath';
+import { DatasetFields } from '../data/DatasetFields';
 import { DataShell } from '../data/DataShell';
 import { DetailsForm } from '../data/DetailsForm';
 import { DocumentContent } from '../data/DocumentContent';
@@ -18,7 +19,7 @@ import { formatDate } from '../lib/format';
 import { cn } from '../lib/utils';
 import { useCanWrite } from '../projects/ProjectContext';
 
-type Tab = 'content' | 'pieces' | 'versions' | 'uses' | 'settings';
+type Tab = 'content' | 'fields' | 'pieces' | 'versions' | 'uses' | 'settings';
 
 /** One dataset or one document: what is in it, its versions and who uses it. */
 export function AssetPage({ kind }: { kind: AssetKind }) {
@@ -42,7 +43,7 @@ export function AssetPage({ kind }: { kind: AssetKind }) {
   const uses = [...new Set(asset.history.flatMap((item) => item.used_by ?? []))];
   const tabs: TabItem<Tab>[] = [
     { value: 'content', label: dataset ? t('Rows') : t('Content') },
-    ...(dataset ? [] : [{ value: 'pieces' as const, label: t('Pieces') }]),
+    dataset ? { value: 'fields', label: t('Fields') } : { value: 'pieces', label: t('Pieces') },
     { value: 'versions', label: t('Versions'), count: asset.history.length },
     { value: 'uses', label: t('Used by'), count: uses.length },
     { value: 'settings', label: t('Settings') },
@@ -85,6 +86,7 @@ export function AssetPage({ kind }: { kind: AssetKind }) {
         <Tabs pills label={t('Sections')} items={tabs} value={tab} onChange={(value) => go({ tab: value })} />
         <div key={`${tab}-${number}`} role="tabpanel" aria-label={tabs.find((item) => item.value === tab)?.label} className="eb-enter flex flex-col gap-4">
           {tab === 'content' && (dataset ? <RowsView id={asset.id} number={number} /> : <DocumentContent id={asset.id} number={number} />)}
+          {tab === 'fields' && <DatasetFields id={asset.id} canWrite={canWrite} />}
           {tab === 'pieces' && <DocumentPieces id={asset.id} number={number} />}
           {tab === 'versions' && <Versions asset={asset} shown={number} onShow={(v) => go({ v, tab: 'content' })} />}
           {tab === 'uses' && <Uses uses={uses} />}

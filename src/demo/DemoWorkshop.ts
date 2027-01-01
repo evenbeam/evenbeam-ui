@@ -1,3 +1,4 @@
+import { DemoFields } from './DemoFields';
 import { DemoTokens } from './DemoTokens';
 import type { FlowStep, LiveUse,
   Agent,
@@ -18,6 +19,7 @@ import type { FlowStep, LiveUse,
   VersionSpec,
   VersionSpecDraft,
   Workflow,
+  FieldRule,
 } from '../api/types';
 import { t } from '../i18n';
 import { DemoData } from './data';
@@ -71,6 +73,9 @@ export class DemoWorkshop {
     ['POST', /^\/api\/v1\/assets\/(\d+)\/versions$/, (m, body) => this.upload(Number(m[1]), body)],
     ['POST', /^\/api\/v1\/assets\/(\d+)\/rows$/, (m, body) => this.saveRows(Number(m[1]), body.rows as Body[], text(body.note))],
     ['POST', /^\/api\/v1\/assets\/(\d+)\/rows:append$/, (m, body) => this.saveRows(Number(m[1]), [...DemoData.rows(Number(m[1])), ...(body.rows as Body[])], text(body.note))],
+    ['GET', /^\/api\/v1\/assets\/(\d+)\/fields$/, (m) => DemoFields.of(Number(m[1]))],
+    ['PUT', /^\/api\/v1\/assets\/(\d+)\/fields$/, (m, body) => DemoFields.save(Number(m[1]), body.rules as FieldRule[])],
+    ['POST', /^\/api\/v1\/assets\/(\d+)\/fields\/try$/, (m, body) => DemoFields.of(Number(m[1]), body.rules as FieldRule[])],
     ['PUT', /^\/api\/v1\/assets\/(\d+)\/official$/, (m, body) => this.change(DemoData.assets.find((asset) => asset.id === Number(m[1])), { official: (body.version as number | null) ?? null }, 'dataset.official', text(body.reason))],
     ['POST', /^\/api\/v1\/prompts$/, (_, body, url) => this.addPrompt(body, url)],
     ['POST', /^\/api\/v1\/prompts\/(\d+)\/versions$/, (m, body) => this.promptVersion(Number(m[1]), body)],

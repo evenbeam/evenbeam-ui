@@ -1,7 +1,7 @@
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { keys } from '../api/queries';
-import type { AssetKind, AssetRows, DocumentPieces, DocumentText, FileCheck, PieceQuestion } from '../api/types';
+import type { AssetKind, AssetRows, DatasetFields, DocumentPieces, DocumentText, FieldRule, FileCheck, PieceQuestion } from '../api/types';
 import type { Row } from './Rows';
 
 /** The most rows that the server gives in one answer. */
@@ -52,5 +52,34 @@ export function usePieces(id: number, number: number) {
   return useMutation({
     mutationFn: async (body: PieceQuestion): Promise<DocumentPieces> =>
       (await api.POST('/api/v1/assets/{asset_id}/versions/{number}/pieces', { params: { path: { asset_id: id, number } }, body })).data!,
+  });
+}
+
+const fieldsKey = (id: number) => ['assets', 'detail', id, 'fields'];
+
+/** The rules of a dataset, checked against its newest rows. */
+export function useFields(id: number) {
+  return useQuery({
+    queryKey: fieldsKey(id),
+    queryFn: async (): Promise<DatasetFields> => (await api.GET('/api/v1/assets/{asset_id}/fields', { params: { path: { asset_id: id } } })).data!,
+  });
+}
+
+/** How the rows fit rules that are not saved yet. */
+export function useTryFields(id: number, rules: FieldRule[]) {
+  return useQuery({
+    queryKey: [...fieldsKey(id), 'try', rules],
+    placeholderData: keepPreviousData,
+    retry: false,
+    gcTime: 0,
+    queryFn: async (): Promise<DatasetFields> => (await api.POST('/api/v1/assets/{asset_id}/fields/try', { params: { path: { asset_id: id } }, body: { rules } })).data!,
+  });
+}
+
+export function useSetFields(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (rules: FieldRule[]): Promise<DatasetFields> => (await api.PUT('/api/v1/assets/{asset_id}/fields', { params: { path: { asset_id: id } }, body: { rules } })).data!,
+    onSuccess: (fields) => queryClient.setQueryData(fieldsKey(id), fields),
   });
 }
