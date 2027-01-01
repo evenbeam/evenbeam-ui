@@ -1,3 +1,5 @@
+import { SpendButton } from '../spend/SpendButton';
+import { useWriteProject } from '../projects/ProjectContext';
 import { ModelName } from '../agent/ModelPlace';
 import { useMutation } from '@tanstack/react-query';
 import { Play, Upload } from 'lucide-react';
@@ -57,16 +59,10 @@ export function RagLab() {
       setSource(t('{0} · {1} characters', label ?? document.filename, document.characters.toLocaleString()));
     },
   });
+  const project = useWriteProject();
+  const grid = { raw_text: knowledge, test_queries: questions, chunk_sizes: chunkSizes, chunk_overlaps: chunkOverlaps, models: [model], judge_model: judge || null };
   const benchmark = useMutation({
-    mutationFn: () =>
-      lab.post<RagBenchmark>('/benchmark', {
-        raw_text: knowledge,
-        test_queries: questions,
-        chunk_sizes: chunkSizes,
-        chunk_overlaps: chunkOverlaps,
-        models: [model],
-        judge_model: judge || null,
-      }),
+    mutationFn: () => lab.post<RagBenchmark>('/benchmark', grid),
   });
   const best = benchmark.data?.results.find((row) => row.run_name === benchmark.data?.best_run);
 
@@ -88,9 +84,9 @@ export function RagLab() {
         result={best && { text: t('DONE'), tone: 'good', line: t('best: {0} / {1}, {2}', best.chunk_size, best.chunk_overlap, best.model) }}
         ready={t('{0} ways to try', configs)}
       >
-        <Button variant="primary" onClick={() => benchmark.mutate()} busy={benchmark.isPending} disabled={!model || !configs || !questions.length || !knowledge.trim()}>
+        <SpendButton project={project?.slug ?? ''} work={() => ({ lab: { lab: 'rag', path: '/benchmark', body: { ...grid, raw_text: '', model } } })} title={t('Run the grid')} variant="primary" onSpend={() => benchmark.mutate()} busy={benchmark.isPending} disabled={!model || !configs || !questions.length || !knowledge.trim()}>
           <Play aria-hidden className="size-4" /> {configs === 1 ? t('Run grid · 1 config') : t('Run grid · {0} configs', configs)}
-        </Button>
+        </SpendButton>
       </LabBar>
       <div className="grid items-start gap-3.5 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3.5">

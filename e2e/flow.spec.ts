@@ -71,7 +71,7 @@ test('from a new project to an answer of the live address', async ({ page, reque
     await session.selectModel(MODEL);
     await page.getByRole('button', { name: 'Add step' }).first().click();
     await page.getByRole('group', { name: 'Add a step here' }).getByRole('button', { name: 'Document search' }).click();
-    await page.getByLabel('Documents').selectOption({ label: 'refund-policy v1' });
+    await page.getByRole('combobox', { name: 'Documents' }).selectOption({ label: 'refund-policy v1' });
     await page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: /^Model/ }).click();
     await page.getByLabel('Prompt', { exact: true }).fill('Policy:\n{search}\n\nQuestion: {question}\nAnswer with yes or no only.');
     await expect(state.getByText('READY', { exact: true })).toBeVisible();
@@ -95,6 +95,7 @@ test('from a new project to an answer of the live address', async ({ page, reque
     await giveQuestions(page, 'enough', questions(75));
     await page.locator('main').getByRole('button', { name: 'Run gate' }).click();
     await page.locator('main').getByRole('button', { name: 'Run gate' }).last().click();
+    await session.spend();
     await expect(page).toHaveURL(/\/gates\/\d+/);
     const state = page.getByRole('region', { name: 'State' });
     await expect(state.getByText(REAL ? 'PASS' : /PASS|FAIL/).first()).toBeVisible({ timeout: GATE_TIMEOUT_MS });

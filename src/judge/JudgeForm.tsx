@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ModelPlace } from '../agent/ModelPlace';
 import { useModels, useSaveGateSettings, useVersions } from '../api/queries';
-import type { Agent, GateSettingsView, JudgeSamples } from '../api/types';
+import type { Agent, EstimateRequest, GateSettingsView, JudgeSamples } from '../api/types';
 import { Spinner, StepForm, TextAreaField, useToast, type FormStep } from '../components/ui';
 import { t } from '../i18n';
 import { useKept } from '../lib/useKept';
@@ -14,7 +14,6 @@ import { MarkAnswers } from './MarkAnswers';
 import { useJudgeOpinions } from './useJudgeOpinions';
 
 const QUESTION = 'Is the answer correct and does it name the reason? Answer yes or no.';
-const COMPARE = 3;
 
 /** Model, question, the marks of a person, the comparison, the limit: then the judge may decide. */
 export function JudgeForm({ agent, view, from, onDone, onCancel }: { agent: Agent; view: GateSettingsView; from: JudgeSamples; onDone: () => void; onCancel?: () => void }) {
@@ -41,6 +40,12 @@ export function JudgeForm({ agent, view, from, onDone, onCancel }: { agent: Agen
       question.trim(),
       samples.map((sample) => sample.item_id),
     );
+  /** The answers that the judge did not read yet. */
+  const rest = (): EstimateRequest => {
+    const left = samples.filter((sample) => !opinions[sample.item_id]);
+    const length = left.reduce((sum, sample) => sum + sample.answer.length + JSON.stringify(sample.fields).length, 0) / Math.max(1, left.length);
+    return { questions: [{ model: judge, text: question.padEnd(question.length + Math.ceil(length)), times: Math.max(1, left.length), max_tokens: 64 }] };
+  };
   const steps: FormStep[] = [
     {
       title: t('Model'),
@@ -94,6 +99,8 @@ export function JudgeForm({ agent, view, from, onDone, onCancel }: { agent: Agen
         <>
           <TokensLeft project={agent.project} />
           <CompareJudge
+            project={agent.project}
+            work={rest}
             judge={judge}
             total={samples.length}
             agreement={agreement}
@@ -130,10 +137,7 @@ export function JudgeForm({ agent, view, from, onDone, onCancel }: { agent: Agen
       steps={steps}
       at={at}
       onStep={setAt}
-      onNext={(step) => {
-        setAt(step + 1);
-        if (step + 1 === COMPARE && !reads && agreement.total < samples.length) start();
-      }}
+      onNext={(step) => setAt(step + 1)}
       onCancel={onCancel}
       finish={t('Use it in the gate')}
       onFinish={finish}

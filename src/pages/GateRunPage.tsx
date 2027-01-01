@@ -1,3 +1,4 @@
+import { SpendButton } from '../spend/SpendButton';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, Play, RotateCw, Workflow } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -297,20 +298,32 @@ function GateActions({ gate, status, left }: { gate: GateRun; status: Run['statu
         <Download aria-hidden className="size-4" /> {t('Export report')}
       </Button>
       {access?.canIn('gate.run', access.teamOf(project), project) && (
-        <Button size="sm" className="min-h-9" onClick={rerun} busy={start.isPending} disabled={gate.verdict === null}>
+        <SpendButton
+          project={project}
+          work={() => ({ gate: { agent, version: Number(number), suite: suiteName(gate.suite) } })}
+          title={t('Run gate')}
+          size="sm"
+          className="min-h-9"
+          onSpend={rerun}
+          busy={start.isPending}
+          disabled={gate.verdict === null}
+        >
           <RotateCw aria-hidden className="size-4" /> {gate.can_continue ? t('Start again') : t('Re-run')}
-        </Button>
+        </SpendButton>
       )}
       {gate.can_continue && access?.canIn('gate.run', access.teamOf(project), project) && (
-        <Button
+        <SpendButton
+          project={project}
+          work={() => ({ rest_of: gate.run_id! })}
+          title={t('Continue the gate')}
           size="sm"
           variant="primary"
           className="min-h-9"
           busy={resume.isPending}
-          onClick={() => resume.mutate(gate.id, { onSuccess: (next) => navigate(`/gates/${next.id}`), onError: (error) => toast(error.message, 'error') })}
+          onSpend={() => resume.mutate(gate.id, { onSuccess: (next) => navigate(`/gates/${next.id}`), onError: (error) => toast(error.message, 'error') })}
         >
           <Play aria-hidden className="size-4" /> {left ? t('Continue with {0} rows', left) : t('Continue')}
-        </Button>
+        </SpendButton>
       )}
     </div>
   );

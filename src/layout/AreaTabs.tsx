@@ -15,6 +15,7 @@ export function OperateTabs() {
     { label: t('Labs'), to: '/operate/labs', shown: true },
     { label: t('Providers'), to: '/providers', shown: access?.canAdmin('platform.admin') },
     { label: t('People'), to: '/access', shown: true },
+    { label: t('Tokens'), to: '/tokens', shown: access?.canAdmin('platform.admin') },
     { label: t('Settings'), to: '/settings', shown: access?.canAdmin('platform.admin') },
     { label: t('Audit'), to: '/audit', shown: access?.canAdmin('audit.read') },
   ];

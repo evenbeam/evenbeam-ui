@@ -1,3 +1,4 @@
+import { DemoTokens } from './DemoTokens';
 import type { FlowStep, LiveUse,
   Agent,
   AgentDatasets,
@@ -85,6 +86,9 @@ export class DemoWorkshop {
     ['POST', /^\/api\/v1\/projects\/[^/]+\/try-flow$/, (_, body) => DemoFlow.run((body.flow as { steps: FlowStep[] }).steps, body.fields as Record<string, string>)],
     ['GET', /^\/api\/v1\/live\/([^/]+)\/([^/]+)\/use$/, (m) => this.liveUse(m[1], m[2])],
     ['GET', /^\/api\/v1\/projects\/([^/]+)\/quota$/, (m) => this.quota(m[1])],
+    ['POST', /^\/api\/v1\/estimates$/, (_, body) => DemoTokens.estimate(body)],
+    ['GET', /^\/api\/v1\/admin\/person-tokens$/, () => DemoTokens.people()],
+    ['PUT', /^\/api\/v1\/admin\/person-tokens(?:\/([^/]+))?$/, (m, body) => DemoTokens.set(m[1], body.tokens_per_day as number | null)],
     ['PUT', /^\/api\/v1\/admin\/projects\/([^/]+)\/quota$/, (m, body) => this.setQuota(m[1], body)],
     ['POST', /^\/api\/v1\/teams$/, (_, body) => this.addTeam(body)],
     ['PATCH', /^\/api\/v1\/teams\/([^/]+)$/, (m, body) => this.change(this.team(m[1]), body, 'team.update')],
@@ -524,7 +528,9 @@ export class DemoWorkshop {
     const used = project === DemoData.PROJECT;
     // Each answer of a run in the demo uses the tokens of a short question.
     const asked = [...this.runs.values()].filter((run) => run.about.project === project).reduce((sum, run) => sum + run.answered - run.kept, 0);
-    return { project, day: now().slice(0, 10), requests_today: (used ? 412 : 0) + asked, tokens_today: (used ? 96_300 : 0) + asked * 206, requests_per_day: used ? 2000 : null, tokens_per_day: used ? 200_000 : null, ...this.quotas.get(project) };
+    const tokens = (used ? 96_300 : 0) + asked * 206;
+    const person = { tokens_today: (used ? 31_000 : 0) + asked * 206, tokens_per_day: DemoTokens.mostOf(DemoData.me.username) };
+    return { project, day: now().slice(0, 10), person, requests_today: (used ? 412 : 0) + asked, tokens_today: tokens, requests_per_day: used ? 2000 : null, tokens_per_day: used ? 200_000 : null, ...this.quotas.get(project) };
   }
 
   private setQuota(project: string, body: Body): ProjectQuota {

@@ -1,3 +1,4 @@
+import { SpendButton } from '../spend/SpendButton';
 import { TokensLeft } from '../projects/TokensLeft';
 import { Play } from 'lucide-react';
 import { useState } from 'react';
@@ -22,6 +23,7 @@ export function RunGateForm({ agent, version, production, versions }: { agent: A
   // "production", a version number as text, or "none".
   const [baseline, setBaseline] = useState('production');
   const chosen = suite || own || (suites.data?.includes(agent.type) ? agent.type : suites.data?.[0]) || '';
+  const against = baseline === 'none' ? null : baseline === 'production' ? 'production' : Number(baseline);
   const run = () =>
     start.mutate(
       {
@@ -29,7 +31,7 @@ export function RunGateForm({ agent, version, production, versions }: { agent: A
         agent: agent.slug,
         number: version.number,
         suite: chosen,
-        baseline: baseline === 'none' ? null : baseline === 'production' ? 'production' : Number(baseline),
+        baseline: against,
       },
       {
         onSuccess: (gate) => navigate(`/gates/${gate.id}`),
@@ -60,9 +62,15 @@ export function RunGateForm({ agent, version, production, versions }: { agent: A
           <option value="none">{t('None: thresholds only')}</option>
         </SelectField>
       </div>
-      <Button variant="primary" onClick={run} busy={start.isPending} disabled={!chosen || !questions || questions.none}>
+      <SpendButton
+        project={agent.project}
+        work={() => ({ gate: { agent: agent.slug, version: version.number, suite: chosen, baseline: against } })}
+        title={t('Run gate')}
+        variant="primary"
+        onSpend={run}
+        busy={start.isPending} disabled={!chosen || !questions || questions.none}>
         <Play aria-hidden className="size-4" /> {t('Run gate')}
-      </Button>
+      </SpendButton>
       <TokensLeft project={agent.project} />
       {questions?.warning && (
         <p role="status" className="w-full text-[13px] text-warn">

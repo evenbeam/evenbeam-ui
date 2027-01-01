@@ -242,7 +242,7 @@ export function useProjectQuota(project: string, follow = false) {
   return useQuery({
     queryKey: keys.quota(project),
     enabled: project !== '',
-    refetchInterval: follow ? 15_000 : false,
+    refetchInterval: follow ? 4_000 : false,
     queryFn: async (): Promise<ProjectQuota> =>
       (await api.GET('/api/v1/projects/{slug}/quota', { params: { path: { slug: project } } })).data!,
   });

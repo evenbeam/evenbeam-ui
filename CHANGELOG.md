@@ -5,6 +5,12 @@
 Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 
 ### Added
+- A button that starts many model requests shows the requests, the tokens and the cost
+  first, and starts after you say yes. A single question shows its tokens beside the
+  button.
+- The top bar shows the percentage of your tokens that is left, and follows a run live.
+  It turns yellow at 50%, orange at 25% and red at 10%.
+- **Tokens** in Operate: an admin sets the daily tokens of everybody and of one person.
 - The judge has five steps: model, question, your opinion, compare, limit. You mark
   the answers first and do not wait for the judge. Your marks stay when you change
   the judge or its question.

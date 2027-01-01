@@ -122,6 +122,7 @@ test.describe('demo script', () => {
       await page.getByLabel(/^Test questions/).fill('Until which day is a refund possible?');
       await page.getByLabel('Chunk sizes').fill('200');
       await page.getByRole('button', { name: /Run grid · 1 config/ }).click();
+      await session.spend();
       await expect(page.getByText('Best config')).toBeVisible({ timeout: LAB_TIMEOUT_MS });
     });
 
@@ -129,6 +130,7 @@ test.describe('demo script', () => {
       const flow = `${agent}-flow`;
       const runAndWait = async () => {
         await page.getByRole('region', { name: 'State' }).getByRole('button', { name: 'Run', exact: true }).click();
+        await session.spend();
         await expect(page.getByLabel('status succeeded')).toHaveCount(0);
         await expect(page.getByLabel('status succeeded')).toBeVisible({ timeout: LAB_TIMEOUT_MS });
       };
@@ -199,6 +201,7 @@ test.describe('demo script', () => {
       // gate does not start.
       await expect(page.getByText('5 of 73 questions. With so few, the gate does not start. Add 68 more.').first()).toBeVisible();
       await page.getByRole('button', { name: 'Run gate' }).click();
+      await session.spend();
       await expect(page.getByText(/The dataset has 5 different questions and this gate needs 73/).first()).toBeVisible();
       await expect(page).not.toHaveURL(/\/gates\/\d+/);
     });
@@ -215,6 +218,7 @@ test.describe('demo script', () => {
         await session.openVersion(TEAM, BOT, number, 'gates');
         await page.getByLabel('Suite', { exact: true }).selectOption(GateRows.suite('chat'));
         await page.getByRole('button', { name: 'Run gate' }).click();
+      await session.spend();
         await expect(page).toHaveURL(/\/gates\/\d+(\?|$)/);
         const banner = page.getByText(/checks passed|checks did not pass|stopped with an error/);
         await expect(banner).toBeVisible({ timeout: GATE_TIMEOUT_MS });

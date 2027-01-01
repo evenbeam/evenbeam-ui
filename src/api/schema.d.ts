@@ -176,6 +176,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/person-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People
+         * @description The daily tokens of every person and their use today. Platform
+         *     admin only.
+         */
+        get: operations["people_api_v1_admin_person_tokens_get"];
+        /**
+         * Set Everybody
+         * @description The daily tokens of each person without a number of their own;
+         *     null: no limit. Platform admin only (audit: quota.set).
+         */
+        put: operations["set_everybody_api_v1_admin_person_tokens_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/person-tokens/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Person
+         * @description The daily tokens of one person; null: the number for everybody.
+         *     Platform admin only (audit: quota.set).
+         */
+        put: operations["set_person_api_v1_admin_person_tokens__username__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/prices": {
         parameters: {
             query?: never;
@@ -972,6 +1019,28 @@ export interface paths {
          */
         put: operations["describe_api_v1_descriptions_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/estimates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate
+         * @description About how many tokens a gate, a run, a lab request or some
+         *     questions use, and what the limits of today still give. Nothing
+         *     starts.
+         */
+        post: operations["estimate_api_v1_estimates_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3639,6 +3708,43 @@ export interface components {
              */
             reason: string;
         };
+        /** Estimate */
+        Estimate: {
+            /** Calls */
+            calls: number;
+            /** Cost */
+            cost: number | null;
+            /** Models */
+            models: components["schemas"]["ModelWork"][];
+            /** Most Tokens */
+            most_tokens: number | null;
+            /** Tokens */
+            tokens: number;
+            /** Tokens Left */
+            tokens_left: number | null;
+        };
+        /**
+         * EstimateRequest
+         * @description One kind of work.
+         */
+        EstimateRequest: {
+            gate?: components["schemas"]["GateWork"] | null;
+            lab?: components["schemas"]["LabWork"] | null;
+            /** Questions */
+            questions?: components["schemas"]["QuestionWork"][] | null;
+            /** Rest Of */
+            rest_of?: string | null;
+            workflow?: components["schemas"]["Workflow"] | null;
+        };
+        /**
+         * EverybodyTokens
+         * @description The daily tokens of each person without a number of their own. None:
+         *     no limit.
+         */
+        EverybodyTokens: {
+            /** Tokens Per Day */
+            tokens_per_day: number | null;
+        };
         /**
          * FailedVersion
          * @description The newest version of an agent when its last gate says FAIL and it is
@@ -3930,6 +4036,33 @@ export interface components {
          * @enum {string}
          */
         GateTrigger: "manual" | "ci" | "nightly";
+        /** GateWork */
+        GateWork: {
+            /** Agent */
+            agent: string;
+            /**
+             * Baseline
+             * @default production
+             */
+            baseline: string | number | null;
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /**
+             * Suite
+             * @default
+             */
+            suite: string;
+            /** Version */
+            version: number;
+        };
         /** GatewayStatus */
         GatewayStatus: {
             /** Egress Mode */
@@ -4320,6 +4453,20 @@ export interface components {
             /** Profile */
             profile: string;
         };
+        /** LabWork */
+        LabWork: {
+            /**
+             * Body
+             * @default {}
+             */
+            body: {
+                [key: string]: unknown;
+            };
+            /** Lab */
+            lab: string;
+            /** Path */
+            path: string;
+        };
         /** LatencyRow */
         LatencyRow: {
             /** Key */
@@ -4624,6 +4771,41 @@ export interface components {
             /** Model */
             model: string;
             /** Prompt Tokens */
+            prompt_tokens: number;
+            /**
+             * Provider
+             * @default
+             */
+            provider: string;
+        };
+        /**
+         * ModelWork
+         * @description The calls of one model.
+         */
+        ModelWork: {
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Completion Tokens
+             * @default 0
+             */
+            completion_tokens: number;
+            /** Cost */
+            cost?: number | null;
+            /** Model */
+            model: string;
+            /**
+             * Most Tokens
+             * @default 0
+             */
+            most_tokens: number;
+            /**
+             * Prompt Tokens
+             * @default 0
+             */
             prompt_tokens: number;
             /**
              * Provider
@@ -5084,6 +5266,14 @@ export interface components {
             suite: components["schemas"]["Suite"];
         };
         /**
+         * OwnTokens
+         * @description The daily tokens of one person. None: the number for everybody.
+         */
+        OwnTokens: {
+            /** Tokens Per Day */
+            tokens_per_day: number | null;
+        };
+        /**
          * PairedSettings
          * @description Non-inferiority against the baseline: the candidate may be at most
          *     ``margin`` worse (one-sided lower bound at level 1 - alpha).
@@ -5185,6 +5375,37 @@ export interface components {
             suite: string;
             /** Version */
             version: string;
+        };
+        /** PersonLimit */
+        PersonLimit: {
+            /** Display Name */
+            display_name: string;
+            /** Own */
+            own: number | null;
+            /** Tokens Today */
+            tokens_today: number;
+            /** Username */
+            username: string;
+        };
+        /**
+         * PersonLimits
+         * @description Everybody's daily tokens (platform admin).
+         */
+        PersonLimits: {
+            /** People */
+            people: components["schemas"]["PersonLimit"][];
+            /** Tokens Per Day */
+            tokens_per_day: number | null;
+        };
+        /**
+         * PersonTokens
+         * @description The daily tokens of the signed-in person, all projects together.
+         */
+        PersonTokens: {
+            /** Tokens Per Day */
+            tokens_per_day: number | null;
+            /** Tokens Today */
+            tokens_today: number;
         };
         /**
          * PieceQuestion
@@ -5379,6 +5600,7 @@ export interface components {
              * Format: date
              */
             day: string;
+            person: components["schemas"]["PersonTokens"];
             /** Project */
             project: string;
             /** Requests Per Day */
@@ -5764,6 +5986,29 @@ export interface components {
             local: boolean;
             /** Name */
             name: string;
+        };
+        /**
+         * QuestionWork
+         * @description A text for one model, asked ``times`` times.
+         */
+        QuestionWork: {
+            /**
+             * Max Tokens
+             * @default 512
+             */
+            max_tokens: number;
+            /** Model */
+            model: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Times
+             * @default 1
+             */
+            times: number;
         };
         /**
          * QueuedRun
@@ -7382,6 +7627,94 @@ export interface operations {
             };
         };
     };
+    people_api_v1_admin_person_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonLimits"];
+                };
+            };
+        };
+    };
+    set_everybody_api_v1_admin_person_tokens_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EverybodyTokens"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonLimits"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_person_api_v1_admin_person_tokens__username__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnTokens"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonLimits"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     prices_api_v1_admin_prices_get: {
         parameters: {
             query?: never;
@@ -8955,6 +9288,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Described"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    estimate_api_v1_estimates_post: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Estimate"];
                 };
             };
             /** @description Validation Error */

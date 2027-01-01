@@ -79,6 +79,11 @@ export class DemoSession {
     await this.page.getByRole('button', { name: 'Create version' }).click();
   }
 
+  /** Yes to the tokens that a button is about to use. */
+  async spend(): Promise<void> {
+    await this.page.getByRole('dialog').getByRole('button', { name: 'Start', exact: true }).click();
+  }
+
   /** A new dataset or document: the file, what we read, the name. */
   async addFile(address: string, name: string, file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
     await this.page.goto(address);

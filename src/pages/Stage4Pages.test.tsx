@@ -86,6 +86,7 @@ describe('project quota', () => {
         tokens_per_day: null,
         requests_today: 40,
         tokens_today: 1200,
+        person: { tokens_today: 1200, tokens_per_day: null },
       })
       .on('PUT', '/api/v1/admin/projects/support/quota', 200, {
         project: 'support',
@@ -94,6 +95,7 @@ describe('project quota', () => {
         tokens_per_day: null,
         requests_today: 40,
         tokens_today: 1200,
+        person: { tokens_today: 1200, tokens_per_day: null },
       });
     fetch.install();
     renderRoutes(routes, '/projects');

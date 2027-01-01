@@ -57,6 +57,9 @@
   --color-run-bg: var(--eb-run-bg);
   --color-run: var(--eb-run);
   --color-warn: var(--eb-warn);
+  /* Few tokens left: yellow, then orange, then the red of fail. */
+  --color-low: var(--eb-low);
+  --color-lower: var(--eb-lower);
 }
 
 @theme {
@@ -119,6 +122,8 @@
   --eb-run-bg: #3b2a0a;
   --eb-run: #fcd34d;
   --eb-warn: #fbbf24;
+  --eb-low: #fde047;
+  --eb-lower: #fb923c;
 
   --eb-aurora-1: rgb(99 102 241 / 0.55);
   --eb-aurora-2: rgb(245 158 11 / 0.42);
@@ -175,6 +180,8 @@
   --eb-run-bg: #f0dfac;
   --eb-run: #92400e;
   --eb-warn: #92400e;
+  --eb-low: #854d0e;
+  --eb-lower: #c2410c;
 
   --eb-aurora-1: rgb(129 140 248 / 0.28);
   --eb-aurora-2: rgb(251 191 36 / 0.25);

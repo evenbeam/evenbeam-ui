@@ -1,3 +1,6 @@
+import { SpendButton } from '../spend/SpendButton';
+import { CostNote } from '../spend/CostNote';
+import { useWriteProject } from '../projects/ProjectContext';
 import { ModelName } from '../agent/ModelPlace';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Play, Repeat, Save } from 'lucide-react';
@@ -132,6 +135,7 @@ function Editor({ prompts }: { prompts: PromptRecord[] }) {
         repeats,
       }),
   });
+  const project = useWriteProject();
   const evaluate = useMutation({
     mutationFn: () =>
       lab.post('/evaluate', {
@@ -159,9 +163,10 @@ function Editor({ prompts }: { prompts: PromptRecord[] }) {
         }
         ready={edited ? t('Edited: runs use this text, not the stored version.') : t('Same text as {0}', stored?.label ?? '')}
       >
-        <Button onClick={() => evaluate.mutate()} busy={evaluate.isPending} disabled={!questions.length || !template.trim() || strange !== null}>
+        <SpendButton project={project?.slug ?? ''} work={() => ({ lab: { lab: 'prompt', path: '/evaluate', body: { questions: questions.slice(0, MOST_QUESTIONS), model: model || null } } })} title={t('Score with a dataset')} onSpend={() => evaluate.mutate()} busy={evaluate.isPending} disabled={!questions.length || !template.trim() || strange !== null}>
           <Play aria-hidden className="size-4" /> {evaluate.isPending ? t('Scoring…') : t('Score with a dataset')}
-        </Button>
+        </SpendButton>
+        <CostNote project={project?.slug ?? ''} work={canTry ? { lab: { lab: 'prompt', path: '/run', body: { template, context, question, model: model || null } } } : null} />
         <Button variant="primary" onClick={() => run.mutate(1)} busy={run.isPending && run.variables === 1} disabled={!canTry}>
           <Play aria-hidden className="size-4" /> {t('Run once')}
         </Button>

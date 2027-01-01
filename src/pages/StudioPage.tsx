@@ -1,3 +1,4 @@
+import { SpendButton } from '../spend/SpendButton';
 import { TokensLeft } from '../projects/TokensLeft';
 import {
   Background,
@@ -708,9 +709,9 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     setEdges([...edges, ...lines]);
   };
   const runButton = (className: string) => (
-    <Button variant="primary" className={className} onClick={run} busy={start.isPending}>
+    <SpendButton project={project?.slug ?? ''} work={() => ({ workflow })} title={t('Run the workflow')} variant="primary" className={className} onSpend={run} busy={start.isPending}>
       <Play aria-hidden className="size-4" /> {t('Run')}
-    </Button>
+    </SpendButton>
   );
 
   /** What to do now, for the panel when no node is selected. */
@@ -818,9 +819,9 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
           </Button>
         )}
         {canRun && !readOnly && !running && !paused && !starting && (
-          <Button variant={nodeRuns.data?.can_continue && !stale ? 'secondary' : 'primary'} className="min-h-[38px]" onClick={run} busy={start.isPending} disabled={!canStart} title={canStart ? undefined : (missing?.title ?? validation.data?.issues[0]?.message)}>
+          <SpendButton project={project?.slug ?? ''} work={() => ({ workflow })} title={t('Run the workflow')} variant={nodeRuns.data?.can_continue && !stale ? 'secondary' : 'primary'} className="min-h-[38px]" onSpend={run} busy={start.isPending} disabled={!canStart} hint={canStart ? undefined : (missing?.title ?? validation.data?.issues[0]?.message)}>
             <Play aria-hidden className="size-4" /> {t('Run')}
-          </Button>
+          </SpendButton>
         )}
       </StudioStateBar>
       {agentParam && !choosing && <OpenVersion key={`${agentParam}@${params.get('v')}`} agent={agentParam} number={Number(params.get('v'))} onRun={openTry} onGate={openGate} onChoose={choose} />}

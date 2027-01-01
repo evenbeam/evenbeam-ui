@@ -1,3 +1,6 @@
+import { SpendButton } from '../spend/SpendButton';
+import { CostNote } from '../spend/CostNote';
+import { useWriteProject } from '../projects/ProjectContext';
 import { useMutation } from '@tanstack/react-query';
 import { ListChecks, RotateCcw, Send, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -50,6 +53,7 @@ export function MemoryLab() {
       lab.post('/feedback', { session_id: session, user_message: turns[index].message, ai_response: turns[index].reply.response, rating }),
     onSuccess: (_, { index, rating }) => setTurns((current) => current.map((turn, at) => (at === index ? { ...turn, rating } : turn))),
   });
+  const project = useWriteProject();
   const consistency = useMutation({
     mutationFn: () => lab.post<ConsistencyReport>('/consistency', { model: model || null }),
   });
@@ -84,9 +88,9 @@ export function MemoryLab() {
         }
         ready={t('Chat with it, or run the scripted recall turns.')}
       >
-        <Button variant="primary" onClick={() => consistency.mutate()} busy={consistency.isPending}>
+        <SpendButton project={project?.slug ?? ''} work={() => ({ lab: { lab: 'memory', path: '/consistency', body: { model: model || null } } })} title={t('Run consistency suite')} variant="primary" onSpend={() => consistency.mutate()} busy={consistency.isPending}>
           <ListChecks aria-hidden className="size-4" /> {t('Run consistency suite')}
-        </Button>
+        </SpendButton>
       </LabBar>
       <div className="grid items-start gap-3.5 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3.5">
@@ -123,6 +127,7 @@ export function MemoryLab() {
                   <Send aria-hidden className="size-4" /> {t('Send')}
                 </Button>
               </form>
+              <CostNote project={project?.slug ?? ''} work={message.trim() ? { lab: { lab: 'memory', path: '/chat', body: { message, model: model || null } } } : null} />
             </div>
           </Card>
           <Card>

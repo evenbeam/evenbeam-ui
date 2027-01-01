@@ -39,12 +39,12 @@ export const SCENARIOS: Scenario[] = [
     gates: [2, 3],
     steps: [
       { path: agent('refund-bot', 'v=1'), say: t('refund-bot answers refund questions. Its first prompt only says: answer with yes or no.') },
-      { path: agent('refund-bot', 'v=1&tab=gates'), say: t('Is it good enough? The gate asks 40 questions, two times each.'), press: [t('Run gate')] },
+      { path: agent('refund-bot', 'v=1&tab=gates'), say: t('Is it good enough? The gate asks 40 questions, two times each.'), press: [t('Run gate'), t('Start')] },
       { say: t('The model answers 80 times. This took 2 min 40 s. You see it faster.'), gate: true },
       { say: t('29 of 40 look fine. But the model said “No” all 80 times and refused 11 customers who had the right to a refund.'), answers: Recording.answers(2, REFUSED), press: [t('Open in Studio')] },
       { say: t('The same gate as a workflow: each node shows what it gave.') },
       { path: agent('refund-bot', 'v=2'), say: t('Version 2 gives the model the rule: compare the day with 14, then the calls with 500.') },
-      { path: agent('refund-bot', 'v=2&tab=gates'), say: t('The same questions, the same limits.'), press: [t('Run gate')] },
+      { path: agent('refund-bot', 'v=2&tab=gates'), say: t('The same questions, the same limits.'), press: [t('Run gate'), t('Start')] },
       { say: t('80 answers again, from the same model.'), gate: true },
       { say: t('40 of 40. The same customers now get the right answer.'), answers: Recording.answers(3, REFUSED) },
       { path: agent('refund-bot', 'v=2'), say: t('With a PASS it can be a candidate.'), press: [t('Make candidate'), t('Confirm')] },
@@ -60,7 +60,7 @@ export const SCENARIOS: Scenario[] = [
     gates: [7],
     steps: [
       { path: agent('support-bot', 'v=1&tab=datasets'), say: t('A small local model, and a dataset with only 5 questions.') },
-      { path: agent('support-bot', 'v=1&tab=gates'), say: t('The gate runs as always.'), press: [t('Run gate')] },
+      { path: agent('support-bot', 'v=1&tab=gates'), say: t('The gate runs as always.'), press: [t('Run gate'), t('Start')] },
       { say: t('10 answers from the local model. This took 51 s.'), gate: true },
       { say: t('All 5 are wrong. Mostly the model asks for more context, because the prompt does not give the rule.'), answers: Recording.answers(7, ['g1', 'g4']) },
       { say: t('The gate still gives no verdict: 5 rows are too few to prove a rate. It asks for more rows, and nothing goes live.') },
@@ -74,7 +74,7 @@ export const SCENARIOS: Scenario[] = [
     gates: [10],
     steps: [
       { path: agent('code-reviewer', 'v=1'), say: t('This agent looks for security issues in 60 pieces of Python code.') },
-      { path: agent('code-reviewer', 'v=1&tab=gates'), say: t('The gate knows the lines with an issue: 36 of them.'), press: [t('Run gate')] },
+      { path: agent('code-reviewer', 'v=1&tab=gates'), say: t('The gate knows the lines with an issue: 36 of them.'), press: [t('Run gate'), t('Start')] },
       { say: t('The review of 50 files took 29 minutes with the local model.'), gate: true },
       { say: t('It found 20 of the 36 issues. Each one that it named was real, but it missed almost half.') },
       { say: t('It was slow too: 95% of the reviews ended in 145 s, and the limit is 60 s. Six reviews failed because the lab lost its network.') },
@@ -88,7 +88,7 @@ export const SCENARIOS: Scenario[] = [
     gates: [8],
     steps: [
       { path: agent('refund-bot', 'v=1'), say: t('The same agent on another day. Its model is outside, and the gateway does not allow it.') },
-      { path: agent('refund-bot', 'v=1&tab=gates'), say: t('Someone starts the gate.'), press: [t('Run gate')] },
+      { path: agent('refund-bot', 'v=1&tab=gates'), say: t('Someone starts the gate.'), press: [t('Run gate'), t('Start')] },
       { say: t('The gateway answers in the place of the model.'), gate: true },
       { say: t('403 for all 80 calls: no question left the machine. The gate says ERROR, and the failed node says why.') },
     ],

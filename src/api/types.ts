@@ -95,6 +95,13 @@ export type RevalidationEntry = Schemas['RevalidationEntry'];
 export type PendingChange = Schemas['PendingChange'];
 export type QueuedRun = Schemas['QueuedRun'];
 export type ProjectName = Schemas['ProjectName'];
+export type PersonLimit = Schemas['PersonLimit'];
+export type PersonLimits = Schemas['PersonLimits'];
+export type Estimate = Schemas['Estimate'];
+export type EstimateRequest = Partial<Omit<Schemas['EstimateRequest'], 'gate' | 'questions'>> & {
+  gate?: Pick<Schemas['GateWork'], 'agent' | 'version'> & Partial<Schemas['GateWork']>;
+  questions?: (Pick<Schemas['QuestionWork'], 'model'> & Partial<Schemas['QuestionWork']>)[];
+};
 export type ProjectQuota = Schemas['ProjectQuota'];
 export type QuotaSettings = Schemas['QuotaSettings'];
 export type NoteChange = Schemas['NoteChange'];

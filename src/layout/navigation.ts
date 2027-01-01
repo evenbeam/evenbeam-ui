@@ -80,7 +80,7 @@ export const NAVIGATION: NavGroup[] = [
         to: '/checks',
         icon: Settings2,
         hint: t('Nightly checks, labs, model providers, people and settings'),
-        within: ['/operate/labs', '/providers', '/access', '/settings', '/audit'],
+        within: ['/operate/labs', '/providers', '/access', '/tokens', '/settings', '/audit'],
       },
     ],
   },

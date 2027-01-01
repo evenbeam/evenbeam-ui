@@ -71,7 +71,7 @@ test('the first hour of a new user', async ({ page }) => {
       await expect(page.getByLabel('Prompt', { exact: true })).toHaveValue(prompt);
       await page.getByRole('link', { name: 'Test workflow' }).click();
       await expect(start).toHaveText(`What do you want to build with ${AGENT} v${number}?`);
-      await page.getByRole('button', { name: /Its model, prompt and questions/ }).click();
+      await page.getByRole('button', { name: /Its questions and steps/ }).click();
       await expect(page.locator('.react-flow__node').filter({ hasText: `reply@${number}` })).toBeVisible();
     }
     // The board stays when the user looks at the flow; "New" asks again.

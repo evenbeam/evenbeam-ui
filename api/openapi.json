@@ -1981,6 +1981,153 @@
         "title": "EgressChange",
         "type": "object"
       },
+      "Estimate": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelWork"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "most_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Tokens"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          },
+          "tokens_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Left"
+          }
+        },
+        "required": [
+          "calls",
+          "tokens",
+          "most_tokens",
+          "cost",
+          "models",
+          "tokens_left"
+        ],
+        "title": "Estimate",
+        "type": "object"
+      },
+      "EstimateRequest": {
+        "description": "One kind of work.",
+        "properties": {
+          "gate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GateWork"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lab": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabWork"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/QuestionWork"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Questions"
+          },
+          "rest_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest Of"
+          },
+          "workflow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Workflow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "EstimateRequest",
+        "type": "object"
+      },
+      "EverybodyTokens": {
+        "description": "The daily tokens of each person without a number of their own. None:\nno limit.",
+        "properties": {
+          "tokens_per_day": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Per Day"
+          }
+        },
+        "required": [
+          "tokens_per_day"
+        ],
+        "title": "EverybodyTokens",
+        "type": "object"
+      },
       "FailedVersion": {
         "description": "The newest version of an agent when its last gate says FAIL and it is\nnot live, also when it is a candidate.",
         "properties": {
@@ -2807,6 +2954,55 @@
         ],
         "title": "GateTrigger",
         "type": "string"
+      },
+      "GateWork": {
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "baseline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "production",
+            "title": "Baseline"
+          },
+          "force": {
+            "default": false,
+            "title": "Force",
+            "type": "boolean"
+          },
+          "model": {
+            "default": "",
+            "title": "Model",
+            "type": "string"
+          },
+          "suite": {
+            "default": "",
+            "title": "Suite",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "agent",
+          "version"
+        ],
+        "title": "GateWork",
+        "type": "object"
       },
       "GatewayStatus": {
         "properties": {
@@ -3841,6 +4037,30 @@
         "title": "LabStatus",
         "type": "object"
       },
+      "LabWork": {
+        "properties": {
+          "body": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Body",
+            "type": "object"
+          },
+          "lab": {
+            "title": "Lab",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lab",
+          "path"
+        ],
+        "title": "LabWork",
+        "type": "object"
+      },
       "LatencyRow": {
         "properties": {
           "key": {
@@ -4593,6 +4813,56 @@
           "completion_tokens"
         ],
         "title": "ModelUsage",
+        "type": "object"
+      },
+      "ModelWork": {
+        "description": "The calls of one model.",
+        "properties": {
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "completion_tokens": {
+            "default": 0,
+            "title": "Completion Tokens",
+            "type": "integer"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "most_tokens": {
+            "default": 0,
+            "title": "Most Tokens",
+            "type": "integer"
+          },
+          "prompt_tokens": {
+            "default": 0,
+            "title": "Prompt Tokens",
+            "type": "integer"
+          },
+          "provider": {
+            "default": "",
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "ModelWork",
         "type": "object"
       },
       "NameChange": {
@@ -5719,6 +5989,28 @@
         "title": "OwnSuiteVersion",
         "type": "object"
       },
+      "OwnTokens": {
+        "description": "The daily tokens of one person. None: the number for everybody.",
+        "properties": {
+          "tokens_per_day": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Per Day"
+          }
+        },
+        "required": [
+          "tokens_per_day"
+        ],
+        "title": "OwnTokens",
+        "type": "object"
+      },
       "PairedSettings": {
         "description": "Non-inferiority against the baseline: the candidate may be at most\n``margin`` worse (one-sided lower bound at level 1 - alpha).",
         "properties": {
@@ -5942,6 +6234,96 @@
           "changes"
         ],
         "title": "PendingChange",
+        "type": "object"
+      },
+      "PersonLimit": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "own": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own"
+          },
+          "tokens_today": {
+            "title": "Tokens Today",
+            "type": "integer"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "display_name",
+          "own",
+          "tokens_today"
+        ],
+        "title": "PersonLimit",
+        "type": "object"
+      },
+      "PersonLimits": {
+        "description": "Everybody's daily tokens (platform admin).",
+        "properties": {
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonLimit"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "tokens_per_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Per Day"
+          }
+        },
+        "required": [
+          "tokens_per_day",
+          "people"
+        ],
+        "title": "PersonLimits",
+        "type": "object"
+      },
+      "PersonTokens": {
+        "description": "The daily tokens of the signed-in person, all projects together.",
+        "properties": {
+          "tokens_per_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Per Day"
+          },
+          "tokens_today": {
+            "title": "Tokens Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tokens_per_day",
+          "tokens_today"
+        ],
+        "title": "PersonTokens",
         "type": "object"
       },
       "PieceQuestion": {
@@ -6322,6 +6704,9 @@
             "title": "Day",
             "type": "string"
           },
+          "person": {
+            "$ref": "#/components/schemas/PersonTokens"
+          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -6363,7 +6748,8 @@
           "project",
           "day",
           "requests_today",
-          "tokens_today"
+          "tokens_today",
+          "person"
         ],
         "title": "ProjectQuota",
         "type": "object"
@@ -7277,6 +7663,41 @@
           "allowed"
         ],
         "title": "ProviderStatus",
+        "type": "object"
+      },
+      "QuestionWork": {
+        "description": "A text for one model, asked ``times`` times.",
+        "properties": {
+          "max_tokens": {
+            "default": 512,
+            "maximum": 32768.0,
+            "minimum": 1.0,
+            "title": "Max Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 400000,
+            "title": "Text",
+            "type": "string"
+          },
+          "times": {
+            "default": 1,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Times",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "QuestionWork",
         "type": "object"
       },
       "QueuedRun": {
@@ -10941,6 +11362,121 @@
         ]
       }
     },
+    "/api/v1/admin/person-tokens": {
+      "get": {
+        "description": "The daily tokens of every person and their use today. Platform\nadmin only.",
+        "operationId": "people_api_v1_admin_person_tokens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonLimits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "People",
+        "tags": [
+          "quotas"
+        ]
+      },
+      "put": {
+        "description": "The daily tokens of each person without a number of their own;\nnull: no limit. Platform admin only (audit: quota.set).",
+        "operationId": "set_everybody_api_v1_admin_person_tokens_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EverybodyTokens"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonLimits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Everybody",
+        "tags": [
+          "quotas"
+        ]
+      }
+    },
+    "/api/v1/admin/person-tokens/{username}": {
+      "put": {
+        "description": "The daily tokens of one person; null: the number for everybody.\nPlatform admin only (audit: quota.set).",
+        "operationId": "set_person_api_v1_admin_person_tokens__username__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnTokens"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonLimits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Person",
+        "tags": [
+          "quotas"
+        ]
+      }
+    },
     "/api/v1/admin/prices": {
       "get": {
         "operationId": "prices_api_v1_admin_prices_get",
@@ -13596,6 +14132,66 @@
         "summary": "Describe",
         "tags": [
           "archive"
+        ]
+      }
+    },
+    "/api/v1/estimates": {
+      "post": {
+        "description": "About how many tokens a gate, a run, a lab request or some\nquestions use, and what the limits of today still give. Nothing\nstarts.",
+        "operationId": "estimate_api_v1_estimates_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstimateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Estimate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Estimate",
+        "tags": [
+          "quotas"
         ]
       }
     },

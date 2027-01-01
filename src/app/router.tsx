@@ -64,6 +64,7 @@ export const router = createBrowserRouter(
             { path: 'labs', lazy: async () => ({ Component: (await import('../pages/LabsPage')).LabsPage }) },
             { path: 'operate/labs', lazy: async () => ({ Component: (await import('../pages/LabStatusPage')).LabStatusPage }) },
             { path: 'labs/:lab', lazy: async () => ({ Component: (await import('../pages/LabPage')).LabPage }) },
+            { path: 'tokens', lazy: async () => ({ Component: (await import('../spend/PersonTokensPage')).PersonTokensPage }) },
             { path: 'access', lazy: async () => ({ Component: (await import('../pages/AccessPage')).AccessPage }) },
             { path: 'teams', lazy: async () => ({ Component: (await import('../pages/TeamsPage')).TeamsPage }) },
             { path: 'audit', lazy: async () => ({ Component: (await import('../pages/AuditPage')).AuditPage }) },

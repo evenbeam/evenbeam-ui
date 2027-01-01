@@ -90,6 +90,8 @@ test('walk from the agent to its gate', async ({ page }) => {
   await look(1500);
   const start = page.getByRole('dialog').getByRole('button', { name: 'Run gate' });
   if (await start.isVisible()) await start.click();
+  await look(1500);
+  await page.getByRole('dialog').getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('main').getByText('PASS', { exact: true }).first()).toBeVisible({ timeout: 90_000 });
   await look(3000);
   await page.mouse.wheel(0, 500);

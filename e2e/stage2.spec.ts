@@ -231,10 +231,9 @@ test.describe('stage 2 acceptance', () => {
           prompt: { name: PROMPT, system: 'Answer yes or no.', template: '{question}' },
         });
       }
-      // N2: the same dataset and prompt names in both projects.
+      // N2: the same dataset names in both projects. The versions put the same prompt in both.
       for (const project of [personal, DOCS]) {
         await api.upload(project, GOLDEN, QUESTIONS(project));
-        await api.post(`/api/v1/prompts?project=${project}`, { name: PROMPT, system: 'Answer yes or no.', template: '{question}' });
       }
       await api.upload(personal, ONLY_A, QUESTIONS('only'));
       const sha = (await api.get(`/api/v1/assets?project=${personal}&kind=dataset`)).find((asset: { name: string }) => asset.name === ONLY_A).latest
@@ -348,6 +347,7 @@ test.describe('stage 2 acceptance', () => {
       await session.openVersion(DOCS, BOT_B, 1, 'gates');
       await page.getByLabel('Suite', { exact: true }).selectOption(GateRows.suite('chat'));
       await page.getByRole('button', { name: 'Run gate' }).click();
+      await session.spend();
       await expect(page).toHaveURL(/\/gates\/\d+/);
       gateId = Number(new URL(page.url()).pathname.split('/').pop());
       await expect(page.getByText(/checks passed|checks did not pass|stopped with an error|NOT ENOUGH DATA/).first()).toBeVisible({ timeout: GATE_TIMEOUT_MS });

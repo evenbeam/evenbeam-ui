@@ -56,6 +56,7 @@ describe('change the model', () => {
     expect(options.map((option) => option.getAttribute('aria-label'))).toEqual([expect.stringContaining('qwen2.5:7b'), expect.stringContaining('groq-fast')]);
     await userEvent.click(options[1]);
     await userEvent.click(screen.getByRole('button', { name: /Copy and run the gate/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
 
     await vi.waitFor(async () => expect(await sent(fetch, `${BASE}/versions/2/gates`)).toEqual([{ suite: 'chat', force: false, baseline: 'production' }]));
     const [copy] = await sent(fetch, `${BASE}/versions`);

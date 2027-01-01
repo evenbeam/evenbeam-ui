@@ -23,6 +23,7 @@ export class PageHelp {
     ['/projects', 'Projects', 'Your role in each project, its members and its model use today.'],
     ['/teams', 'Teams', 'Members of each team and their roles. A role gives the same rights in every project of the team.'],
     ['/operate/labs', 'Lab status', 'Which labs run. Gates and workflows that use a stopped lab end with an error.'],
+    ['/tokens', 'Daily tokens', 'How many tokens each person may use in a day. When they are finished, no model answers this person until 00:00 UTC.'],
     ['/access', 'People', 'API keys for CI and scripts. A key has a role and works only in its projects.'],
     ['/profile', 'My profile', 'Your name, your roles and your password.'],
     ['/providers', 'Providers', 'The model providers of the gateway, their keys and prices, and the projects that may use them.'],

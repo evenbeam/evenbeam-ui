@@ -91,8 +91,9 @@ describe('release flow on the agent page', () => {
     await userEvent.selectOptions(await screen.findByLabelText('Baseline'), '1');
     expect(await screen.findByText('It asks the 40 questions of help@1. Compares with v1.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Run gate/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
 
-    const post = fetch.requests.find((request) => request.method === 'POST')!;
+    const post = fetch.requests.find((request) => request.method === 'POST' && request.url.includes('/gates'))!;
     expect(await post.clone().json()).toMatchObject({ suite: 'rag', baseline: 1 });
   });
 

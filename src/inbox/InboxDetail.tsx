@@ -1,3 +1,4 @@
+import { SpendButton } from '../spend/SpendButton';
 import { Link, useNavigate } from 'react-router';
 import { RotateCcw, RotateCw } from 'lucide-react';
 import { specParts } from '../agent/SpecDiff';
@@ -44,9 +45,15 @@ function Actions({ item, version }: { item: InboxItem; version: FleetEntry }) {
   return (
     <>
       {gate && item.kind !== 'approve' && access?.canIn('gate.run', version.team, version.project) && (
-        <Button onClick={rerun} busy={start.isPending}>
+        <SpendButton
+          project={version.project}
+          work={() => ({ gate: { agent: version.agent, version: version.number, suite: suiteName(gate.suite) } })}
+          title={t('Run gate')}
+          onSpend={rerun}
+          busy={start.isPending}
+        >
           <RotateCw aria-hidden className="size-4" /> {t('Run again')}
-        </Button>
+        </SpendButton>
       )}
       {earlier && access?.canIn('version.promote', version.team, version.project) && (
         <Link to={`/agents/${version.project}/${version.agent}?v=${earlier.number}&move=production`} className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.secondary)}>

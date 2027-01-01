@@ -1,3 +1,6 @@
+import { CostNote } from '../spend/CostNote';
+import { FlowTokens } from '../spend/FlowTokens';
+import type { FlowDraft } from './FlowDraft';
 import { Play } from 'lucide-react';
 import type { FormEvent } from 'react';
 import type { FlowAnswer, StepResult } from '../api/types';
@@ -6,6 +9,8 @@ import { t } from '../i18n';
 import { formatSeconds } from '../lib/format';
 
 interface FlowTryProps {
+  project: string;
+  flow: FlowDraft;
   inputs: string[];
   fields: Record<string, string>;
   onField: (name: string, value: string) => void;
@@ -20,7 +25,7 @@ interface FlowTryProps {
 }
 
 /** One question through the flow: what each step gave, and how long it took. */
-export function FlowTry({ inputs, fields, onField, onTry, busy, blocked, error, answer, asked }: FlowTryProps) {
+export function FlowTry({ project, flow, inputs, fields, onField, onTry, busy, blocked, error, answer, asked }: FlowTryProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onTry();
@@ -33,9 +38,12 @@ export function FlowTry({ inputs, fields, onField, onTry, busy, blocked, error, 
         {inputs.map((name) => (
           <TextField key={name} label={name} value={fields[name] ?? ''} onChange={(event) => onField(name, event.target.value)} />
         ))}
-        <Button type="submit" variant="primary" className="self-start" busy={busy} disabled={blocked || empty}>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" variant="primary" busy={busy} disabled={blocked || empty}>
           <Play aria-hidden className="size-4" /> {t('Try')}
-        </Button>
+          </Button>
+          <CostNote project={project} work={blocked || empty ? null : FlowTokens.of(flow, fields)} />
+        </div>
       </form>
       {busy && <LongWait />}
       {error && <ErrorState error={error} />}

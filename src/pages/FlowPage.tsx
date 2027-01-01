@@ -300,6 +300,8 @@ function FlowBoard() {
           }}
         />
         <FlowTry
+          project={project?.slug ?? ''}
+          flow={flow}
           inputs={inputs}
           fields={kept.fields}
           onField={(name, value) => change({ fields: { ...kept.fields, [name]: value } })}

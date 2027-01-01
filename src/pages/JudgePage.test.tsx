@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import type { Me } from '../api/types';
@@ -34,6 +34,7 @@ it('takes the marks of the person first, then asks the judge and saves the proof
   const asked: string[] = [];
   vi.stubGlobal('fetch', async (input: Request) => {
     if (input.method !== 'POST') return answer(input);
+    if (input.url.includes('/estimates')) return new Response(null, { status: 404 });
     const { item_id } = (await input.clone().json()) as { item_id: string };
     asked.push(item_id);
     return new Response(JSON.stringify({ item_id, good: item_id !== 's4', text: 'because' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -48,6 +49,10 @@ it('takes the marks of the person first, then asks the judge and saves the proof
   expect(asked).toEqual([]);
 
   await userEvent.click(screen.getByRole('button', { name: 'Next: Compare' }));
+  // The step itself spends nothing.
+  expect(asked).toEqual([]);
+  await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start' }));
   expect(await screen.findByText('4 / 5')).toBeInTheDocument();
   expect(asked).toEqual(['s0', 's1', 's2', 's3', 's4']);
   // 4 of 5 alike is enough, but kappa 0.55 is not.

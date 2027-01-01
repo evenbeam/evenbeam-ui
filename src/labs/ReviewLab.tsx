@@ -1,3 +1,5 @@
+import { CostNote } from '../spend/CostNote';
+import { useWriteProject } from '../projects/ProjectContext';
 import { ModelName } from '../agent/ModelPlace';
 import { useMutation } from '@tanstack/react-query';
 import { CheckCircle2, Play, XCircle } from 'lucide-react';
@@ -27,6 +29,7 @@ const SEVERITY = { high: 'bg-fail-bg text-fail', medium: 'bg-warn/10 text-warn',
 export function ReviewLab() {
   const [code, setCode] = useState('');
   const [model, setModel] = useState('');
+  const project = useWriteProject();
   const review = useMutation({
     mutationFn: () => lab.post<ReviewResult>('/review', { code_snippet: code, model: model || null }),
   });
@@ -46,6 +49,7 @@ export function ReviewLab() {
         }
         ready={t('{0} lines of Python', code.split('\n').length)}
       >
+        <CostNote project={project?.slug ?? ''} work={code.trim() ? { lab: { lab: 'review', path: '/review', body: { code_snippet: code, model: model || null } } } : null} />
         <Button variant="primary" onClick={() => review.mutate()} busy={review.isPending} disabled={!code.trim()}>
           <Play aria-hidden className="size-4" /> {t('Run review')}
         </Button>

@@ -1,3 +1,4 @@
+import { CostNote } from '../spend/CostNote';
 import { TokensLeft } from '../projects/TokensLeft';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -101,6 +102,7 @@ export function TryModelsPage() {
         }
       >
         <TokensLeft project={project} />
+        <CostNote project={project} work={ready ? { questions: chosen.map((model) => ({ model, text: system + question, max_tokens: 1024 })) } : null} />
         <Button variant={answered && best ? 'secondary' : 'primary'} disabled={!ready} busy={asking !== null} onClick={() => void ask()}>
           {answered ? t('Ask again') : t('Ask')}
         </Button>

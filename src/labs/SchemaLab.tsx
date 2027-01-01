@@ -1,3 +1,5 @@
+import { CostNote } from '../spend/CostNote';
+import { useWriteProject } from '../projects/ProjectContext';
 import { ModelName } from '../agent/ModelPlace';
 import { useMutation } from '@tanstack/react-query';
 import { CheckCircle2, Plus, ShieldQuestion, Sparkles, Trash2, XCircle } from 'lucide-react';
@@ -57,6 +59,7 @@ export function SchemaLab() {
   const extract = useMutation({
     mutationFn: () => lab.post<Extraction>('/extract', { raw_text: text, schema_fields: schema, model: model || null }),
   });
+  const project = useWriteProject();
   const probe = useMutation({
     mutationFn: () => lab.post<ProbeReport>('/probe/empty-input', { schema_fields: schema, model: model || null }),
   });
@@ -77,6 +80,7 @@ export function SchemaLab() {
         }
         ready={t('Change the text or the fields.')}
       >
+        <CostNote project={project?.slug ?? ''} work={invalid || !text.trim() ? null : { lab: { lab: 'schema', path: '/extract', body: { raw_text: text, model: model || null } } }} />
         <Button onClick={() => probe.mutate()} busy={probe.isPending} disabled={invalid}>
           <ShieldQuestion aria-hidden className="size-4" /> {t('Empty-input probe')}
         </Button>

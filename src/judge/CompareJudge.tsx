@@ -1,3 +1,5 @@
+import { SpendButton } from '../spend/SpendButton';
+import type { EstimateRequest } from '../api/types';
 import { RotateCw } from 'lucide-react';
 import type { JudgeOpinion, JudgeSample } from '../api/types';
 import { Button, ErrorState, Progress, StateChip } from '../components/ui';
@@ -6,6 +8,9 @@ import { Agreement } from './Agreement';
 import { AnswerText } from './AnswerText';
 
 interface CompareJudgeProps {
+  project: string;
+  /** What the answers that the judge did not read yet will use. */
+  work: () => EstimateRequest;
   judge: string;
   total: number;
   agreement: Agreement;
@@ -18,7 +23,7 @@ interface CompareJudgeProps {
 }
 
 /** What the judge said about the answers that the person marked. */
-export function CompareJudge({ judge, total, agreement, opinions, reads, error, onRead, onChangeMark }: CompareJudgeProps) {
+export function CompareJudge({ project, work, judge, total, agreement, opinions, reads, error, onRead, onChangeMark }: CompareJudgeProps) {
   if (agreement.total < total)
     return (
       <div className="flex flex-col gap-3">
@@ -28,9 +33,9 @@ export function CompareJudge({ judge, total, agreement, opinions, reads, error, 
         <Progress value={agreement.total / total} label={t('Answers that the judge read')} />
         {error && <ErrorState error={error} />}
         {!reads && (
-          <Button className="self-start" onClick={onRead}>
+          <SpendButton project={project} work={work} title={t('Compare')} variant="primary" className="self-start" onSpend={onRead}>
             <RotateCw aria-hidden className="size-4" /> {agreement.total ? t('Go on') : t('Start')}
-          </Button>
+          </SpendButton>
         )}
       </div>
     );

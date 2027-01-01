@@ -1,3 +1,4 @@
+import { SpendButton } from '../spend/SpendButton';
 import { TokensLeft } from '../projects/TokensLeft';
 import { ArrowRight, Check, FlaskConical, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
@@ -148,9 +149,17 @@ function Choice({ agent, from, onCopied }: { agent: Agent; from: Version; onCopi
           <p className="leading-normal text-ink-muted">
             {allowed ? t('The gate compares the copy with v{0}. The live version stays as it is until the copy passes.', from.number) : t('Your role cannot make versions of this agent.')}
           </p>
-          <Button variant="primary" disabled={!model || !allowed || !suite} busy={copy.isPending || gate.isPending} onClick={() => void start()}>
+          <SpendButton
+            project={agent.project}
+            work={() => ({ gate: { agent: agent.slug, version: from.number, model, suite: suite!, baseline: from.stage === 'production' ? 'production' : from.number } })}
+            title={t('Copy and run the gate')}
+            variant="primary"
+            disabled={!model || !allowed || !suite}
+            busy={copy.isPending || gate.isPending}
+            onSpend={() => void start()}
+          >
             <FlaskConical aria-hidden className="size-4" /> {t('Copy and run the gate')}
-          </Button>
+          </SpendButton>
           <TokensLeft project={agent.project} />
         </Card>
       </div>

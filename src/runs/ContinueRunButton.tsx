@@ -1,7 +1,8 @@
+import { SpendButton } from '../spend/SpendButton';
 import { Play } from 'lucide-react';
 import { useContinueRun } from '../api/queries';
 import { useAccess } from '../auth/session';
-import { Button, useToast } from '../components/ui';
+import { useToast } from '../components/ui';
 import { t } from '../i18n';
 
 /** Starts a new run with the answers of one that stopped or failed: only the missing rows ask the model. */
@@ -16,8 +17,8 @@ export function ContinueRunButton({ runId, project, onContinue }: { runId: strin
       onError: (error) => toast(error.message, 'error'),
     });
   return (
-    <Button variant="primary" className="min-h-[38px]" busy={resume.isPending} onClick={click} title={t('Keeps the answers it has and asks only for the rest.')}>
+    <SpendButton project={project} work={() => ({ rest_of: runId })} variant="primary" className="min-h-[38px]" busy={resume.isPending} onSpend={click} title={t('Continue in a new run')} hint={t('Keeps the answers it has and asks only for the rest.')}>
       <Play aria-hidden className="size-4" /> {t('Continue in a new run')}
-    </Button>
+    </SpendButton>
   );
 }
