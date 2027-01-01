@@ -266,7 +266,7 @@ test.describe('stage 2 acceptance', () => {
       }
       await session.open('Prompts', 'Prompts');
       const saved = page.locator('main').getByRole('table');
-      await expect(saved.getByText(PROMPT, { exact: true })).toHaveCount(1);
+      await expect(saved.getByRole('link', { name: new RegExp(`^${PROMPT}( |$)`) })).toHaveCount(1);
       await (await new MainNav(page).link('Workflow Studio')).click();
       await page.getByRole('link', { name: 'Test workflow' }).click();
       await page.getByRole('button', { name: 'More', exact: true }).click();
