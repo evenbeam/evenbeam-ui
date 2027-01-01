@@ -48,7 +48,7 @@ function SpendWindow({ project, work, title, onClose, onStart }: { project: stri
         <div className="flex justify-end gap-3 border-t border-line pt-4">
           <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" disabled={estimate.isPending || estimate.data?.tokens_left === 0} onClick={onStart}>
-            {t('Start')}
+            {t('Start it')}
           </Button>
         </div>
       </div>

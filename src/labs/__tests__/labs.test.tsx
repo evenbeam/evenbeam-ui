@@ -130,7 +130,7 @@ describe('prompt lab', () => {
     await userEvent.selectOptions(screen.getByLabelText('Dataset for the score'), 'golden');
     await screen.findByText('1 question, each one with a judge model');
     await userEvent.click(score);
-    await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Start it' }));
     expect(await lastBody(fetch, '/api/v1/labs/prompt/evaluate')).toMatchObject({ prompt_version: 'refund-answer@v2', questions: [{ context: 'c', question: 'q' }] });
   });
 });
@@ -262,7 +262,7 @@ describe('memory lab', () => {
       .install();
     renderRoutes([{ path: '/', element: <MemoryLab /> }], '/');
     await userEvent.click(screen.getByRole('button', { name: /Run consistency suite/ }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Start it' }));
     expect(await screen.findByText('100.0% [43.9, 100.0]')).toBeInTheDocument();
     expect(screen.getByText(/A small n gives a wide interval/)).toBeInTheDocument();
   });
@@ -302,7 +302,7 @@ describe('rag lab', () => {
     await userEvent.selectOptions(screen.getByLabelText('Model'), 'llama3.2:3b');
     await userEvent.selectOptions(screen.getByLabelText('Judge model'), 'llama3.2:3b');
     await userEvent.click(run);
-    await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Start it' }));
 
     // The best configuration is a KPI and the top row of the leaderboard.
     expect(await screen.findAllByText('400 / 20')).toHaveLength(2);

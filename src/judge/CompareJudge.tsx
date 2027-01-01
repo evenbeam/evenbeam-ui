@@ -34,7 +34,7 @@ export function CompareJudge({ project, work, judge, total, agreement, opinions,
         {error && <ErrorState error={error} />}
         {!reads && (
           <SpendButton project={project} work={work} title={t('Compare')} variant="primary" className="self-start" onSpend={onRead}>
-            <RotateCw aria-hidden className="size-4" /> {agreement.total ? t('Go on') : t('Start')}
+            <RotateCw aria-hidden className="size-4" /> {agreement.total ? t('Go on') : t('Start it')}
           </SpendButton>
         )}
       </div>

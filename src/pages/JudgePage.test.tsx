@@ -51,8 +51,8 @@ it('takes the marks of the person first, then asks the judge and saves the proof
   await userEvent.click(screen.getByRole('button', { name: 'Next: Compare' }));
   // The step itself spends nothing.
   expect(asked).toEqual([]);
-  await userEvent.click(screen.getByRole('button', { name: 'Start' }));
-  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Start it' }));
+  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start it' }));
   expect(await screen.findByText('4 / 5')).toBeInTheDocument();
   expect(asked).toEqual(['s0', 's1', 's2', 's3', 's4']);
   // 4 of 5 alike is enough, but kappa 0.55 is not.

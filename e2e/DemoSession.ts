@@ -81,7 +81,7 @@ export class DemoSession {
 
   /** Yes to the tokens that a button is about to use. */
   async spend(): Promise<void> {
-    await this.page.getByRole('dialog').getByRole('button', { name: 'Start', exact: true }).click();
+    await this.page.getByRole('dialog').getByRole('button', { name: 'Start it', exact: true }).click();
   }
 
   /** A new dataset or document: the file, what we read, the name. */

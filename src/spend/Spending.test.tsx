@@ -18,7 +18,7 @@ describe('SpendButton', () => {
     expect(await screen.findByText('about 9,000')).toBeInTheDocument();
     expect(screen.getByText(/this takes 45% of them/)).toBeInTheDocument();
     expect(spent).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start it' }));
     expect(spent).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.queryByText('about 9,000')).not.toBeInTheDocument());
   });
@@ -26,6 +26,6 @@ describe('SpendButton', () => {
   it('does not start without tokens', async () => {
     open({ ...ESTIMATE, tokens_left: 0 });
     expect(await screen.findByText(/no tokens left today/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Start it' })).toBeDisabled();
   });
 });
