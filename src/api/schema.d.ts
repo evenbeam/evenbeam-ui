@@ -1392,6 +1392,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports/{import_id}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Records
+         * @description One page of the records of an import, also the ones that are in a
+         *     dataset or rejected. ``search`` looks in the trace id and the fields.
+         */
+        post: operations["records_api_v1_imports__import_id__records_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invites/accept": {
         parameters: {
             query?: never;
@@ -4650,6 +4671,39 @@ export interface components {
             /** Skipped */
             skipped: number;
         };
+        /** ImportedRecord */
+        ImportedRecord: {
+            /** Dataset Version Id */
+            dataset_version_id: number | null;
+            /** Fields */
+            fields: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: number;
+            /** Import Id */
+            import_id: number;
+            /** Missing */
+            missing: string[];
+            place?: components["schemas"]["RowPlace"] | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Reviewed By */
+            reviewed_by: string | null;
+            status: components["schemas"]["CandidateStatus"];
+            /** Trace Id */
+            trace_id: string;
+        };
+        /**
+         * ImportedRecords
+         * @description One page of the records of an import.
+         */
+        ImportedRecords: {
+            /** Records */
+            records: components["schemas"]["ImportedRecord"][];
+            /** Total */
+            total: number;
+        };
         /**
          * InputChange
          * @description One input of a gate that differs from the last gate of the version.
@@ -6694,6 +6748,28 @@ export interface components {
             min_ci_lower: number;
         };
         /**
+         * RecordSearch
+         * @description Which records to read. The text is from users: it is never in an address.
+         */
+        RecordSearch: {
+            /**
+             * Limit
+             * @default 25
+             */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /**
+             * Search
+             * @default
+             */
+            search: string;
+            status?: components["schemas"]["CandidateStatus"] | null;
+        };
+        /**
          * RecoveryCodes
          * @description Each code replaces the phone one time. They are shown one time.
          */
@@ -6787,6 +6863,18 @@ export interface components {
          * @enum {string}
          */
         Role: "viewer" | "engineer" | "lead";
+        /**
+         * RowPlace
+         * @description The dataset version that took a record.
+         */
+        RowPlace: {
+            /** Dataset Id */
+            dataset_id: number;
+            /** Name */
+            name: string;
+            /** Number */
+            number: number;
+        };
         /**
          * RowsVersion
          * @description A new dataset version from rows, e.g. a golden set edited in the UI.
@@ -10683,6 +10771,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportMapped"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    records_api_v1_imports__import_id__records_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordSearch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportedRecords"];
                 };
             };
             /** @description Validation Error */

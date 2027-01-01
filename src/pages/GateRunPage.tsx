@@ -1,14 +1,15 @@
 import { SpendButton } from '../spend/SpendButton';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, Play, RotateCw, Workflow } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import type { ReactNode } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { keys, useGate, useProjects, useRun, useStartGate } from '../api/queries';
 import { useContinueGate } from '../api/suites';
 import { useRunEvents } from '../api/runEvents';
 import { ServerText } from '../api/serverText';
 import type { GateRun, Run } from '../api/types';
 import { useAccess } from '../auth/session';
-import { CheckTable, InputChanges, Kpi, ResolvedInputs, UsageCard, headlineRate, metricLabel } from '../components/release';
+import { InputChanges, ResolvedInputs, UsageCard, headlineRate, metricLabel } from '../components/release';
 import {
   BUTTON_BASE,
   BUTTON_SIZES,
@@ -19,20 +20,23 @@ import {
   ErrorState,
   GLOSSARY,
   HelpTip,
-  IntervalTrack,
   Mono,
   PageHeader,
   Spinner,
   StateBar,
   Table,
+  Tabs,
   Td,
   Th,
   useToast,
   type StateTone,
+  type TabItem,
 } from '../components/ui';
 import { FlowSteps } from '../gates/FlowSteps';
 import { GateProgress } from '../gates/GateProgress';
-import { GateEvents, GateProgressCard } from '../gates/GateStory';
+import { AnswerDots } from '../gates/AnswerDots';
+import { GateChecks } from '../gates/GateChecks';
+import { GateEvents, GateStages } from '../gates/GateStory';
 import { Page } from '../layout/AppShell';
 import { formatSeconds, suiteName } from '../lib/format';
 import { GateReport } from '../lib/gateReport';
@@ -42,8 +46,12 @@ import { RunControls } from '../runs/RunControls';
 import { t } from '../i18n';
 import { NotesCard } from '../notes/NotesCard';
 
+type GateTab = 'result' | 'steps' | 'speed' | 'inputs' | 'history' | 'comments';
+
+/** One gate: its state on top, and one part of it at a time below. */
 export function GateRunPage() {
   const id = Number(useParams().id);
+  const [params, setParams] = useSearchParams();
   const gate = useGate(id);
   const projects = useProjects().data;
   const run = useRun(gate.data?.run_id);
@@ -66,6 +74,16 @@ export function GateRunPage() {
   const [agent, number] = rest.split('@v');
   const count = run.data && GateProgress.answers(run.data);
   const paused = gate.data.verdict === null && run.data?.status === 'paused';
+  const steps = gate.data.summary?.steps ?? [];
+  const tabs: TabItem<GateTab>[] = [
+    { value: 'result', label: t('Result') },
+    ...(steps.length ? [{ value: 'steps' as const, label: t('Wrong answers'), count: steps[0].wrong_answers || undefined }] : []),
+    ...(gate.data.summary?.latency || gate.data.usage ? [{ value: 'speed' as const, label: t('Speed and tokens') }] : []),
+    ...(gate.data.resolved || gate.data.changes ? [{ value: 'inputs' as const, label: t('Inputs') }] : []),
+    { value: 'history', label: t('What happened') },
+    { value: 'comments', label: t('Comments') },
+  ];
+  const tab = tabs.find((item) => item.value === params.get('tab'))?.value ?? 'result';
   const silent = gate.data.verdict === null && run.data ? GateProgress.silentFor(run.data) : 0;
   return (
     <Page>
@@ -115,26 +133,31 @@ export function GateRunPage() {
           {t('{0} versions were tested with these questions. A version that wins now may only fit them. Add new questions.', gate.data.tries)}
         </p>
       )}
-      <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex min-w-0 flex-col gap-3.5">
-          {gate.data.summary && (
-            <Card className="overflow-hidden">
-              <CardHeader title={t('Checks')} note={t('A point estimate alone never passes: the 95% lower bound must clear the threshold.')} />
-              <CheckTable summary={gate.data.summary} />
-            </Card>
-          )}
-          {run.data && <GateProgressCard steps={GateProgress.steps(gate.data, run.data, progress.nodes)} />}
-          <GateEvents gate={gate.data} run={run.data} />
-        </div>
-        <GateCard gate={gate.data} />
+      <Tabs label={t('Parts of the gate')} items={tabs} value={tab} onChange={(value) => setParams(value === 'result' ? {} : { tab: value }, { replace: true })} />
+      <div key={tab} className="eb-enter flex flex-col gap-3.5">
+        {tab === 'result' && (
+          <>
+            {run.data && <GateStages steps={GateProgress.steps(gate.data, run.data, progress.nodes)} />}
+            <GateCard gate={gate.data} count={count} />
+            {gate.data.summary && <GateChecks summary={gate.data.summary} />}
+          </>
+        )}
+        {tab === 'steps' && <FlowSteps gate={gate.data} run={run.data} />}
+        {tab === 'speed' && <UsageCard latency={gate.data.summary?.latency} usage={gate.data.usage} />}
+        {tab === 'inputs' && (
+          <>
+            {gate.data.changes && <InputChanges changes={gate.data.changes} />}
+            {gate.data.resolved && <ResolvedInputs resolved={gate.data.resolved} />}
+          </>
+        )}
+        {tab === 'history' && (
+          <>
+            <GateEvents gate={gate.data} run={run.data} />
+            <NodeTable run={run.data} live={progress.nodes} lost={progress.lost} />
+          </>
+        )}
+        {tab === 'comments' && <NotesCard project={project} team={projects?.find((item) => item.slug === project)?.team ?? null} kind="gate" target={String(gate.data.id)} title={t('Comments on this gate run')} />}
       </div>
-      <FlowSteps gate={gate.data} run={run.data} />
-      <GateFigures gate={gate.data} />
-      <UsageCard latency={gate.data.summary?.latency} usage={gate.data.usage} />
-      {gate.data.changes && <InputChanges changes={gate.data.changes} />}
-      {gate.data.resolved && <ResolvedInputs resolved={gate.data.resolved} />}
-      <NodeTable run={run.data} live={progress.nodes} lost={progress.lost} />
-      <NotesCard project={project} team={projects?.find((item) => item.slug === project)?.team ?? null} kind="gate" target={String(gate.data.id)} title={t('Comments on this gate run')} />
     </Page>
   );
 }
@@ -142,60 +165,42 @@ export function GateRunPage() {
 /** From here on, a win can be luck with these questions. */
 const MANY_TRIES = 10;
 const BAR_TONE: Record<string, StateTone> = { PASS: 'good', FAIL: 'bad', ERROR: 'bad', NOT_ENOUGH_DATA: 'wait', RUNNING: 'wait' };
-const TONE = { PASS: 'pass', FAIL: 'fail', NOT_ENOUGH_DATA: 'nd', ERROR: 'fail', STOPPED: 'nd' } as const;
 
-/** What the gate tested, and its headline rate on its scale. */
-function GateCard({ gate }: { gate: GateRun }) {
+/** The answers as dots, and what the gate tested. */
+function GateCard({ gate, count }: { gate: GateRun; count: { done: number; total: number } | undefined }) {
   const rate = headlineRate(gate.summary, 'match', 'schema_valid', 'json_valid', 'security_recall');
-  const check = gate.summary?.checks.find((item) => item.name === rate?.name);
-  const min = Math.min(0.5, Math.floor(((rate?.lower ?? 0.5) - 0.05) * 10) / 10);
-  const tone = gate.verdict === null ? 'run' : (TONE[gate.verdict as keyof typeof TONE] ?? 'nd');
   const model = gate.resolved?.candidate;
+  const facts: [string, ReactNode][] = [
+    [
+      t('Suite'),
+      <Link key="suite" to={`/suites?name=${suiteName(gate.suite)}`} className="text-link hover:underline">
+        {gate.suite}
+      </Link>,
+    ],
+    [t('Dataset'), gate.own_data === false ? t('sample questions') : (gate.dataset ?? t('deleted dataset'))],
+  ];
+  if (model) facts.push([t('Model'), model.name]);
+  if (gate.baseline) facts.push([t('Compared with'), gate.baseline]);
   return (
-    <Card className="flex flex-col gap-4 p-[18px]">
-      {rate && (
-        <div className="flex flex-col gap-2.5">
-          <div className="flex items-center gap-1.5 text-[13px] text-ink-muted">
+    <Card className="flex flex-col gap-4 p-5">
+      {rate ? (
+        <>
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-strong">
             {metricLabel(rate.name)} · {t('{0} of {1} right', rate.k, rate.n)}
-            <HelpTip label={t('Why {0}?', gate.verdict ?? 'running')} title={t('Why this verdict?')} text={GLOSSARY.wilson} align="right" />
+            <HelpTip label={t('Why {0}?', gate.verdict ?? 'running')} title={t('Why this verdict?')} text={GLOSSARY.wilson} />
           </div>
-          <IntervalTrack
-            size="lg"
-            min={min}
-            lower={rate.lower}
-            upper={rate.upper}
-            point={rate.proportion}
-            threshold={check?.threshold}
-            tone={tone}
-            label={t('interval {0} to {1}', rate.lower.toFixed(3), rate.upper.toFixed(3))}
-          />
-          <span className="font-mono text-[13px] text-ink">
-            {rate.proportion.toFixed(2)} [{rate.lower.toFixed(2)}, {rate.upper.toFixed(2)}]
-            {check?.threshold !== null && check?.threshold !== undefined && ` ${rate.lower >= check.threshold ? '≥' : '<'} ${check.threshold.toFixed(2)}`}
-          </span>
-        </div>
+          <AnswerDots done={rate.n} total={rate.n} right={rate.k} />
+        </>
+      ) : (
+        count && <AnswerDots done={count.done} total={count.total} />
       )}
-      <dl className="grid grid-cols-[88px_1fr] gap-x-3 gap-y-2 text-[13px]">
-        <dt className="text-ink-muted">{t('Suite')}</dt>
-        <dd>
-          <Link to={`/suites?name=${suiteName(gate.suite)}`} className="text-link hover:underline">
-            {gate.suite}
-          </Link>
-        </dd>
-        {model && (
-          <>
-            <dt className="text-ink-muted">{t('Model')}</dt>
-            <dd className="break-words" title={model.digest ?? undefined}>
-              {model.name}
-            </dd>
-          </>
-        )}
-        {gate.baseline && (
-          <>
-            <dt className="text-ink-muted">{t('Compared with')}</dt>
-            <dd className="break-words">{gate.baseline}</dd>
-          </>
-        )}
+      <dl className="flex flex-wrap gap-x-8 gap-y-2 text-[13px]">
+        {facts.map(([name, value]) => (
+          <div key={name} className="flex gap-2">
+            <dt className="text-ink-muted">{name}</dt>
+            <dd className="min-w-0 break-words text-ink">{value}</dd>
+          </div>
+        ))}
       </dl>
     </Card>
   );
@@ -205,21 +210,15 @@ function VerdictReason({ gate, count, error }: { gate: GateRun; count: { done: n
   const checks = gate.summary?.checks ?? [];
   const failed = checks.filter((check) => check.verdict !== 'PASS');
   const short = checks.find((check) => check.n_needed);
-  const rate = headlineRate(gate.summary, 'match', 'schema_valid', 'json_valid');
-  const check = checks.find((item) => item.name === rate?.name);
   let text: string;
   if (gate.verdict === null) text = count ? t('{0} of {1} answers', count.done, count.total) : t('The gate runs. The page follows its nodes and shows the checks when it ends.');
   else if (gate.verdict === 'PASS') text = t('All {0} checks passed. The version can go to production.', checks.length);
   else if (gate.verdict === 'STOPPED' && gate.can_continue && count) text = [t('{0} answers are kept, no verdict.', count.done), error && ServerText.say(error)].filter(Boolean).join(' ');
   else if (gate.verdict === 'STOPPED') text = t('The gate was stopped before it ended. It gives no verdict. An earlier verdict of this version stays. Re-run it to get one.');
-  else if (gate.verdict === 'ERROR') text = error ? ServerText.say(error) : t('The run stopped with an error before the gate node. Look at the failed node below.');
+  else if (gate.verdict === 'ERROR') text = error ? ServerText.say(error) : t('The run stopped with an error before the gate node. Look at the failed node in “What happened”.');
   else {
-    const bound =
-      rate && check?.threshold !== null && check?.threshold !== undefined && rate.lower < check.threshold
-        ? t('The lower bound {0} is below {1}. ', rate.lower.toFixed(2), check.threshold.toFixed(2))
-        : '';
     const more = short?.n_needed ? t('{0} items are not enough to prove the rate: about {1} items would be needed. ', short.n, short.n_needed) : '';
-    text = t('{0}{1}{2} of {3} checks did not pass: {4}. Promotion to production is blocked.', bound, more, failed.length, checks.length, failed.map((item) => metricLabel(item.name)).join(', '));
+    text = more + t('{0} of {1} checks did not pass: {2}.', failed.length, checks.length, failed.map((item) => metricLabel(item.name)).join(', '));
   }
   return (
     <>
@@ -227,35 +226,6 @@ function VerdictReason({ gate, count, error }: { gate: GateRun; count: { done: n
       {gate.reused && t(' This result was reused: the version and the suite did not change.')}
       {gate.verdict === null && <QueuePlace runId={gate.run_id} />}
     </>
-  );
-}
-
-/** Four figure cards under the verdict (canvas: Gate). */
-function GateFigures({ gate }: { gate: GateRun }) {
-  const latency = gate.summary?.latency;
-  const usage = gate.usage;
-  const tokens = usage ? usage.prompt_tokens + usage.completion_tokens : null;
-  const k = (value: number) => (value >= 1000 ? `${(value / 1000).toFixed(1)} k` : String(value));
-  return (
-    <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-      <Kpi
-        label={t('Latency p50 / p95')}
-        value={latency ? `${formatSeconds(latency.p50)} / ${formatSeconds(latency.p95)}` : '–'}
-        hint={latency ? [t('n = {0} calls', latency.n), latency.load_s ? t('without {0} of model load', formatSeconds(latency.load_s)) : ''].filter(Boolean).join(' · ') : t('no calls yet')}
-        help="p95"
-      />
-      <Kpi
-        label={t('Time to first token')}
-        value={latency?.ttft_p50 !== null && latency?.ttft_p50 !== undefined ? formatSeconds(latency.ttft_p50) : '–'}
-        hint={latency?.ttft_n ? `p50 · n = ${latency.ttft_n}` : t('not streamed')}
-      />
-      <Kpi label={t('Tokens')} value={tokens !== null ? k(tokens) : '–'} hint={usage ? t('in {0} · out {1}', k(usage.prompt_tokens), k(usage.completion_tokens)) : t('no usage yet')} />
-      <Kpi
-        label={t('Dataset')}
-        value={gate.own_data === false ? t('sample questions') : (gate.dataset ?? t('deleted dataset'))}
-        hint={gate.resolved?.dataset_sha256 ? t('sha256 {0}…{1}', gate.resolved.dataset_sha256.slice(0, 4), gate.resolved.dataset_sha256.slice(-4)) : t('suite {0}', gate.suite)}
-      />
-    </div>
   );
 }
 
@@ -280,9 +250,9 @@ function GateActions({ gate, status, left }: { gate: GateRun; status: Run['statu
     <div className="flex flex-wrap gap-2.5">
       {gate.run_id && gate.verdict === null && <RunControls runId={gate.run_id} project={project} status={status} stopLabel={t('Stop gate {0}', gate.id)} />}
       {gate.verdict === 'FAIL' && Boolean(gate.summary?.steps?.[0]?.wrong_answers) && (
-        <a href="#wrong" className={cn(BUTTON_BASE, BUTTON_SIZES.sm, 'min-h-9', BUTTON_VARIANTS.primary)}>
+        <Link to="?tab=steps" className={cn(BUTTON_BASE, BUTTON_SIZES.sm, 'min-h-9', BUTTON_VARIANTS.primary)}>
           {t('See the {0} wrong questions', gate.summary!.steps![0].wrong_answers)}
-        </a>
+        </Link>
       )}
       {gate.verdict === 'PASS' && (
         <Link to={`/agents/${project}/${agent}?v=${number}`} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, 'min-h-9', BUTTON_VARIANTS.primary)}>

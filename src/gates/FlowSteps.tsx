@@ -1,7 +1,9 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { GateRun, Run, StepResult, StepSummary } from '../api/types';
-import { Card, CardHeader, Mono, SelectField, Table, Td, Th } from '../components/ui';
+import { Button, Card, CardHeader, HelpTip, Mono, Table, Td, Th } from '../components/ui';
 import { Line, StepOutput } from '../flow/FlowTry';
+import { FlowDraft } from '../flow/FlowDraft';
 import { t } from '../i18n';
 import { formatSeconds } from '../lib/format';
 import { cn } from '../lib/utils';
@@ -15,7 +17,17 @@ export function FlowSteps({ gate, run }: { gate: GateRun; run: Run | undefined }
   return (
     <>
       <Card className="overflow-hidden">
-        <CardHeader title={t('Steps')} note={t('every question went through the whole flow')} />
+        <CardHeader
+          title={t('Steps')}
+          actions={
+            <HelpTip
+              label={t('What decides')}
+              title={t('What decides')}
+              align="right"
+              text={`${t('PASS or FAIL comes from the last answer only. The numbers of the steps show the reason. They do not change the verdict.')} ${t('The count of right documents needs the dataset field')} ${FlowDraft.EXPECTED_SOURCE}. ${t('It holds a phrase that only the right piece has. Without it the column stays empty.')}`}
+            />
+          }
+        />
         <Table>
           <thead>
             <tr>
@@ -33,18 +45,7 @@ export function FlowSteps({ gate, run }: { gate: GateRun; run: Run | undefined }
           </tbody>
         </Table>
       </Card>
-      <div id="wrong" className="grid scroll-mt-20 items-start gap-3.5 lg:grid-cols-[3fr_2fr]">
-        {wrong.length > 0 && <OneQuestion wrong={wrong} />}
-        <Card>
-          <CardHeader title={t('What decides')} />
-          <div className="flex flex-col gap-3 border-t border-line px-[18px] py-3.5 text-sm text-ink-soft">
-            <p>{t('PASS or FAIL comes from the last answer only. The numbers of the steps show the reason. They do not change the verdict.')}</p>
-            <p>
-              {t('The count of right documents needs the dataset field')} <Mono className="text-link">expected_source</Mono>. {t('It holds a phrase that only the right piece has. Without it the column stays empty.')}
-            </p>
-          </div>
-        </Card>
-      </div>
+      {wrong.length > 0 && <OneQuestion wrong={wrong} />}
     </>
   );
 }
@@ -81,22 +82,21 @@ function OneQuestion({ wrong }: { wrong: WrongAnswers[] }) {
     <Card className="overflow-hidden">
       <CardHeader
         title={t('One wrong question, step by step')}
-        note={wrong.length === 1 ? row.id : undefined}
         actions={
           wrong.length > 1 && (
-            <div className="w-56 max-w-full">
-              <SelectField label={t('Question')} value={at} onChange={(event) => setAt(Number(event.target.value))}>
-                {wrong.map((item, index) => (
-                  <option key={item.id} value={index}>
-                    {item.id}
-                  </option>
-                ))}
-              </SelectField>
-            </div>
+            <span className="flex items-center gap-2 text-[13px] text-ink-muted">
+              <Button size="sm" aria-label={t('Previous question')} disabled={at === 0} onClick={() => setAt(at - 1)}>
+                <ChevronLeft aria-hidden className="size-4" />
+              </Button>
+              <span role="status">{t('{0} of {1}', at + 1, wrong.length)}</span>
+              <Button size="sm" aria-label={t('Next question')} disabled={at >= wrong.length - 1} onClick={() => setAt(at + 1)}>
+                <ChevronRight aria-hidden className="size-4" />
+              </Button>
+            </span>
           )
         }
       />
-      <dl key={row.id}>
+      <dl key={row.id} className="eb-enter">
         {row.asked.map(([name, value]) => (
           <Line key={name} name={name}>
             {value}

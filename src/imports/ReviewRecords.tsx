@@ -4,7 +4,7 @@ import { useUpdateCandidate } from '../api/queries';
 import type { CandidateRecord, ImportDetail } from '../api/types';
 import { Button, Mono, TextAreaField, useToast } from '../components/ui';
 import { t } from '../i18n';
-import { RecordPath } from './recordPath';
+import { RecordTexts } from './RecordTexts';
 
 interface ReviewRecordsProps {
   detail: ImportDetail;
@@ -63,15 +63,12 @@ export function ReviewRecords({ detail, records, accepted, onAccepted }: ReviewR
 function RecordForm({ record, importId, onDone }: { record: CandidateRecord; importId: number; onDone: (accepted: boolean) => void }) {
   const update = useUpdateCandidate(importId);
   const toast = useToast();
-  const before = Object.fromEntries(Object.entries(record.fields).map(([field, value]) => [field, RecordPath.text(value)]));
-  const [texts, setTexts] = useState(before);
+  const [texts, setTexts] = useState(() => RecordTexts.of(record.fields));
   const empty = Object.keys(texts).filter((field) => !texts[field].trim());
-  const changed = Object.keys(texts).filter((field) => texts[field] !== before[field]);
   const fail = (error: Error) => toast(error.message, 'error');
   const accept = () => {
-    if (changed.length === 0) return onDone(true);
-    // What the user did not touch keeps its kind, for example a number.
-    const fields = { ...record.fields, ...Object.fromEntries(changed.map((field) => [field, texts[field]])) };
+    const fields = RecordTexts.changed(record.fields, texts);
+    if (!fields) return onDone(true);
     update.mutate({ id: record.id, fields }, { onSuccess: () => onDone(true), onError: fail });
   };
   return (
@@ -83,7 +80,7 @@ function RecordForm({ record, importId, onDone }: { record: CandidateRecord; imp
         <TextAreaField
           key={field}
           label={field}
-          rows={Math.min(8, Math.max(2, Math.ceil(texts[field].length / 90)))}
+          rows={RecordTexts.rows(texts[field])}
           value={texts[field]}
           onChange={(event) => setTexts({ ...texts, [field]: event.target.value })}
           error={texts[field].trim() ? undefined : t('Fill it to accept the record.')}

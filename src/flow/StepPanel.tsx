@@ -32,8 +32,8 @@ export function StepPanel({ flow, index, project, onChange }: StepPanelProps) {
             <Button size="sm" variant="ghost" aria-label={t('Move right')} disabled={index === flow.steps.length - 1} onClick={() => onChange(flow.move(index, 1), index + 1)}>
               <ChevronRight aria-hidden className="size-4" />
             </Button>
-            <Button size="sm" variant="ghost" aria-label={t('Remove the step {0}', step.name)} disabled={only} onClick={() => onChange(flow.remove(index), Math.max(0, index - 1))}>
-              <Trash2 aria-hidden className="size-4" />
+            <Button size="sm" variant="ghost" disabled={only} title={only ? t('An agent needs one step.') : undefined} onClick={() => onChange(flow.remove(index), Math.max(0, index - 1))}>
+              <Trash2 aria-hidden className="size-4" /> {t('Remove the step')}
             </Button>
           </span>
         }

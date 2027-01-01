@@ -22,6 +22,7 @@ import type {
   Agent,
   AgentDatasets,
   CandidateRecord,
+  ImportedRecords,
   CandidateStatus,
   ImportDetail,
   ImportMapped,
@@ -1063,6 +1064,28 @@ export function useCandidates(id: number, status: CandidateStatus | 'all') {
           params: { path: { import_id: id }, query: { status: status === 'all' ? undefined : status, limit: 1000 } },
         })
       ).data ?? [],
+  });
+}
+
+export interface RecordQuery {
+  status: CandidateStatus | 'all';
+  search: string;
+  offset: number;
+  limit: number;
+}
+
+/** One page of all records of an import. The old page stays until the new one is here. */
+export function useImportRecords(id: number, { status, search, offset, limit }: RecordQuery) {
+  return useQuery({
+    queryKey: [...keys.traceImport(id), 'records', status, search, offset, limit],
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<ImportedRecords> =>
+      (
+        await api.POST('/api/v1/imports/{import_id}/records', {
+          params: { path: { import_id: id } },
+          body: { status: status === 'all' ? null : status, search, offset, limit },
+        })
+      ).data!,
   });
 }
 

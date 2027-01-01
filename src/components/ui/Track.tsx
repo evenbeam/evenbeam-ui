@@ -35,7 +35,7 @@ export function IntervalTrack({
         <div className={cn('absolute w-0.5 bg-[#ef4444]', size === 'lg' ? '-top-1.5 -bottom-1.5' : '-top-[3px] -bottom-[3px]')} style={{ left: at(threshold) }} />
       )}
       <div
-        className={cn('absolute', fill, bar, tone === 'run' && 'eb-slide')}
+        className={cn('absolute', fill, bar, tone === 'run' ? 'eb-slide' : 'eb-art-grow')}
         style={{ left: at(lower), width: `calc(${at(upper)} - ${at(lower)})`, minWidth: 4 }}
       />
       {point !== undefined && size === 'lg' && <div className="absolute top-1 h-5 w-1 -translate-x-1/2 rounded-sm bg-strong" style={{ left: at(point) }} />}

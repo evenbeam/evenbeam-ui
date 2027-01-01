@@ -311,8 +311,14 @@
   animation: eb-enter 320ms ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .eb-slide, .eb-enter { animation: none; }
+  .eb-slide, .eb-enter, .eb-stage, .eb-beam-in { animation: none; }
 }
+
+/* The stage of a gate that works, and the line that leads to it. */
+@keyframes eb-stage { 0%, 100% { box-shadow: 0 0 0 0 rgb(245 158 11 / .45); } 50% { box-shadow: 0 0 0 9px rgb(245 158 11 / 0); } }
+@keyframes eb-beam-in { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@utility eb-stage { animation: eb-stage 1.5s ease-out infinite; }
+@utility eb-beam-in { animation: eb-beam-in 1.2s linear infinite; }
 
 /* The pictures of the nodes: they move only in use or under the pointer. */
 @keyframes eb-art-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }

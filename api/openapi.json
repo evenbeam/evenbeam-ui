@@ -3675,6 +3675,116 @@
         "title": "ImportRecord",
         "type": "object"
       },
+      "ImportedRecord": {
+        "properties": {
+          "dataset_version_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Version Id"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "title": "Fields",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "import_id": {
+            "title": "Import Id",
+            "type": "integer"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CandidateStatus"
+          },
+          "trace_id": {
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "import_id",
+          "trace_id",
+          "fields",
+          "missing",
+          "status",
+          "dataset_version_id",
+          "reviewed_by",
+          "reviewed_at"
+        ],
+        "title": "ImportedRecord",
+        "type": "object"
+      },
+      "ImportedRecords": {
+        "description": "One page of the records of an import.",
+        "properties": {
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/ImportedRecord"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "records"
+        ],
+        "title": "ImportedRecords",
+        "type": "object"
+      },
       "InputChange": {
         "description": "One input of a gate that differs from the last gate of the version.",
         "properties": {
@@ -8548,6 +8658,42 @@
         "title": "RateThreshold",
         "type": "object"
       },
+      "RecordSearch": {
+        "description": "Which records to read. The text is from users: it is never in an address.",
+        "properties": {
+          "limit": {
+            "default": 25,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "search": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Search",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CandidateStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "RecordSearch",
+        "type": "object"
+      },
       "RecoveryCodes": {
         "description": "Each code replaces the phone one time. They are shown one time.",
         "properties": {
@@ -8827,6 +8973,30 @@
         ],
         "title": "Role",
         "type": "string"
+      },
+      "RowPlace": {
+        "description": "The dataset version that took a record.",
+        "properties": {
+          "dataset_id": {
+            "title": "Dataset Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dataset_id",
+          "name",
+          "number"
+        ],
+        "title": "RowPlace",
+        "type": "object"
       },
       "RowsVersion": {
         "description": "A new dataset version from rows, e.g. a golden set edited in the UI.",
@@ -16175,6 +16345,59 @@
           }
         },
         "summary": "Map",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{import_id}/records": {
+      "post": {
+        "description": "One page of the records of an import, also the ones that are in a\ndataset or rejected. ``search`` looks in the trace id and the fields.",
+        "operationId": "records_api_v1_imports__import_id__records_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "title": "Import Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordSearch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedRecords"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Records",
         "tags": [
           "imports"
         ]

@@ -1,4 +1,4 @@
-import { ArrowRight, FileSearch, MessageSquareText, Plus, Sparkles } from 'lucide-react';
+import { ArrowRight, FileSearch, MessageSquareText, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import type { FlowStep, SearchStep } from '../api/types';
 import { useCorpusName } from './CorpusField';
@@ -13,10 +13,11 @@ interface FlowCardsProps {
   selected: number;
   onSelect: (index: number) => void;
   onInsert: (index: number, kind: FlowStep['kind']) => void;
+  onRemove: (index: number) => void;
 }
 
 /** The steps from the question to the answer, left to right, to choose and to add. ``FlowGraph`` draws them read only. */
-export function FlowCards({ flow, project, selected, onSelect, onInsert }: FlowCardsProps) {
+export function FlowCards({ flow, project, selected, onSelect, onInsert, onRemove }: FlowCardsProps) {
   const inputs = flow.inputs();
   return (
     <ol aria-label={t('Steps')} className="flex flex-col items-stretch gap-2 lg:flex-row lg:items-center lg:overflow-x-auto lg:pb-1">
@@ -33,8 +34,19 @@ export function FlowCards({ flow, project, selected, onSelect, onInsert }: FlowC
           <li className="grid shrink-0 place-items-center">
             {flow.steps.length < FlowDraft.MOST_STEPS ? <Insert at={index} onInsert={onInsert} /> : <ArrowRight className="size-5 rotate-90 text-primary-500 lg:rotate-0" />}
           </li>
-          <li className="min-w-0 lg:min-w-48 lg:flex-1">
-            <button type="button" aria-pressed={selected === index} onClick={() => onSelect(index)} className={cn(CARD, 'w-full cursor-pointer text-left hover:border-primary-500', selected === index && 'border-primary-500')}>
+          <li className="relative min-w-0 lg:min-w-48 lg:flex-1">
+            {flow.steps.length > 1 && (
+              <button
+                type="button"
+                title={t('Remove the step')}
+                aria-label={t('Remove the step {0}', step.name)}
+                onClick={() => onRemove(index)}
+                className="absolute top-2 right-2 z-10 grid size-8 cursor-pointer place-items-center rounded-lg text-ink-muted transition-colors hover:bg-raised hover:text-fail"
+              >
+                <Trash2 aria-hidden className="size-4" />
+              </button>
+            )}
+            <button type="button" onKeyDown={(event) => event.key === 'Delete' && flow.steps.length > 1 && onRemove(index)} aria-pressed={selected === index} onClick={() => onSelect(index)} className={cn(CARD, 'w-full cursor-pointer text-left hover:border-primary-500', selected === index && 'border-primary-500')}>
               <StepBody step={step} project={project} />
             </button>
           </li>

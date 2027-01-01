@@ -288,6 +288,10 @@ function FlowBoard() {
           change({ steps: flow.insert(at, kind).steps });
           setSelected(at);
         }}
+        onRemove={(at) => {
+          change({ steps: flow.remove(at).steps });
+          setSelected(index > at || index === flow.steps.length - 1 ? Math.max(0, index - 1) : index);
+        }}
       />
       <div className="grid items-start gap-3.5 lg:grid-cols-[5fr_6fr]">
         <StepPanel

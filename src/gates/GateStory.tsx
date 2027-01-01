@@ -1,49 +1,44 @@
+import { Database, Gavel, ListChecks, MessagesSquare } from 'lucide-react';
 import type { GateRun, Run } from '../api/types';
-import { Card, CardHeader, Progress, StateChip, type StateTone } from '../components/ui';
+import { Card, CardHeader } from '../components/ui';
 import { ServerText } from '../api/serverText';
 import { t } from '../i18n';
 import { formatDate, formatSeconds } from '../lib/format';
+import { cn } from '../lib/utils';
 import type { GateStep, StepState } from './GateSteps';
 
-const CHIPS: Record<StepState, { word: string; tone: StateTone }> = {
-  waits: { word: t('WAITS'), tone: 'none' },
-  runs: { word: t('RUNS'), tone: 'wait' },
-  done: { word: t('DONE'), tone: 'good' },
-  failed: { word: t('FAILED'), tone: 'bad' },
-  stopped: { word: t('STOPPED'), tone: 'none' },
+const ICONS = [Database, MessagesSquare, ListChecks, Gavel];
+const LOOK: Record<StepState, string> = {
+  waits: 'border-line-strong text-ink-muted',
+  runs: 'border-primary-500 text-link eb-stage',
+  done: 'border-pass-bar text-pass',
+  failed: 'border-fail-bar text-fail',
+  stopped: 'border-line-strong text-ink-muted',
 };
+const WORDS: Record<StepState, string> = { waits: t('waits'), runs: t('runs'), done: t('done'), failed: t('failed'), stopped: t('stopped') };
 
-/** The four steps of a gate, one under the other, with their state (canvas: Run). */
-export function GateProgressCard({ steps }: { steps: GateStep[] }) {
+/** The four stages of a gate from left to right. The line moves into the stage that works. */
+export function GateStages({ steps }: { steps: GateStep[] }) {
   return (
-    <Card className="overflow-hidden">
-      <CardHeader title={t('Progress')} />
-      <ol aria-label={t('Progress')}>
-        {steps.map((step) => (
-          <li
-            key={step.name}
-            aria-current={step.state === 'runs' ? 'step' : undefined}
-            className="grid min-h-[46px] grid-cols-[1fr_96px] items-center gap-3.5 border-t border-line px-[18px] py-1.5 sm:grid-cols-[1.4fr_1fr_96px]"
-          >
-            <span className="flex flex-col">
-              <span className="text-[13px] font-semibold text-strong">{step.name}</span>
-              <span className="text-xs text-ink-muted">
-                {step.count && <b className="font-semibold text-ink-soft">{t('{0} of {1} answers', step.count.done, step.count.total)} · </b>}
-                {step.what}
+    <Card className="p-5">
+      <ol aria-label={t('Progress')} className="grid grid-cols-4">
+        {steps.map((step, index) => {
+          const Icon = ICONS[index];
+          return (
+            <li key={step.name} title={step.what} aria-current={step.state === 'runs' ? 'step' : undefined} className="relative flex flex-col items-center gap-1.5 text-center">
+              {index > 0 && (
+                <span aria-hidden className="absolute top-[21px] right-[calc(50%+30px)] left-[calc(-50%+30px)] h-0.5 overflow-hidden rounded bg-track">
+                  {step.state !== 'waits' && step.state !== 'stopped' && <span className={cn('block h-full', step.state === 'runs' ? 'eb-beam-in bg-primary-500' : step.state === 'failed' ? 'bg-fail-bar' : 'bg-pass-bar')} />}
+                </span>
+              )}
+              <span className={cn('grid size-11 place-items-center rounded-full border-2 bg-surface transition-colors duration-500', LOOK[step.state])}>
+                <Icon aria-hidden className="size-5" />
               </span>
-            </span>
-            <span className="hidden sm:block">
-              <Progress
-                value={step.state === 'done' ? 1 : step.count ? step.count.done / step.count.total : step.state === 'runs' ? 0.5 : 0}
-                tone={step.state === 'done' ? 'pass' : step.state === 'failed' ? 'fail' : 'run'}
-                label={step.name}
-              />
-            </span>
-            <span>
-              <StateChip tone={CHIPS[step.state].tone}>{CHIPS[step.state].word}</StateChip>
-            </span>
-          </li>
-        ))}
+              <span className="text-[13px] font-semibold text-strong">{step.name}</span>
+              <span className="text-xs text-ink-muted">{step.count ? t('{0} of {1} answers', step.count.done, step.count.total) : WORDS[step.state]}</span>
+            </li>
+          );
+        })}
       </ol>
     </Card>
   );

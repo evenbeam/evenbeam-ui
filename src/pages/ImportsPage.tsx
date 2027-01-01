@@ -63,7 +63,15 @@ function ImportLine({ item, canWrite }: { item: ImportRecord; canWrite: boolean 
   const open = item.mapping === null || pending > 0;
   return (
     <tr>
-      <Td className="font-semibold text-strong">{item.filename}</Td>
+      <Td className="font-semibold text-strong">
+        {item.mapping === null ? (
+          item.filename
+        ) : (
+          <Link to={`/imports/${item.id}`} className="hover:underline">
+            {item.filename}
+          </Link>
+        )}
+      </Td>
       <Td className="font-mono text-xs">{item.records}</Td>
       <Td>{item.mapping === null ? t('the fields are not matched yet') : pending > 0 ? t('{0} wait for the review', pending) : t('{0} added, {1} rejected', accepted, rejected)}</Td>
       <Td>
@@ -72,7 +80,7 @@ function ImportLine({ item, canWrite }: { item: ImportRecord; canWrite: boolean 
       <Td>
         {canWrite && (
           <span className="flex justify-end gap-1.5">
-            <Link to={`/imports/${item.id}`} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, open ? BUTTON_VARIANTS.primary : BUTTON_VARIANTS.secondary)}>
+            <Link to={open ? `/imports/${item.id}/review` : `/imports/${item.id}`} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, open ? BUTTON_VARIANTS.primary : BUTTON_VARIANTS.secondary)}>
               {item.mapping === null ? t('Match the fields') : pending > 0 ? t('Continue the review') : t('Open')}
             </Link>
             <ArchiveButton small thing={{ kind: 'import', key: String(item.id) }} name={item.filename} />

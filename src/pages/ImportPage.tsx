@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useAcceptCandidates, useAssets, useCandidates, useImport, useMapImport, useUploadTraces } from '../api/queries';
 import type { CandidateRecord, ImportDetail, TraceFormat } from '../api/types';
-import { ErrorState, FileField, SelectField, Spinner, StepForm, TextField, useToast, type FormStep } from '../components/ui';
+import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, ErrorState, FileField, SelectField, Spinner, StepForm, TextField, useToast, type FormStep } from '../components/ui';
 import { DataPath } from '../data/DataPath';
 import { DataShell } from '../data/DataShell';
 import { AssetOptions } from '../data/AssetOptions';
@@ -10,6 +10,7 @@ import { t } from '../i18n';
 import { KeptReview } from '../imports/KeptReview';
 import { MatchFields, type FieldMatch } from '../imports/MatchFields';
 import { ReviewRecords } from '../imports/ReviewRecords';
+import { cn } from '../lib/utils';
 import { WritesTo } from '../projects/WritesTo';
 
 const FORMATS: { value: TraceFormat; label: string }[] = [
@@ -35,7 +36,7 @@ export function NewImportPage() {
       {
         onSuccess: (detail) => {
           toast(t('{0} records read, {1} skipped.', detail.records, detail.skipped), 'success');
-          void navigate(`/imports/${detail.id}`, { replace: true });
+          void navigate(`/imports/${detail.id}/review`, { replace: true });
         },
       },
     );
@@ -73,7 +74,18 @@ export function ImportPage() {
   const candidates = useCandidates(id, 'pending');
   const error = detail.error ?? candidates.error;
   return (
-    <DataShell title={detail.data?.filename ?? t('Import')} back={BACK} line={detail.data && t('{0} records read, {1} skipped.', detail.data.records, detail.data.skipped)} actions={<WritesTo />}>
+    <DataShell title={detail.data?.filename ?? t('Import')} back={BACK} line={detail.data && t('{0} records read, {1} skipped.', detail.data.records, detail.data.skipped)}
+      actions={
+        <>
+          {detail.data?.mapping && (
+            <Link to={`/imports/${id}`} className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.secondary)}>
+              {t('All records')}
+            </Link>
+          )}
+          <WritesTo />
+        </>
+      }
+    >
       {error ? <ErrorState error={error} /> : detail.data && candidates.data ? <ImportSteps key={id} detail={detail.data} candidates={candidates.data} /> : <Spinner />}
     </DataShell>
   );

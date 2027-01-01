@@ -1,4 +1,4 @@
-import type { CandidateRecord, ImportDetail, TraceRecord } from '../api/types';
+import type { CandidateRecord, ImportDetail, ImportedRecords, TraceRecord } from '../api/types';
 import { t } from '../i18n';
 import { DemoData } from './data';
 import { DemoRefusal, NOT_KEPT } from './DemoSettings';
@@ -16,17 +16,25 @@ export class DemoImports {
     if (path === '/api/v1/imports') return method === 'POST' ? this.add(body.file as File, url.searchParams.get('project') ?? DemoData.PROJECT) : this.imports.map((item) => this.counted(item));
     const candidate = path.match(/^\/api\/v1\/candidates\/(\d+)$/);
     if (candidate) return this.review(Number(candidate[1]), body);
-    const [, id, part] = path.match(/^\/api\/v1\/imports\/(\d+)(?:\/(mapping|candidates|accept))?$/) ?? [];
+    const [, id, part] = path.match(/^\/api\/v1\/imports\/(\d+)(?:\/(mapping|candidates|records|accept))?$/) ?? [];
     const found = this.imports.find((item) => item.id === Number(id));
     if (!id) return NOT_KEPT;
     if (!found) return undefined;
     if (part === 'mapping') return this.map(found, body.fields as Record<string, string>);
     if (part === 'accept') return this.accept(found, body);
+    if (part === 'records') return this.page(found.id, body);
     if (part === 'candidates') {
       const status = url.searchParams.get('status');
       return this.candidates.filter((item) => item.import_id === found.id && (!status || status === 'all' || item.status === status));
     }
     return this.counted(found);
+  }
+
+  private page(id: number, { status, search, offset, limit }: Body): ImportedRecords {
+    const words = String(search ?? '').toLowerCase();
+    const found = this.candidates.filter((row) => row.import_id === id && (!status || row.status === status) && JSON.stringify(row.fields).toLowerCase().includes(words));
+    const start = Number(offset ?? 0);
+    return { total: found.length, records: found.slice(start, start + Number(limit ?? 25)) };
   }
 
   private counted(item: ImportDetail): ImportDetail {
