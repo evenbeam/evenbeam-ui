@@ -60,7 +60,6 @@ export class DemoApi {
     [/^\/api\/v1\/runs\/([^/]+)\/version-spec$/, (m) => this.versionSpec(m[1])],
     [/^\/api\/v1\/revalidation\/preview$/, () => []],
     [/^\/api\/v1\/observability$/, () => DemoData.observability],
-    [/^\/api\/v1\/audit$/, (_, url) => this.audit(url)],
     [/^\/api\/v1\/me\/api-keys$/, () => DemoData.apiKeys],
     [/^\/api\/v1\/admin\/prices$/, () => DemoData.prices],
     [/^\/api\/v1\/admin\/provider-access$/, () => DemoData.providerAccess],
@@ -96,6 +95,7 @@ export class DemoApi {
     if (played !== NOT_RECORDED) return this.json(played);
     if (path === '/api/v1/auth/login') return this.json(DemoData.me);
     if (path === '/api/v1/auth/logout') return this.json(null, 204);
+    if (path === '/api/v1/audit/search') return this.json(this.audit(sent));
     if (path.startsWith('/api/v1/labs/')) return this.lab(method, path, url, sent);
     for (const part of [demoWorkshop, demoSettings, this.imports]) {
       const kept = await part.answer(method, path, url, sent);
@@ -184,16 +184,14 @@ export class DemoApi {
     providers: /^(provider|gateway|outbound|labs)\./,
   };
 
-  private audit(url: URL) {
-    const area = DemoApi.AREAS[url.searchParams.get('area') ?? ''];
-    const search = (url.searchParams.get('search') ?? '').toLowerCase();
-    const before = Number(url.searchParams.get('before') ?? Infinity);
-    const action = url.searchParams.get('action');
-    const actor = url.searchParams.get('actor');
-    const since = Date.parse(url.searchParams.get('since') ?? '') || 0;
-    const until = Date.parse(url.searchParams.get('until') ?? '') || Infinity;
-    const fits = (entry: (typeof DemoData.audit)[number]) => (!area || area.test(entry.action)) && `${entry.actor ?? ''} ${entry.action} ${entry.target}`.toLowerCase().includes(search) && (!action || entry.action === action) && (!actor || entry.actor === actor) && Date.parse(entry.at) >= since && Date.parse(entry.at) < until;
-    return DemoData.audit.filter((entry) => entry.id < before && fits(entry)).slice(0, Number(url.searchParams.get('limit') ?? 100));
+  private audit(wanted: { limit?: number; before?: number; area?: string; search?: string; since?: string; until?: string }) {
+    const area = DemoApi.AREAS[wanted.area ?? ''];
+    const search = (wanted.search ?? '').toLowerCase();
+    const before = wanted.before ?? Infinity;
+    const since = Date.parse(wanted.since ?? '') || 0;
+    const until = Date.parse(wanted.until ?? '') || Infinity;
+    const fits = (entry: (typeof DemoData.audit)[number]) => (!area || area.test(entry.action)) && `${entry.actor ?? ''} ${entry.action} ${entry.target}`.toLowerCase().includes(search) && Date.parse(entry.at) >= since && Date.parse(entry.at) < until;
+    return DemoData.audit.filter((entry) => entry.id < before && fits(entry)).slice(0, wanted.limit ?? 100);
   }
 
   private rows(assetId: number, number: number) {

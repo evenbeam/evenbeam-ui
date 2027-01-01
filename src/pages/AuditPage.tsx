@@ -51,7 +51,7 @@ export function AuditPage() {
   };
   const entries = useQuery({
     queryKey: keys.audit(wanted, before),
-    queryFn: async (): Promise<AuditEntry[]> => (await api.GET('/api/v1/audit', { params: { query: { ...query, limit: PAGE_SIZE + 1, before } } })).data ?? [],
+    queryFn: async (): Promise<AuditEntry[]> => (await api.POST('/api/v1/audit/search', { body: { ...query, limit: PAGE_SIZE + 1, before } })).data ?? [],
     placeholderData: keepPreviousData,
   });
   const shown = entries.data?.slice(0, PAGE_SIZE) ?? [];
@@ -65,7 +65,7 @@ export function AuditPage() {
   const save = async () => {
     setSaving(true);
     try {
-      const { data } = await api.GET('/api/v1/audit', { params: { query: { ...query, limit: 1000 } } });
+      const { data } = await api.POST('/api/v1/audit/search', { body: { ...query, limit: 1000 } });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob([AuditWords.csv(data ?? [])], { type: 'text/csv' }));
       link.download = 'audit-log.csv';

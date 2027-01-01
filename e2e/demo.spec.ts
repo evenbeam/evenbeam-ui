@@ -62,74 +62,82 @@ test.describe('demo script', () => {
     });
 
     await test.step('3. team with a lead and a viewer, new agent and version', async () => {
-      // The page has the name of the chosen team as its title.
       await (await new MainNav(page).link('Teams')).click();
-      await page.getByRole('list', { name: 'Teams' }).getByRole('button', { name: /^Customer Support/ }).click();
-      await expect(page.getByRole('heading', { level: 1, name: 'Customer Support' })).toBeVisible();
+      await page.goto(`/teams?team=${TEAM}`);
       const members = page.getByRole('table', { name: /^Members of / });
       await expect(members.getByText('lena', { exact: true }).first()).toBeVisible();
       await expect(members.getByText('vic', { exact: true }).first()).toBeVisible();
       await session.open('Agents', 'Agents');
       await session.registerAgent(agent, TEAM);
+      await page.goto(`/agents/${TEAM}/${agent}`);
       await expect(page.getByText('Next step: create the first version below.')).toBeVisible();
       await session.createVersion(MODEL, 'Answer yes or no.');
       await expect(page.getByText(`${TEAM}/${agent}@v1 created.`)).toBeVisible();
     });
 
     await test.step('4. each lab does one job', async () => {
-      await session.open('Prompt', 'Prompt lab');
+      const reading = `${agent}-reading`;
+      const row = { context: 'A full refund is possible until day 14.', question: 'Can I get a refund on day 3?' };
+      await session.addFile('/datasets/new', reading, { name: 'reading.jsonl', mimeType: 'application/jsonl', buffer: Buffer.from(JSON.stringify(row)) });
+      await expect(page.getByRole('heading', { level: 1, name: reading })).toBeVisible();
+      await session.open('Prompts lab', 'Prompts lab');
+      await page.getByRole('button', { name: 'Write a text' }).click();
+      await page.getByLabel('Template').fill('{context} {question}');
+      await page.getByRole('button', { name: 'Use this text' }).click();
       await session.selectModel(MODEL);
-      await page.getByLabel('Context', { exact: true }).fill('A full refund is possible until day 14.');
-      await page.getByLabel('Question', { exact: true }).fill('Can I get a refund on day 3?');
-      await page.getByRole('button', { name: /Run 5×/ }).click();
-      await expect(page.getByText(/\d \/ 5 identical/)).toBeVisible({ timeout: LAB_TIMEOUT_MS });
+      await page.getByLabel('Dataset', { exact: true }).selectOption({ label: reading });
+      await page.getByRole('button', { name: 'Score 1 prompt' }).click();
+      await session.spend();
+      // The judge cannot read the echo of the mock model (CI).
+      await expect(MODEL === 'mock' ? page.getByText('No scores yet.').or(page.getByRole('alert')).first() : page.getByText('1 question', { exact: true })).toBeVisible({ timeout: LAB_TIMEOUT_MS });
 
-      await session.open('Schema', 'Schema lab');
+      await session.open('Schema lab', 'Schema lab');
       await session.selectModel(MODEL);
-      await page.getByLabel('Input text').fill('Hi, this is Dana Kim. Order ORD-88213 arrived broken and I need a replacement this week.');
+      await page.getByLabel('Text to read').fill('Hi, this is Dana Kim. Order ORD-88213 arrived broken and I need a replacement this week.');
       await page.getByLabel('Field name').first().fill('order_id');
       await page.getByRole('button', { name: 'Extract' }).click();
       // The mock model (CI) answers with an echo, not with the JSON of the order.
       if (MODEL !== 'mock') await expect(page.getByText(/"order_id": "ORD-88213"/)).toBeVisible({ timeout: LAB_TIMEOUT_MS });
 
-      await session.open('Memory', 'Memory lab');
+      await session.open('Memory lab', 'Memory lab');
+      await page.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Change the model' }).click();
       await session.selectModel(MODEL);
+      await page.getByRole('button', { name: 'Done' }).click();
       await page.getByLabel('Message', { exact: true }).fill('My order number is 1042.');
       await page.getByRole('button', { name: 'Send' }).click();
-      await expect(page.getByRole('button', { name: /Accurate/ })).toBeVisible({ timeout: LAB_TIMEOUT_MS });
+      await expect(page.getByRole('button', { name: 'The answer is right' })).toBeVisible({ timeout: LAB_TIMEOUT_MS });
       // A bad turn goes into a golden set: version 1 of a new dataset.
-      await page.getByRole('button', { name: /Wrong/ }).click();
+      await page.getByRole('button', { name: 'The answer is wrong' }).click();
       await page.getByLabel('Dataset name').fill(`${agent}-memory`);
       await page.getByRole('button', { name: /Add to golden set/ }).click();
       await expect(page.getByText(`Dataset ${agent}-memory v1 saved with 1 row.`)).toBeVisible();
 
-      await session.open('Review', 'Review lab');
+      await session.open('Code review lab', 'Code review lab');
       await session.selectModel(MODEL);
       await page.getByLabel('Source').fill(UNSAFE);
-      await page.getByRole('button', { name: /Run review/ }).click();
+      await page.getByRole('button', { name: 'Review', exact: true }).click();
       if (MODEL === 'mock') {
         // The mock model writes no review JSON: the lab says so.
         await expect(page.getByRole('alert').filter({ hasText: 'in the form of a code review' })).toBeVisible({ timeout: LAB_TIMEOUT_MS });
       } else {
-        // The analyzer row names its source. The model may repeat the rule in a row of its own.
-        const banditRow = page.getByRole('row').filter({ hasText: 'B608' }).filter({ hasText: 'bandit' });
-        await expect(banditRow.first()).toBeVisible({ timeout: LAB_TIMEOUT_MS });
+        await expect(page.getByText('found by the security tool').first()).toBeVisible({ timeout: LAB_TIMEOUT_MS });
       }
 
-      await session.open('RAG', 'RAG lab');
+      await session.open('Documents lab', 'Documents lab');
       await session.selectModel(MODEL);
-      await page.getByLabel('Knowledge text').fill('A full refund is possible until day 14. After day 14 there is no refund.');
-      await page.getByLabel(/^Test questions/).fill('Until which day is a refund possible?');
-      await page.getByLabel('Chunk sizes').fill('200');
-      await page.getByRole('button', { name: /Run grid · 1 config/ }).click();
+      await page.getByLabel('Document', { exact: true }).fill('A full refund is possible until day 14. After day 14 there is no refund.');
+      await page.getByLabel('Questions, one on each line').fill('Until which day is a refund possible?');
+      await page.getByLabel('Piece size, letters').fill('200');
+      await page.getByRole('button', { name: 'Run 1 way' }).click();
       await session.spend();
-      await expect(page.getByText('Best config')).toBeVisible({ timeout: LAB_TIMEOUT_MS });
+      await expect(page.getByText('Best', { exact: true }).first()).toBeVisible({ timeout: LAB_TIMEOUT_MS });
     });
 
     await test.step('4b. a lab as a studio node: save, run, undo, save v2, run, compare', async () => {
       const flow = `${agent}-flow`;
       const runAndWait = async () => {
-        await page.getByRole('region', { name: 'State' }).getByRole('button', { name: 'Run', exact: true }).click();
+        await page.getByRole('button', { name: 'Run', exact: true }).click();
         await session.spend();
         await expect(page.getByLabel('status succeeded')).toHaveCount(0);
         await expect(page.getByLabel('status succeeded')).toBeVisible({ timeout: LAB_TIMEOUT_MS });
@@ -139,32 +147,33 @@ test.describe('demo script', () => {
       await page.getByLabel(/^Message/).fill('My name is Elif and I live in Izmir.');
       await page.getByLabel(/^Model/).fill(MODEL);
       await page.getByRole('button', { name: 'Save', exact: true }).click();
-      await page.getByLabel('Version note').fill('first');
-      await page.getByRole('button', { name: 'Save version' }).click();
+      await page.getByLabel('What changed? (optional)').fill('first');
+      await page.getByRole('button', { name: /^Save as v\d$/ }).click();
       await expect(page.getByText(`${flow} v1 saved.`)).toBeVisible();
       await runAndWait();
 
       // An edit marks the workflow unsaved; Ctrl+Z takes it back, Ctrl+Shift+Z again.
       await page.getByLabel(/^Message/).fill('Where do I live?');
-      await expect(page.getByText('Unsaved changes')).toBeVisible();
+      await expect(page.getByText('changes not saved')).toBeVisible();
       await page.waitForTimeout(600);
       await page.getByRole('button', { name: 'Undo' }).focus();
       await page.keyboard.press('ControlOrMeta+z');
-      await expect(page.getByText('Unsaved changes')).toHaveCount(0);
+      await expect(page.getByText('changes not saved')).toHaveCount(0);
       await page.keyboard.press('ControlOrMeta+Shift+z');
-      await expect(page.getByText('Unsaved changes')).toBeVisible();
+      await expect(page.getByText('changes not saved')).toBeVisible();
 
       await page.getByRole('button', { name: 'Save', exact: true }).click();
-      await page.getByLabel('Version note').fill('ask for the fact');
-      await page.getByRole('button', { name: 'Save version' }).click();
+      await page.getByLabel('What changed? (optional)').fill('ask for the fact');
+      await page.getByRole('button', { name: /^Save as v\d$/ }).click();
       await expect(page.getByText(`${flow} v2 saved.`)).toBeVisible();
       await runAndWait();
 
-      await page.locator('a[href^="/runs?workflow="]').click();
-      await expect(page.getByText(`${flow}@v2`)).toBeVisible();
+      await page.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Runs of this workflow' }).click();
+      await expect(page.getByRole('table', { name: 'Runs' }).getByText(new RegExp(`${flow}.*v2`)).first()).toBeVisible();
       await page.getByRole('checkbox').nth(0).check();
       await page.getByRole('checkbox').nth(1).check();
-      await page.getByRole('button', { name: /Compare/ }).click();
+      await page.getByRole('button', { name: 'Compare', exact: true }).click();
       const setting = page.getByRole('row').filter({ hasText: 'message' });
       await expect(setting).toContainText('Where do I live?');
       await expect(setting).toContainText('My name is Elif');
@@ -181,27 +190,27 @@ test.describe('demo script', () => {
       await session.addFile('/datasets/new', golden, { name: 'golden.jsonl', mimeType: 'application/jsonl', buffer: Buffer.from(GOLDEN) });
       await expect(page.getByRole('heading', { level: 1, name: golden })).toBeVisible();
 
-      await page.getByRole('link', { name: 'Edit rows' }).click();
-      await page.getByLabel('label of row 1').fill('yes');
+      await page.getByRole('button', { name: 'Edit row 1', exact: true }).click();
+      await page.getByLabel('label of row 1').getByText('yes', { exact: true }).click();
+      await page.getByRole('button', { name: 'Done' }).click();
       await page.getByLabel('What changed and why').fill('row 1 had the wrong label');
       await page.getByRole('button', { name: 'Save version 2' }).click();
       await expect(page.getByText('Version 2 saved.')).toBeVisible();
 
       await session.openVersion(TEAM, agent, 1, 'settings');
-      await page.locator('div').filter({ has: page.getByRole('heading', { name: 'Gate settings' }) }).getByRole('button', { name: 'Edit', exact: true }).last().click();
+      await session.changeSetting('Suite and limit');
       await page.getByLabel('Agent suite').selectOption('chat');
-      await page.getByLabel('Dataset', { exact: true }).selectOption({ label: golden });
-      await page.getByLabel('Dataset version').selectOption({ label: 'v2 · 5 rows · row 1 had the wrong label' });
-      await page.getByRole('button', { name: 'Save gate settings' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
       await expect(page.getByText('Gate settings saved. The next gate uses them.')).toBeVisible();
-      await page.getByRole('tab', { name: /^Gates/ }).click();
-      await expect(page.getByText(`It asks the 5 questions of ${golden}@2.`)).toBeVisible();
+      await session.changeSetting('Dataset');
+      await session.chooseDataset(golden, 'v2 · 5 rows · row 1 had the wrong label');
+      await expect(page.getByText(`The gates of ${agent} ask ${golden} now.`)).toBeVisible();
+      await session.openVersion(TEAM, agent, 1, 'gates');
 
       // Five rows are fewer than the suite needs: the page says it, and the
       // gate does not start.
-      await expect(page.getByText('5 of 73 questions. With so few, the gate does not start. Add 68 more.').first()).toBeVisible();
-      await page.getByRole('button', { name: 'Run gate' }).click();
-      await session.spend();
+      await session.runGate();
+      await expect(page.getByRole('dialog').getByText(/5 of 73 questions/).first()).toBeVisible();
       await expect(page.getByText(/The dataset has 5 different questions and this gate needs 73/).first()).toBeVisible();
       await expect(page).not.toHaveURL(/\/gates\/\d+/);
     });
@@ -216,14 +225,9 @@ test.describe('demo script', () => {
     for (const number of [1, 2]) {
       await test.step(`6. gate of v${number}`, async () => {
         await session.openVersion(TEAM, BOT, number, 'gates');
-        await page.getByLabel('Suite', { exact: true }).selectOption(GateRows.suite('chat'));
-        await page.getByRole('button', { name: 'Run gate' }).click();
-      await session.spend();
+        await session.runGate(GateRows.suite('chat'));
         await expect(page).toHaveURL(/\/gates\/\d+(\?|$)/);
-        const banner = page.getByText(/checks passed|checks did not pass|stopped with an error/);
-        await expect(banner).toBeVisible({ timeout: GATE_TIMEOUT_MS });
-        const text = (await banner.textContent()) ?? '';
-        verdicts[number] = text.includes('did not pass') ? 'FAIL' : text.includes('error') ? 'ERROR' : 'PASS';
+        verdicts[number] = await session.verdict(GATE_TIMEOUT_MS);
       });
     }
     if (REAL) expect(verdicts).toEqual({ 1: 'FAIL', 2: 'PASS' });
@@ -231,7 +235,7 @@ test.describe('demo script', () => {
     await test.step('8. the gate is a workflow in the studio', async () => {
       await page.getByRole('link', { name: 'Open in Studio' }).click();
       await expect(page.getByLabel('status succeeded').first()).toBeVisible();
-      await expect(page.getByRole('region', { name: 'State' }).getByRole('button', { name: 'Edit and run' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Edit and run' })).toBeVisible();
     });
 
     await test.step('7. promotion needs a PASS', async () => {
@@ -239,34 +243,37 @@ test.describe('demo script', () => {
         await session.openVersion(TEAM, BOT, number);
         const candidate = page.getByRole('button', { name: 'Make candidate' });
         if (await candidate.isVisible()) {
-          await candidate.click();
-          await page.getByRole('button', { name: 'Confirm' }).click();
+          await session.move('Make candidate', 'Make candidate');
           await expect(page.getByText(`v${number} is now candidate.`)).toBeVisible();
         }
         const promote = page.getByRole('button', { name: 'Promote to production' });
         if (!(await promote.isVisible())) continue; // already in production
-        await promote.click();
-        await page.getByLabel('Decision note for production').fill(`gate of v${number}: ${verdicts[number]}`);
-        await page.getByRole('button', { name: 'Confirm' }).click();
+        await session.move('Promote to production', 'Promote to production', `gate of v${number}: ${verdicts[number]}`);
         if (verdicts[number] === 'PASS') {
           await expect(page.getByText(`v${number} is now production.`)).toBeVisible();
-          await page.getByRole('button', { name: 'Overview' }).click();
+          await session.versionMenu(number, 'What is in it');
           await expect(page.getByRole('dialog').getByText(`gate of v${number}: PASS`, { exact: true })).toBeVisible();
           await page.keyboard.press('Escape');
-          await page.getByRole('tab', { name: /^Versions/ }).click();
+          await session.versionMenu(number, 'Use it');
           await expect(page.getByLabel('Export text')).toContainText('chat.completions.create');
-        } else await expect(page.getByText(/production needs PASS/)).toBeVisible();
+          await page.keyboard.press('Escape');
+        } else {
+          await expect(page.getByRole('dialog').getByText(/production needs PASS/)).toBeVisible();
+          await page.keyboard.press('Escape');
+        }
       }
     });
 
     await test.step('7b. compare the gates of v1 and v2', async () => {
       await session.openVersion(TEAM, BOT, 2, 'versions');
-      await page.getByLabel('Version A').selectOption('1');
-      await page.getByLabel('Version B').selectOption('2');
-      await page.getByRole('button', { name: 'Compare versions' }).click();
-      await expect(page.getByRole('heading', { name: 'Compare gates' })).toBeVisible();
-      await expect(page.getByText(/Spec fields that differ \(\d+\)/)).toBeVisible();
-      await expect(page.getByRole('cell', { name: 'verdict' })).toBeVisible();
+      await session.versionMenu(2, 'Compare with another');
+      const choice = page.getByRole('dialog');
+      await choice.getByRole('group', { name: 'From' }).getByText('v1', { exact: true }).click();
+      await choice.getByRole('group', { name: 'To' }).getByText('v2', { exact: true }).click();
+      await choice.getByRole('button', { name: 'Compare', exact: true }).click();
+      await expect(page).toHaveURL(/\/gates\/compare/);
+      await expect(page.getByText('What is different')).toBeVisible();
+      await expect(page.getByText('Results')).toBeVisible();
     });
     await session.signOut();
   });
@@ -276,8 +283,8 @@ test.describe('demo script', () => {
     await session.signIn(ADMIN, ADMIN_PASSWORD);
 
     await test.step('9. observability shows the gateway numbers to an admin', async () => {
-      await session.open('Usage', 'Observability');
-      await expect(page.getByText('Gateway overhead p95')).toBeVisible();
+      await session.open('Usage', 'Usage');
+      await expect(page.getByText('Gateway adds')).toBeVisible();
       await expect(page.getByText(MODEL, { exact: true }).first()).toBeVisible();
     });
     await session.signOut();
@@ -293,8 +300,7 @@ test.describe('demo script', () => {
       // Only the personal project is left to write in, so the form does not ask for one.
       await page.getByRole('button', { name: 'New agent' }).click();
       const form = page.getByRole('dialog');
-      await form.getByRole('button', { name: /^Next/ }).click();
-      await expect(form.getByLabel('Agent name')).toBeVisible();
+      await expect(form.getByLabel('Name', { exact: true })).toBeVisible();
       await expect(form.getByLabel('Project', { exact: true })).toHaveCount(0);
       await page.keyboard.press('Escape');
     });

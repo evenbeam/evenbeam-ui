@@ -64,11 +64,11 @@ function ProjectRow({ project, chosen, onChoose, onOpen }: { project: Project; c
   const role = personal ? 'owner' : (project.role ?? t('name only'));
   const { agents, datasets, corpora, prompts, workflows } = project.counts;
   const inside = [
-    [agents, t('agents')],
-    [datasets, t('datasets')],
-    [corpora, t('corpora')],
-    [prompts, t('prompts')],
-    [workflows, t('workflows')],
+    [agents, agents === 1 ? t('agent') : t('agents')],
+    [datasets, datasets === 1 ? t('dataset') : t('datasets')],
+    [corpora, corpora === 1 ? t('document') : t('documents')],
+    [prompts, prompts === 1 ? t('prompt') : t('prompts')],
+    [workflows, workflows === 1 ? t('workflow') : t('workflows')],
   ].filter(([count]) => count);
   const archive = () =>
     update.mutate(

@@ -42,8 +42,9 @@ test.describe('release 1.1', () => {
     await test.step('a new user starts with a link', async () => {
       await new DemoSession(page).signIn(ADMIN, ADMIN_PASSWORD);
       await page.goto('/access');
+      await page.getByRole('button', { name: 'New person' }).click();
       await page.getByLabel('Username').fill(PERSON);
-      await page.getByRole('button', { name: 'Create user' }).click();
+      await page.getByRole('button', { name: 'Create and get the link' }).click();
       link = (await page.getByText(/\/password/).textContent()) ?? '';
       const context = await browser.newContext();
       const guest = await context.newPage();
@@ -119,7 +120,7 @@ test.describe('release 1.1', () => {
     expect(['PASS', 'FAIL', 'NOT_ENOUGH_DATA']).toContain(ended.verdict);
 
     await ayse.ok('POST', `/api/v1/notes?project=${PROJECT}`, { target_kind: 'gate', target: String(gate.id), body: `Look at item 3 (${STAMP})` });
-    await page.reload();
+    await page.goto(`/gates/${gate.id}?tab=comments`);
     await expect(page.getByText(`Look at item 3 (${STAMP})`)).toBeVisible();
   });
 

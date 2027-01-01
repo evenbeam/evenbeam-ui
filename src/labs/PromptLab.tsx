@@ -42,6 +42,8 @@ interface Entry {
   template: string;
 }
 
+const asked = (count: number) => (count === 1 ? t('1 question') : t('{0} questions', count));
+
 /** The first field of a template that the lab has no value for. */
 function strangeField(template: string): string | null {
   const names = [...template.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map((match) => match[1]);
@@ -149,7 +151,7 @@ function Scores({ prompts }: { prompts: PromptRecord[] }) {
             <Card className="overflow-hidden">
               <CardHeader
                 title={t('Ranking')}
-                note={evaluate.data && t('{0} questions', evaluate.data[0]?.answers.length || questions.length)}
+                note={evaluate.data && asked(evaluate.data[0]?.answers.length || questions.length)}
                 actions={
                   <span className="flex items-center gap-2">
                     <Button size="sm" variant="ghost" onClick={() => setDialog('earlier')}>

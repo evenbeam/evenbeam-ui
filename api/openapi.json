@@ -1231,6 +1231,77 @@
         "title": "AuditEntry",
         "type": "object"
       },
+      "AuditSearch": {
+        "description": "What to find in the log. It is a body: an address stays in logs, and\nthe text can be the name of a person.",
+        "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuditArea"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "limit": {
+            "default": 100,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "search": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "title": "AuditSearch",
+        "type": "object"
+      },
       "Body_add_file_api_v1_assets__asset_id__versions_post": {
         "properties": {
           "file": {
@@ -15599,39 +15670,6 @@
               ],
               "title": "Until"
             }
-          },
-          {
-            "in": "query",
-            "name": "area",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/AuditArea"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Area"
-            }
-          },
-          {
-            "in": "query",
-            "name": "search",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 200,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Search"
-            }
           }
         ],
         "responses": {
@@ -15687,6 +15725,52 @@
           }
         },
         "summary": "List Alerts",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/audit/search": {
+      "post": {
+        "description": "Newest first. ``search``: a part of the person, the action or the\ntarget.",
+        "operationId": "search_audit_api_v1_audit_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditSearch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntry"
+                  },
+                  "title": "Response Search Audit Api V1 Audit Search Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Audit",
         "tags": [
           "admin"
         ]

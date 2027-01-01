@@ -5,10 +5,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
  * group (Data, Build, Operate); How to use is in the help of the account panel.
  */
 export class MainNav {
-  /** The labs open from the Labs tab of the Operate pages. */
-  static readonly LABS = ['RAG', 'Prompt', 'Schema', 'Memory', 'Review'];
-  /** The short names of the tests, and the tabs of the Operate pages. */
-  static readonly SYSTEM: Record<string, string> = { Checks: 'Nightly checks', Providers: 'Providers', People: 'People', Settings: 'Settings', Audit: 'Audit log' };
+  /** The labs open from the page Labs of the Build menu. */
+  static readonly LABS = ['Documents lab', 'Prompts lab', 'Schema lab', 'Memory lab', 'Code review lab'];
 
   constructor(private readonly page: Page) {}
 
@@ -20,9 +18,8 @@ export class MainNav {
   async link(name: string): Promise<Locator> {
     if (MainNav.LABS.includes(name)) {
       await this.labsPage();
-      return this.page.getByRole('link', { name: `Open the ${name} lab` });
+      return this.page.getByRole('link', { name: `Open the ${name}` });
     }
-    if (name in MainNav.SYSTEM) return this.systemTab(MainNav.SYSTEM[name]);
     if (name === 'Suites') {
       await (await this.link('Gates')).click();
       return this.page.getByRole('link', { name: 'Gate catalog' });
@@ -46,15 +43,9 @@ export class MainNav {
     return direct;
   }
 
-  /** A tab of the Operate pages, made visible. */
-  private async systemTab(name: string): Promise<Locator> {
-    await (await this.link('Nightly checks')).click();
-    return this.page.getByRole('navigation', { name: 'Operate pages' }).getByRole('link', { name, exact: true });
-  }
-
-  /** The Labs tab: each lab that answers has an "Open the <name> lab" link. */
+  /** The state of the labs in Operate: each lab that answers has an "Open the <name> lab" link. */
   async labsPage(): Promise<Page> {
-    await (await this.systemTab('Labs')).click();
+    await this.page.goto('/operate/labs');
     await expect(this.page.getByRole('heading', { level: 1, name: 'Labs' })).toBeVisible();
     return this.page;
   }

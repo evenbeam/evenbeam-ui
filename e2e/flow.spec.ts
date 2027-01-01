@@ -56,29 +56,31 @@ test('from a new project to an answer of the live address', async ({ page, reque
     await page.goto('/projects');
     await page.getByRole('button', { name: 'New project' }).click();
     await page.getByLabel('Name', { exact: true }).fill('Refunds');
-    await page.getByLabel('Slug').fill(PROJECT);
-    await page.getByRole('dialog', { name: 'New project' }).locator('button[type=submit]').click();
-    await expect(page.locator('main').getByText(PROJECT)).toBeVisible();
+    await page.getByLabel('Address').fill(PROJECT);
+    await page.getByRole('button', { name: 'Create the project' }).click();
+    await expect(page.locator('main').getByText('Refunds').first()).toBeVisible();
     await session.addFile(`/documents/new?project=${PROJECT}`, 'refund-policy', { name: 'policy.txt', mimeType: 'text/plain', buffer: Buffer.from(POLICY) });
     await expect(page.getByRole('heading', { level: 1, name: 'refund-policy' })).toBeVisible();
   });
 
   await test.step('the flow searches the document, then answers', async () => {
     await page.goto(`/studio/flow?project=${PROJECT}`);
-    const state = page.getByRole('region', { name: 'State' });
-    await expect(state.getByText('NOT READY')).toBeVisible();
+    const save = page.getByRole('button', { name: 'Save as a version' });
+    await expect(page.getByText('NOT READY')).toBeVisible();
+    await expect(save).toBeDisabled();
     await expect(page.locator('main').getByText(/Request failed/)).toHaveCount(0);
     await session.selectModel(MODEL);
-    await page.getByRole('button', { name: 'Add step' }).first().click();
-    await page.getByRole('group', { name: 'Add a step here' }).getByRole('button', { name: 'Document search' }).click();
+    await page.getByRole('button', { name: 'Add a step here' }).first().click();
+    await page.getByRole('dialog').getByRole('radio', { name: /^Search/ }).click();
+    await page.getByRole('button', { name: 'Add the step' }).click();
     await page.getByRole('combobox', { name: 'Documents' }).selectOption({ label: 'refund-policy v1' });
     await page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: /^Model/ }).click();
     await page.getByLabel('Prompt', { exact: true }).fill('Policy:\n{search}\n\nQuestion: {question}\nAnswer with yes or no only.');
-    await expect(state.getByText('READY', { exact: true })).toBeVisible();
+    await expect(save).toBeEnabled();
     await page.getByLabel('question', { exact: true }).fill('I cancel on day 3 after 20 API calls. Do I get a full refund?');
     await page.getByRole('button', { name: 'Try', exact: true }).click();
     await expect(page.getByText(/1 piece: “Refund policy/)).toBeVisible();
-    await page.getByRole('button', { name: 'Save as a version' }).click();
+    await save.click();
     await page.getByLabel('Agent slug').fill(AGENT);
     await page.getByRole('button', { name: 'Save as v1' }).click();
     await expect(page).toHaveURL(new RegExp(`/agents/${PROJECT}/${AGENT}`));
@@ -86,30 +88,29 @@ test('from a new project to an answer of the live address', async ({ page, reque
 
   await test.step('too few questions stop the gate before it starts', async () => {
     await giveQuestions(page, 'few', questions(20));
-    await expect(page.getByText('20 of 73 questions.').first()).toBeVisible();
-    await expect(page.locator('main').getByRole('button', { name: 'Run gate' })).toHaveCount(0);
+    await page.goto(`/agents/${PROJECT}/${AGENT}?tab=datasets`);
+    await expect(page.getByText('20 ROWS')).toBeVisible();
+    await expect(page.getByText(/20 of 73 questions/).first()).toBeVisible();
   });
 
   await test.step('the gate asks every question to the whole flow', async () => {
     // The rows have no column "context": the agent searches it itself.
     await giveQuestions(page, 'enough', questions(75));
-    await page.locator('main').getByRole('button', { name: 'Run gate' }).click();
-    await page.locator('main').getByRole('button', { name: 'Run gate' }).last().click();
-    await session.spend();
+    await page.goto(`/agents/${PROJECT}/${AGENT}?tab=gates`);
+    await session.runGate();
     await expect(page).toHaveURL(/\/gates\/\d+/);
-    const state = page.getByRole('region', { name: 'State' });
-    await expect(state.getByText(REAL ? 'PASS' : /PASS|FAIL/).first()).toBeVisible({ timeout: GATE_TIMEOUT_MS });
-    await expect(page.getByText(/75 of 75 answers/)).toBeVisible();
+    expect(await session.verdict(GATE_TIMEOUT_MS)).toMatch(REAL ? /^PASS$/ : /^(PASS|FAIL)$/);
+    await expect(page.getByRole('region', { name: 'State' }).getByText(/of 75 right/)).toBeVisible();
   });
   if (!REAL) return;
 
   await test.step('the live address answers with the version', async () => {
     await page.goto(`/agents/${PROJECT}/${AGENT}?v=1`);
     for (const action of ['Make candidate', 'Promote to production']) {
-      await page.getByRole('button', { name: action }).click();
-      await page.getByLabel(/^Decision note for/).fill('e2e');
-      await page.getByRole('button', { name: 'Confirm' }).click();
+      await session.move(action, action, 'e2e');
+      await expect(page.getByRole('dialog')).toBeHidden();
     }
+    await page.getByRole('button', { name: 'Use it' }).click();
     await page.getByRole('button', { name: 'Create an API key' }).click();
     const key = (await page.getByText(/^lst_/).textContent())!.trim();
     const url = `/api/v1/live/${PROJECT}/${AGENT}`;

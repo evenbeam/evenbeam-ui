@@ -159,7 +159,7 @@ describe('audit log', () => {
       reason: '',
       detail: {},
     }));
-    const stub = new FetchStub().on('GET', '/api/v1/me', 200, ADMIN).on('GET', '/api/v1/audit', 200, entries);
+    const stub = new FetchStub().on('GET', '/api/v1/me', 200, ADMIN).on('POST', '/api/v1/audit/search', 200, entries);
     stub.install();
     renderRoutes(routes, '/audit');
 
@@ -167,7 +167,8 @@ describe('audit log', () => {
     expect(screen.queryByText('u50')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Newer' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Older' }));
-    await waitFor(() => expect(stub.requests.some((request) => request.url.includes('before=151'))).toBe(true));
     expect(await screen.findByText('Page 2')).toBeInTheDocument();
+    const sent = await Promise.all(stub.requests.filter((request) => request.url.endsWith('/audit/search')).map((request) => request.clone().json()));
+    expect(sent.at(-1)).toMatchObject({ before: 151 });
   });
 });

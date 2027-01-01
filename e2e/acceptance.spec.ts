@@ -88,7 +88,6 @@ test.describe('stage 1 acceptance', () => {
     const groq = page.getByRole('row').filter({ hasText: 'api.groq.com' });
     await expect(groq).toContainText(/set in \.env|set in the app|not set/);
     await expect(page.getByText(/gsk_/)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Save prices' })).toBeVisible();
   });
 
   test('M6: retrieve, generate and faithfulness with a judge you pick', async ({ page }) => {
@@ -189,9 +188,10 @@ test.describe('stage 1 acceptance', () => {
     expect(gate, 'run demo.spec.ts first: it makes gates of this build').toBeTruthy();
 
     await page.goto(`/gates/${gate!.id}`);
-    await expect(page.getByText('Speed and tokens')).toBeVisible();
+    await page.getByRole('tab', { name: 'Speed and tokens' }).click();
     await expect(page.getByText(/Time to first token p50 \/ p95 \(n=\d+\)/)).toBeVisible();
     await expect(page.getByRole('cell', { name: MODEL }).first()).toBeVisible();
+    await page.getByRole('tab', { name: 'Inputs' }).click();
     await expect(page.getByText('Resolved inputs')).toBeVisible();
   });
 });

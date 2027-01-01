@@ -48,8 +48,9 @@ async function settle(page: Page): Promise<void> {
 /** An agent that searches its documents and answers one question. */
 async function fillFlow(page: Page): Promise<void> {
   await new DemoSession(page).selectModel('llama3.2:3b');
-  await page.getByRole('button', { name: 'Add step' }).first().click();
-  await page.getByRole('group', { name: 'Add a step here' }).getByRole('button', { name: 'Document search' }).click();
+  await page.getByRole('button', { name: 'Add a step here' }).first().click();
+  await page.getByRole('dialog').getByRole('radio', { name: /^Search/ }).click();
+  await page.getByRole('button', { name: 'Add the step' }).click();
   await page.getByLabel('Documents').selectOption({ index: 1 });
   await page.waitForTimeout(800);
   await page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: /^Model/ }).click();
@@ -88,10 +89,7 @@ test('walk from the agent to its gate', async ({ page }) => {
   await look(1200);
   await page.locator('main').getByRole('button', { name: 'Run gate' }).first().click();
   await look(1500);
-  const start = page.getByRole('dialog').getByRole('button', { name: 'Run gate' });
-  if (await start.isVisible()) await start.click();
-  await look(1500);
-  await page.getByRole('dialog').getByRole('button', { name: 'Start it', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Run a gate' }).getByRole('button', { name: 'Run gate' }).click();
   await expect(page.locator('main').getByText('PASS', { exact: true }).first()).toBeVisible({ timeout: 90_000 });
   await look(3000);
   await page.mouse.wheel(0, 500);
