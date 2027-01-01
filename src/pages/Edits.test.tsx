@@ -9,7 +9,7 @@ import { NotesCard } from './NotesCard';
 const LEAD: Me = { ...ME, permissions: { support: ['agent.read', 'note.write', 'asset.write'] } };
 const NOTE: NoteRecord = {
   id: 7, project: 'support', target_kind: 'agent', target: 'bot', author: 'lead', body: 'Why 0.7?', created_at: '2026-12-24T10:00:00Z', edited_at: null,
-  needs_answer: true, solved_by: null, solved_at: null, can_edit: true, can_delete: true,
+  needs_answer: true, solved_by: null, solved_at: null, answers: null, mentions: [], can_edit: true, can_delete: true,
 };
 const OTHER: NoteRecord = { ...NOTE, id: 8, author: 'eve', body: 'Looks fine.', needs_answer: false, can_edit: false, can_delete: false };
 

@@ -87,6 +87,8 @@ export class DemoWorkshop {
     ['GET', /^\/api\/v1\/live\/([^/]+)\/([^/]+)\/use$/, (m) => this.liveUse(m[1], m[2])],
     ['GET', /^\/api\/v1\/projects\/([^/]+)\/quota$/, (m) => this.quota(m[1])],
     ['POST', /^\/api\/v1\/estimates$/, (_, body) => DemoTokens.estimate(body)],
+    ['GET', /^\/api\/v1\/admin\/model-tokens$/, () => DemoTokens.models()],
+    ['PUT', /^\/api\/v1\/admin\/model-tokens$/, (_, body) => DemoTokens.limitModel(body)],
     ['GET', /^\/api\/v1\/admin\/person-tokens$/, () => DemoTokens.people()],
     ['PUT', /^\/api\/v1\/admin\/person-tokens(?:\/([^/]+))?$/, (m, body) => DemoTokens.set(m[1], body.tokens_per_day as number | null)],
     ['PUT', /^\/api\/v1\/admin\/projects\/([^/]+)\/quota$/, (m, body) => this.setQuota(m[1], body)],

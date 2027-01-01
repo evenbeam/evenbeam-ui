@@ -1,23 +1,43 @@
+import { useSearchParams } from 'react-router';
 import { useState, type FormEvent } from 'react';
 import type { PersonLimit, PersonLimits } from '../api/types';
-import { Button, Card, CardHeader, ErrorState, Modal, PageHeader, Pager, Progress, SearchBox, Spinner, Table, Td, TextField, Th, useToast } from '../components/ui';
+import { Button, Card, CardHeader, ErrorState, Modal, PageHeader, Pager, Progress, SearchBox, Segmented, Spinner, Table, Td, TextField, Th, useToast } from '../components/ui';
 import { t } from '../i18n';
 import { Page } from '../layout/AppShell';
 import { OperateTabs } from '../layout/AreaTabs';
 import { usePersonLimits, useSetPersonLimit } from './api';
+import { ModelTokens } from './ModelTokens';
 
 const PAGE = 20;
 
-/** The daily tokens of each person, for the platform admin. */
+/** The daily tokens by person or by model, for the platform admin. */
 export function PersonTokensPage() {
-  const limits = usePersonLimits();
+  const [params, setParams] = useSearchParams();
+  const view = params.get('by') === 'model' ? 'model' : 'person';
   return (
     <Page>
       <PageHeader crumb={t('Operate')} title={t('Daily tokens')} />
       <OperateTabs />
-      {limits.error ? <ErrorState error={limits.error} /> : limits.data ? <People limits={limits.data} /> : <Spinner />}
+      <div className="self-start">
+        <Segmented
+          label={t('Daily tokens')}
+          options={[
+            { value: 'person', label: t('By person') },
+            { value: 'model', label: t('By model') },
+          ]}
+          value={view}
+          onChange={(by) => setParams(by === 'model' ? { by } : {}, { replace: true })}
+        />
+      </div>
+      {view === 'model' ? <ModelTokens /> : <ByPerson />}
     </Page>
   );
+}
+
+function ByPerson() {
+  const limits = usePersonLimits();
+  if (limits.error) return <ErrorState error={limits.error} />;
+  return limits.data ? <People limits={limits.data} /> : <Spinner />;
 }
 
 function People({ limits }: { limits: PersonLimits }) {

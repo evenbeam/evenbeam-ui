@@ -571,6 +571,11 @@ export class DemoData {
   static readonly observability: ObservabilityReport = {
     platform: true,
     days: 30,
+    hours: [12, 8, 5, 4, 3, 3, 6, 18, 44, 71, 83, 90, 76, 88, 120, 104, 92, 80, 61, 52, 40, 31, 24, 16].map((requests, at) => ({
+      at: new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 - (23 - at) * 3_600_000).toISOString(),
+      requests,
+      tokens: requests * 270,
+    })),
     projects: [
       { project: 'support', requests: 9_420, tokens: 2_140_000 },
       { project: 'docs', requests: 3_105, tokens: 890_000 },
@@ -620,7 +625,7 @@ export class DemoData {
   ];
 
   static readonly notes: NoteRecord[] = [
-    { id: 1, project: 'support', target_kind: 'agent', target: 'refund-bot', body: 'v2 fixes the day-14 edge case. Keep v1 in production until on-call agrees.', author: 'lena', created_at: DemoData.ago(28), edited_at: null, needs_answer: false, solved_by: null, solved_at: null, can_edit: true, can_delete: true },
+    { id: 1, project: 'support', target_kind: 'agent', target: 'refund-bot', body: 'v2 fixes the day-14 edge case. Keep v1 in production until on-call agrees.', author: 'lena', created_at: DemoData.ago(28), edited_at: null, needs_answer: false, solved_by: null, solved_at: null, answers: null, mentions: [], can_edit: true, can_delete: true },
   ];
 
   static readonly audit: AuditEntry[] = [

@@ -5,6 +5,7 @@
 Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 
 ### Added
+- Daily tokens by model: what each model used, who used it, and a limit for each person, for everybody, for one person or for one project.
 - A button that starts many model requests shows the requests, the tokens and the cost
   first, and starts after you say yes. A single question shows its tokens beside the
   button.

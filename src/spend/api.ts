@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { components } from '../api/schema';
-import type { Estimate, EstimateRequest, PersonLimits } from '../api/types';
+import type { Estimate, EstimateRequest, ModelTokenReport, PersonLimits } from '../api/types';
 
 type Schemas = components['schemas'];
 
@@ -35,5 +35,19 @@ export function useSetPersonLimit() {
       queryClient.setQueryData(PEOPLE, limits);
       void queryClient.invalidateQueries({ queryKey: ['projects'] });
     },
+  });
+}
+
+const BY_MODEL = ['model-tokens'] as const;
+
+export function useModelTokens() {
+  return useQuery({ queryKey: BY_MODEL, queryFn: async (): Promise<ModelTokenReport> => (await api.GET('/api/v1/admin/model-tokens')).data!, refetchInterval: 15_000 });
+}
+
+export function useSetModelLimit() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: Schemas['ModelLimitChange']): Promise<ModelTokenReport> => (await api.PUT('/api/v1/admin/model-tokens', { body })).data!,
+    onSuccess: (report) => queryClient.setQueryData(BY_MODEL, report),
   });
 }

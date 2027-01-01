@@ -73,6 +73,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/model-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Models
+         * @description The tokens of each model today: by person and by hour (UTC), with
+         *     the limits. Platform admin only.
+         */
+        get: operations["models_api_v1_admin_model_tokens_get"];
+        /**
+         * Set Model
+         * @description The daily tokens of one model; null: no limit. Platform admin only
+         *     (audit: quota.set).
+         */
+        put: operations["set_model_api_v1_admin_model_tokens_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/models": {
         parameters: {
             query?: never;
@@ -766,6 +792,52 @@ export interface paths {
         get: operations["get_asset_api_v1_assets__asset_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{asset_id}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fields
+         * @description What each field holds, and how many rows fit. Before somebody
+         *     saves rules, these are found in the rows.
+         */
+        get: operations["fields_api_v1_assets__asset_id__fields_get"];
+        /**
+         * Set Fields
+         * @description New rows must then fit, and a gate does not start on rows that do
+         *     not fit.
+         */
+        put: operations["set_fields_api_v1_assets__asset_id__fields_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{asset_id}/fields/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Fields
+         * @description How many rows would fit other rules. Nothing is saved.
+         */
+        post: operations["try_fields_api_v1_assets__asset_id__fields_try_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1684,7 +1756,8 @@ export interface paths {
          * @description The notes of ``?project=`` (``*``: every project you read), oldest
          *     first; ``target_kind`` and ``target`` narrow them to one agent,
          *     version, gate or dataset version; ``open=true``: notes that need an
-         *     answer and have none.
+         *     answer and have none; ``for_me=true``: notes that name you, until you
+         *     answer or have seen them.
          */
         get: operations["list_notes_api_v1_notes_get"];
         put?: never;
@@ -1721,6 +1794,26 @@ export interface paths {
          * @description Change an own note. Audit: note.update.
          */
         patch: operations["change_api_v1_notes__note_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/notes/{note_id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Seen
+         * @description Take a talk that names you out of your inbox.
+         */
+        post: operations["seen_api_v1_notes__note_id__seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/notes/{note_id}/solve": {
@@ -2129,6 +2222,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{slug}/model-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Own Models
+         * @description What the signed-in person used and has left of each model today.
+         */
+        get: operations["own_models_api_v1_projects__slug__model_tokens_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{slug}/quota": {
         parameters: {
             query?: never;
@@ -2355,6 +2468,26 @@ export interface paths {
          *     gate (the next check runs them). ``?project=`` shows one project.
          */
         get: operations["preview_api_v1_revalidation_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/revalidation/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Versions
+         * @description Each production version with its last checks, oldest first.
+         */
+        get: operations["versions_api_v1_revalidation_versions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3783,6 +3916,17 @@ export interface components {
             /** Verdict */
             verdict: string;
         };
+        /** DatasetFields */
+        DatasetFields: {
+            /** Fields */
+            fields: components["schemas"]["FieldReport"][];
+            /** Misfits */
+            misfits: components["schemas"]["FieldMisfit"][];
+            /** Rows */
+            rows: number;
+            /** Saved */
+            saved: boolean;
+        };
         /** DatasetSample */
         DatasetSample: {
             /** Path */
@@ -3960,6 +4104,11 @@ export interface components {
             stage: components["schemas"]["Stage"];
         };
         /**
+         * FieldKind
+         * @enum {string}
+         */
+        FieldKind: "text" | "choice" | "number" | "boolean" | "date" | "json";
+        /**
          * FieldMapping
          * @description Target field of the golden set → path in a trace record.
          *
@@ -3972,6 +4121,74 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /**
+         * FieldMisfit
+         * @description One value that does not fit. ``row`` counts from 1.
+         */
+        FieldMisfit: {
+            /** Field */
+            field: string;
+            /** Problem */
+            problem: string;
+            /** Row */
+            row: number;
+        };
+        /**
+         * FieldReport
+         * @description How the rows of one version fit one rule.
+         */
+        FieldReport: {
+            /** Fits */
+            fits: number;
+            rule: components["schemas"]["FieldRule"];
+            /** Values */
+            values?: components["schemas"]["ValueCount"][];
+        };
+        /** FieldRule */
+        FieldRule: {
+            /**
+             * Case Sensitive
+             * @default true
+             */
+            case_sensitive: boolean;
+            /** @default text */
+            kind: components["schemas"]["FieldKind"];
+            /** Max Length */
+            max_length?: number | null;
+            /** Maximum */
+            maximum?: number | null;
+            /** Minimum */
+            minimum?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /**
+             * Unique
+             * @default false
+             */
+            unique: boolean;
+            /** @default none */
+            use: components["schemas"]["FieldUse"];
+            /** Values */
+            values?: string[];
+        };
+        /**
+         * FieldRules
+         * @description The rules of one dataset. A field without a rule takes every value.
+         */
+        FieldRules: {
+            /** Rules */
+            rules: components["schemas"]["FieldRule"][];
+        };
+        /**
+         * FieldUse
+         * @enum {string}
+         */
+        FieldUse: "question" | "answer" | "row_name" | "none";
         /**
          * FileCheck
          * @description A file that passed the checks of an upload and is not stored yet. A
@@ -4312,6 +4529,31 @@ export interface components {
          * @enum {string}
          */
         HostState: "asked" | "allowed" | "refused";
+        /**
+         * HourTokens
+         * @description The tokens of one hour (UTC) of today.
+         */
+        HourTokens: {
+            /** Hour */
+            hour: number;
+            /** Tokens */
+            tokens: number;
+        };
+        /**
+         * HourUse
+         * @description The model use of one hour in the projects that the user opens.
+         */
+        HourUse: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Requests */
+            requests: number;
+            /** Tokens */
+            tokens: number;
+        };
         /**
          * ImportDetail
          * @description An import with what the mapping form needs: the paths that the
@@ -4946,6 +5188,45 @@ export interface components {
             /** Provider */
             provider: string;
         };
+        /**
+         * ModelLimit
+         * @description The daily tokens of one model. None: no limit.
+         */
+        ModelLimit: {
+            /** Instead */
+            instead?: string | null;
+            /** People */
+            people?: {
+                [key: string]: number;
+            };
+            /** Projects */
+            projects?: {
+                [key: string]: number;
+            };
+            /** Tokens For All */
+            tokens_for_all?: number | null;
+            /** Tokens Per Person */
+            tokens_per_person?: number | null;
+        };
+        /** ModelLimitChange */
+        ModelLimitChange: {
+            /** Instead */
+            instead?: string | null;
+            /** Model */
+            model: string;
+            /** People */
+            people?: {
+                [key: string]: number;
+            };
+            /** Projects */
+            projects?: {
+                [key: string]: number;
+            };
+            /** Tokens For All */
+            tokens_for_all?: number | null;
+            /** Tokens Per Person */
+            tokens_per_person?: number | null;
+        };
         /** ModelList */
         ModelList: {
             /**
@@ -5016,6 +5297,35 @@ export interface components {
             /** Template */
             template: string;
         };
+        /** ModelTokenReport */
+        ModelTokenReport: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Hours */
+            hours: components["schemas"]["HourTokens"][];
+            /** Models */
+            models: components["schemas"]["ModelTokens"][];
+        };
+        /**
+         * ModelTokens
+         * @description One model: its use today and its limits.
+         */
+        ModelTokens: {
+            limit: components["schemas"]["ModelLimit"] | null;
+            /** Model */
+            model: string;
+            /** People */
+            people: {
+                [key: string]: number;
+            };
+            /** Requests Today */
+            requests_today: number;
+            /** Tokens Today */
+            tokens_today: number;
+        };
         /**
          * ModelUsage
          * @description The tokens of one model in a run, and their cost.
@@ -5042,6 +5352,8 @@ export interface components {
          * @description The calls of one model.
          */
         ModelWork: {
+            /** Asleep */
+            asleep?: boolean | null;
             /**
              * Calls
              * @default 0
@@ -5237,6 +5549,8 @@ export interface components {
         };
         /** NoteCreate */
         NoteCreate: {
+            /** Answers */
+            answers?: number | null;
             /** Body */
             body: string;
             /**
@@ -5250,6 +5564,8 @@ export interface components {
         };
         /** NoteRecord */
         NoteRecord: {
+            /** Answers */
+            answers: number | null;
             /** Author */
             author: string | null;
             /** Body */
@@ -5267,6 +5583,8 @@ export interface components {
             edited_at: string | null;
             /** Id */
             id: number;
+            /** Mentions */
+            mentions: string[];
             /** Needs Answer */
             needs_answer: boolean;
             /** Project */
@@ -5300,6 +5618,11 @@ export interface components {
         ObservabilityReport: {
             /** Days */
             days: number;
+            /**
+             * Hours
+             * @default []
+             */
+            hours: components["schemas"]["HourUse"][];
             /** Platform */
             platform: boolean;
             /** Projects */
@@ -5476,6 +5799,18 @@ export interface components {
             /** Purpose */
             purpose: string;
             state: components["schemas"]["HostState"];
+        };
+        /**
+         * OwnModelTokens
+         * @description What the signed-in person has left of one model today.
+         */
+        OwnModelTokens: {
+            /** Model */
+            model: string;
+            /** Tokens Left */
+            tokens_left: number | null;
+            /** Tokens Today */
+            tokens_today: number;
         };
         /**
          * OwnSuite
@@ -7283,6 +7618,13 @@ export interface components {
             /** Valid */
             valid: boolean;
         };
+        /** ValueCount */
+        ValueCount: {
+            /** Rows */
+            rows: number;
+            /** Value */
+            value: string;
+        };
         /** Verdict */
         Verdict: {
             /** Completion Tokens */
@@ -7380,6 +7722,38 @@ export interface components {
             ref: string;
             spec: components["schemas"]["VersionSpec"];
             stage: components["schemas"]["Stage"];
+        };
+        /**
+         * VersionNight
+         * @description What one check did with one version.
+         */
+        VersionNight: {
+            /** Gate Id */
+            gate_id: number | null;
+            /** Night Id */
+            night_id: number;
+            outcome: components["schemas"]["RevalidationOutcome"];
+            /** Reason */
+            reason: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Verdict */
+            verdict: string | null;
+        };
+        /**
+         * VersionNights
+         * @description A production version and its last checks, oldest first.
+         */
+        VersionNights: {
+            /** Nights */
+            nights: components["schemas"]["VersionNight"][];
+            /** Project */
+            project: string;
+            /** Version */
+            version: string;
         };
         /** VersionRecord */
         VersionRecord: {
@@ -7803,6 +8177,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabPowerReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    models_api_v1_admin_model_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTokenReport"];
+                };
+            };
+        };
+    };
+    set_model_api_v1_admin_model_tokens_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelLimitChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTokenReport"];
                 };
             };
             /** @description Validation Error */
@@ -9246,6 +9673,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fields_api_v1_assets__asset_id__fields_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetFields"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_fields_api_v1_assets__asset_id__fields_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldRules"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetFields"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    try_fields_api_v1_assets__asset_id__fields_try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldRules"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetFields"];
                 };
             };
             /** @description Validation Error */
@@ -10715,6 +11243,7 @@ export interface operations {
                 target_kind?: components["schemas"]["NoteTarget"] | null;
                 target?: string | null;
                 open?: boolean;
+                for_me?: boolean;
             };
             header?: never;
             path?: never;
@@ -10829,6 +11358,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["NoteRecord"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    seen_api_v1_notes__note_id__seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -11718,6 +12276,39 @@ export interface operations {
             };
         };
     };
+    own_models_api_v1_projects__slug__model_tokens_get: {
+        parameters: {
+            query?: {
+                model?: string[] | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnModelTokens"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     quota_api_v1_projects__slug__quota_get: {
         parameters: {
             query?: never;
@@ -12116,6 +12707,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PendingChange"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    versions_api_v1_revalidation_versions_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionNights"][];
                 };
             };
             /** @description Validation Error */

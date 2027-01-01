@@ -1687,6 +1687,40 @@
         "title": "CheckSummary",
         "type": "object"
       },
+      "DatasetFields": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldReport"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "misfits": {
+            "items": {
+              "$ref": "#/components/schemas/FieldMisfit"
+            },
+            "title": "Misfits",
+            "type": "array"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "saved",
+          "rows",
+          "fields",
+          "misfits"
+        ],
+        "title": "DatasetFields",
+        "type": "object"
+      },
       "DatasetSample": {
         "properties": {
           "path": {
@@ -2172,6 +2206,18 @@
         "title": "FailedVersion",
         "type": "object"
       },
+      "FieldKind": {
+        "enum": [
+          "text",
+          "choice",
+          "number",
+          "boolean",
+          "date",
+          "json"
+        ],
+        "title": "FieldKind",
+        "type": "string"
+      },
       "FieldMapping": {
         "description": "Target field of the golden set \u2192 path in a trace record.\n\nPaths: ``last_user``, ``first_user``, ``system``, ``output``, ``model``,\n``trace_id``, ``metadata.<key>`` and ``source.<key>[.<key>|.<index>]``.",
         "properties": {
@@ -2189,6 +2235,164 @@
         ],
         "title": "FieldMapping",
         "type": "object"
+      },
+      "FieldMisfit": {
+        "description": "One value that does not fit. ``row`` counts from 1.",
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "field",
+          "problem"
+        ],
+        "title": "FieldMisfit",
+        "type": "object"
+      },
+      "FieldReport": {
+        "description": "How the rows of one version fit one rule.",
+        "properties": {
+          "fits": {
+            "title": "Fits",
+            "type": "integer"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/FieldRule"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/ValueCount"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rule",
+          "fits"
+        ],
+        "title": "FieldReport",
+        "type": "object"
+      },
+      "FieldRule": {
+        "properties": {
+          "case_sensitive": {
+            "default": true,
+            "title": "Case Sensitive",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FieldKind",
+            "default": "text"
+          },
+          "max_length": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Length"
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "unique": {
+            "default": false,
+            "title": "Unique",
+            "type": "boolean"
+          },
+          "use": {
+            "$ref": "#/components/schemas/FieldUse",
+            "default": "none"
+          },
+          "values": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "FieldRule",
+        "type": "object"
+      },
+      "FieldRules": {
+        "description": "The rules of one dataset. A field without a rule takes every value.",
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/FieldRule"
+            },
+            "maxItems": 100,
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "title": "FieldRules",
+        "type": "object"
+      },
+      "FieldUse": {
+        "enum": [
+          "question",
+          "answer",
+          "row_name",
+          "none"
+        ],
+        "title": "FieldUse",
+        "type": "string"
       },
       "FileCheck": {
         "description": "A file that passed the checks of an upload and is not stored yet. A\ndataset has rows, a document has text. Neither: the text of this PDF\ncannot be read now.",
@@ -3158,6 +3362,50 @@
         ],
         "title": "HostState",
         "type": "string"
+      },
+      "HourTokens": {
+        "description": "The tokens of one hour (UTC) of today.",
+        "properties": {
+          "hour": {
+            "title": "Hour",
+            "type": "integer"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hour",
+          "tokens"
+        ],
+        "title": "HourTokens",
+        "type": "object"
+      },
+      "HourUse": {
+        "description": "The model use of one hour in the projects that the user opens.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "requests",
+          "tokens"
+        ],
+        "title": "HourUse",
+        "type": "object"
       },
       "ImportDetail": {
         "description": "An import with what the mapping form needs: the paths that the\nrecords have, the first records and the records that were skipped.",
@@ -4753,6 +5001,136 @@
         "title": "ModelAdd",
         "type": "object"
       },
+      "ModelLimit": {
+        "description": "The daily tokens of one model. None: no limit.",
+        "properties": {
+          "instead": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instead"
+          },
+          "people": {
+            "additionalProperties": {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxProperties": 1000,
+            "title": "People",
+            "type": "object"
+          },
+          "projects": {
+            "additionalProperties": {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxProperties": 1000,
+            "title": "Projects",
+            "type": "object"
+          },
+          "tokens_for_all": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens For All"
+          },
+          "tokens_per_person": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Per Person"
+          }
+        },
+        "title": "ModelLimit",
+        "type": "object"
+      },
+      "ModelLimitChange": {
+        "properties": {
+          "instead": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instead"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "people": {
+            "additionalProperties": {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxProperties": 1000,
+            "title": "People",
+            "type": "object"
+          },
+          "projects": {
+            "additionalProperties": {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxProperties": 1000,
+            "title": "Projects",
+            "type": "object"
+          },
+          "tokens_for_all": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens For All"
+          },
+          "tokens_per_person": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Per Person"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "ModelLimitChange",
+        "type": "object"
+      },
       "ModelList": {
         "properties": {
           "details": {
@@ -4902,6 +5280,79 @@
         "title": "ModelStep",
         "type": "object"
       },
+      "ModelTokenReport": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/HourTokens"
+            },
+            "title": "Hours",
+            "type": "array"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelTokens"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "day",
+          "models",
+          "hours"
+        ],
+        "title": "ModelTokenReport",
+        "type": "object"
+      },
+      "ModelTokens": {
+        "description": "One model: its use today and its limits.",
+        "properties": {
+          "limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelLimit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "people": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "People",
+            "type": "object"
+          },
+          "requests_today": {
+            "title": "Requests Today",
+            "type": "integer"
+          },
+          "tokens_today": {
+            "title": "Tokens Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "requests_today",
+          "tokens_today",
+          "people",
+          "limit"
+        ],
+        "title": "ModelTokens",
+        "type": "object"
+      },
       "ModelUsage": {
         "description": "The tokens of one model in a run, and their cost.",
         "properties": {
@@ -4950,6 +5401,17 @@
       "ModelWork": {
         "description": "The calls of one model.",
         "properties": {
+          "asleep": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asleep"
+          },
           "calls": {
             "default": 0,
             "title": "Calls",
@@ -5423,6 +5885,17 @@
       },
       "NoteCreate": {
         "properties": {
+          "answers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answers"
+          },
           "body": {
             "maxLength": 5000,
             "minLength": 1,
@@ -5454,6 +5927,17 @@
       },
       "NoteRecord": {
         "properties": {
+          "answers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answers"
+          },
           "author": {
             "anyOf": [
               {
@@ -5497,6 +5981,13 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "mentions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Mentions",
+            "type": "array"
           },
           "needs_answer": {
             "title": "Needs Answer",
@@ -5549,6 +6040,8 @@
           "needs_answer",
           "solved_by",
           "solved_at",
+          "answers",
+          "mentions",
           "can_edit",
           "can_delete"
         ],
@@ -5583,6 +6076,14 @@
           "days": {
             "title": "Days",
             "type": "integer"
+          },
+          "hours": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HourUse"
+            },
+            "title": "Hours",
+            "type": "array"
           },
           "platform": {
             "title": "Platform",
@@ -5962,6 +6463,37 @@
           "asked_at"
         ],
         "title": "OutboundHost",
+        "type": "object"
+      },
+      "OwnModelTokens": {
+        "description": "What the signed-in person has left of one model today.",
+        "properties": {
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "tokens_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Left"
+          },
+          "tokens_today": {
+            "title": "Tokens Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "tokens_today",
+          "tokens_left"
+        ],
+        "title": "OwnModelTokens",
         "type": "object"
       },
       "OwnSuite": {
@@ -10362,6 +10894,24 @@
         "title": "ValidationResult",
         "type": "object"
       },
+      "ValueCount": {
+        "properties": {
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "rows"
+        ],
+        "title": "ValueCount",
+        "type": "object"
+      },
       "Verdict": {
         "properties": {
           "completion_tokens": {
@@ -10625,6 +11175,86 @@
           "created"
         ],
         "title": "VersionCreated",
+        "type": "object"
+      },
+      "VersionNight": {
+        "description": "What one check did with one version.",
+        "properties": {
+          "gate_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Id"
+          },
+          "night_id": {
+            "title": "Night Id",
+            "type": "integer"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/RevalidationOutcome"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "required": [
+          "night_id",
+          "started_at",
+          "outcome",
+          "reason",
+          "gate_id",
+          "verdict"
+        ],
+        "title": "VersionNight",
+        "type": "object"
+      },
+      "VersionNights": {
+        "description": "A production version and its last checks, oldest first.",
+        "properties": {
+          "nights": {
+            "items": {
+              "$ref": "#/components/schemas/VersionNight"
+            },
+            "title": "Nights",
+            "type": "array"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "version",
+          "nights"
+        ],
+        "title": "VersionNights",
         "type": "object"
       },
       "VersionRecord": {
@@ -11461,6 +12091,68 @@
         "summary": "Set Labs",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/model-tokens": {
+      "get": {
+        "description": "The tokens of each model today: by person and by hour (UTC), with\nthe limits. Platform admin only.",
+        "operationId": "models_api_v1_admin_model_tokens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelTokenReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Models",
+        "tags": [
+          "quotas"
+        ]
+      },
+      "put": {
+        "description": "The daily tokens of one model; null: no limit. Platform admin only\n(audit: quota.set).",
+        "operationId": "set_model_api_v1_admin_model_tokens_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelLimitChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelTokenReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Model",
+        "tags": [
+          "quotas"
         ]
       }
     },
@@ -13710,6 +14402,153 @@
           }
         },
         "summary": "Get Asset",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
+    "/api/v1/assets/{asset_id}/fields": {
+      "get": {
+        "description": "What each field holds, and how many rows fit. Before somebody\nsaves rules, these are found in the rows.",
+        "operationId": "fields_api_v1_assets__asset_id__fields_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fields",
+        "tags": [
+          "assets"
+        ]
+      },
+      "put": {
+        "description": "New rows must then fit, and a gate does not start on rows that do\nnot fit.",
+        "operationId": "set_fields_api_v1_assets__asset_id__fields_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldRules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Fields",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
+    "/api/v1/assets/{asset_id}/fields/try": {
+      "post": {
+        "description": "How many rows would fit other rules. Nothing is saved.",
+        "operationId": "try_fields_api_v1_assets__asset_id__fields_try_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldRules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Try Fields",
         "tags": [
           "assets"
         ]
@@ -16014,7 +16853,7 @@
     },
     "/api/v1/notes": {
       "get": {
-        "description": "The notes of ``?project=`` (``*``: every project you read), oldest\nfirst; ``target_kind`` and ``target`` narrow them to one agent,\nversion, gate or dataset version; ``open=true``: notes that need an\nanswer and have none.",
+        "description": "The notes of ``?project=`` (``*``: every project you read), oldest\nfirst; ``target_kind`` and ``target`` narrow them to one agent,\nversion, gate or dataset version; ``open=true``: notes that need an\nanswer and have none; ``for_me=true``: notes that name you, until you\nanswer or have seen them.",
         "operationId": "list_notes_api_v1_notes_get",
         "parameters": [
           {
@@ -16072,6 +16911,16 @@
             "schema": {
               "default": false,
               "title": "Open",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "for_me",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "For Me",
               "type": "boolean"
             }
           }
@@ -16248,6 +17097,42 @@
           }
         },
         "summary": "Change",
+        "tags": [
+          "notes"
+        ]
+      }
+    },
+    "/api/v1/notes/{note_id}/seen": {
+      "post": {
+        "description": "Take a talk that names you out of your inbox.",
+        "operationId": "seen_api_v1_notes__note_id__seen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "title": "Note Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Seen",
         "tags": [
           "notes"
         ]
@@ -17634,6 +18519,73 @@
         ]
       }
     },
+    "/api/v1/projects/{slug}/model-tokens": {
+      "get": {
+        "description": "What the signed-in person used and has left of each model today.",
+        "operationId": "own_models_api_v1_projects__slug__model_tokens_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OwnModelTokens"
+                  },
+                  "title": "Response Own Models Api V1 Projects  Slug  Model Tokens Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Own Models",
+        "tags": [
+          "quotas"
+        ]
+      }
+    },
     "/api/v1/projects/{slug}/quota": {
       "get": {
         "description": "The limits of a project and its use today (UTC).",
@@ -18269,6 +19221,56 @@
           }
         },
         "summary": "Preview",
+        "tags": [
+          "revalidation"
+        ]
+      }
+    },
+    "/api/v1/revalidation/versions": {
+      "get": {
+        "description": "Each production version with its last checks, oldest first.",
+        "operationId": "versions_api_v1_revalidation_versions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 14,
+              "maximum": 60,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VersionNights"
+                  },
+                  "title": "Response Versions Api V1 Revalidation Versions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Versions",
         "tags": [
           "revalidation"
         ]

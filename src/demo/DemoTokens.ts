@@ -1,10 +1,11 @@
-import type { Estimate, PersonLimits } from '../api/types';
+import type { Estimate, ModelLimitChange, ModelTokenReport, PersonLimits } from '../api/types';
 import { DemoData } from './data';
 
 /** The daily tokens of each person in the demo, and what a piece of work would use. */
 export class DemoTokens {
   private static everybody: number | null = 100_000;
   private static readonly own = new Map<string, number>();
+  private static readonly limits = new Map<string, Omit<ModelLimitChange, 'model'>>([['groq-gpt-oss-120b', { tokens_per_person: 15_000, tokens_for_all: 75_000, instead: 'llama3.2:3b', people: {}, projects: {} }]]);
 
   static mostOf(username: string): number | null {
     return DemoTokens.own.get(username) ?? DemoTokens.everybody;
@@ -22,6 +23,33 @@ export class DemoTokens {
     else if (tokens === null) DemoTokens.own.delete(username);
     else DemoTokens.own.set(username, tokens);
     return DemoTokens.people();
+  }
+
+  static models(): ModelTokenReport {
+    const names = DemoData.users.slice(0, 3).map((user) => user.username);
+    const used: [string, number, number[]][] = [
+      ['llama3.2:3b', 402, [22_000, 18_000, 8_200]],
+      ['groq-gpt-oss-120b', 180, [10_500, 12_400, 0]],
+    ];
+    const models = used.map(([model, requests, tokens]) => ({
+      model,
+      requests_today: requests,
+      tokens_today: tokens.reduce((sum, one) => sum + one, 0),
+      people: Object.fromEntries(names.map((name, at) => [name, tokens[at]] as const).filter(([, one]) => one > 0)),
+      limit: DemoTokens.limits.get(model) ?? null,
+    }));
+    const unused = [...DemoTokens.limits].filter(([name]) => !used.some(([model]) => model === name));
+    return {
+      day: new Date().toISOString().slice(0, 10),
+      models: [...models, ...unused.map(([model, limit]) => ({ model, requests_today: 0, tokens_today: 0, people: {}, limit }))],
+      hours: [],
+    };
+  }
+
+  static limitModel(body: Record<string, unknown>): ModelTokenReport {
+    const { model, ...limit } = body as unknown as ModelLimitChange;
+    DemoTokens.limits.set(model, limit);
+    return DemoTokens.models();
   }
 
   /** The demo asks no model: an example of a gate, or of one question. */
