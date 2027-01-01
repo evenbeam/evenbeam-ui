@@ -23,7 +23,7 @@ export function StepPanel({ flow, index, project, onChange }: StepPanelProps) {
     <Card aria-label={t('Settings of {0}', step.name)}>
       <CardHeader
         title={step.name}
-        note={t('chosen step')}
+        note={t('step {0} of {1}', index + 2, flow.steps.length + 1)}
         actions={
           <span className="flex gap-1">
             <Button size="sm" variant="ghost" aria-label={t('Move left')} disabled={index === 0} onClick={() => onChange(flow.move(index, -1), index - 1)}>
@@ -33,14 +33,17 @@ export function StepPanel({ flow, index, project, onChange }: StepPanelProps) {
               <ChevronRight aria-hidden className="size-4" />
             </Button>
             <Button size="sm" variant="ghost" disabled={only} title={only ? t('An agent needs one step.') : undefined} onClick={() => onChange(flow.remove(index), Math.max(0, index - 1))}>
-              <Trash2 aria-hidden className="size-4" /> {t('Remove the step')}
+              <Trash2 aria-hidden className="size-4" /> {t('Delete the step')}
             </Button>
           </span>
         }
       />
       <div className="flex flex-col gap-4 border-t border-line p-[18px]">
-        <TextField label={t('Name of the step')} value={step.name} maxLength={40} onChange={(event) => change({ name: event.target.value.replaceAll(/[\s-]/g, '_') })} />
-        {step.kind === 'search' ? <SearchFields step={step} project={project} offers={flow.offers(index)} onChange={change} /> : <ModelFields step={step} offers={flow.offers(index)} onChange={change} />}
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <TextField label={t('Name of the step')} value={step.name} maxLength={40} onChange={(event) => change({ name: event.target.value.replaceAll(/[\s-]/g, '_') })} />
+          {step.kind === 'search' ? <CorpusField project={project} value={step.corpus_ref} onChange={(corpus_ref) => change({ corpus_ref })} /> : <ModelSelect empty={t('Choose…')} value={step.model} onChange={(model) => change({ model })} />}
+        </div>
+        {step.kind === 'search' ? <SearchFields step={step} offers={flow.offers(index)} onChange={change} /> : <ModelFields step={step} offers={flow.offers(index)} onChange={change} />}
       </div>
     </Card>
   );
@@ -49,8 +52,7 @@ export function StepPanel({ flow, index, project, onChange }: StepPanelProps) {
 function ModelFields({ step, offers, onChange }: { step: ModelStep; offers: string[]; onChange: (part: Partial<ModelStep>) => void }) {
   return (
     <>
-      <ModelSelect empty={t('Choose…')} value={step.model} onChange={(model) => onChange({ model })} />
-      <LinkedText label={t('Prompt')} rows={6} value={step.template} offers={offers} onChange={(template) => onChange({ template })} />
+      <LinkedText label={t('Prompt')} rows={8} value={step.template} offers={offers} onChange={(template) => onChange({ template })} />
       <details className="text-sm">
         <summary className="cursor-pointer text-ink-muted hover:text-ink">{t('More settings')}</summary>
         <div className="mt-3 flex flex-col gap-4">
@@ -65,10 +67,9 @@ function ModelFields({ step, offers, onChange }: { step: ModelStep; offers: stri
   );
 }
 
-function SearchFields({ step, project, offers, onChange }: { step: SearchStep; project: string; offers: string[]; onChange: (part: Partial<SearchStep>) => void }) {
+function SearchFields({ step, offers, onChange }: { step: SearchStep; offers: string[]; onChange: (part: Partial<SearchStep>) => void }) {
   return (
     <>
-      <CorpusField project={project} value={step.corpus_ref} onChange={(corpus_ref) => onChange({ corpus_ref })} />
       <LinkedText label={t('What to search')} rows={2} value={step.query ?? ''} offers={offers} onChange={(query) => onChange({ query })} />
       <div className="grid gap-4 sm:grid-cols-3">
         <TextField label={t('Chunk size')} type="number" min={50} max={4000} value={step.chunk_size ?? 300} onChange={(event) => onChange({ chunk_size: Number(event.target.value) })} />
@@ -93,9 +94,9 @@ function LinkedText({ label, rows, value, offers, onChange }: { label: string; r
     <div ref={box}>
       <TextAreaField label={label} rows={rows} value={value} onChange={(event) => onChange(event.target.value)} />
       <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
-        {t('Outputs of the linked steps')}
+        {t('Put in')}
         {offers.map((name) => (
-          <button key={name} type="button" onClick={() => put(name)} className="cursor-pointer rounded-md bg-well px-1.5 py-0.5 font-mono text-link hover:bg-raised">
+          <button key={name} type="button" onClick={() => put(name)} className="min-h-7 cursor-pointer rounded-lg border border-line-strong px-2.5 font-mono text-link hover:bg-raised">
             {`{${name}}`}
           </button>
         ))}

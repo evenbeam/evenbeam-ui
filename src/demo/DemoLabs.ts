@@ -1,4 +1,4 @@
-import type { ChatReply, ConsistencyReport, Extraction, LeaderboardRow, ProbeReport, PromptRun, RagBenchmark, RagRow, ReviewFinding, ReviewResult, SchemaField } from '../labs/types';
+import type { ChatReply, ConsistencyReport, Extraction, LeaderboardRow, ProbeReport, PromptAnswer, PromptRun, RagBenchmark, RagRow, ReviewFinding, ReviewResult, SchemaField } from '../labs/types';
 import { t } from '../i18n';
 import { DemoData } from './data';
 import { DemoModel } from './DemoModel';
@@ -130,15 +130,22 @@ export class DemoLabs {
     return { outputs, identical: Math.max(...outputs.map((output) => outputs.filter((other) => other === output).length)), latency_p50_s: DemoModel.seconds(question, model), model };
   }
 
-  private score(body: Body, model: string): LeaderboardRow {
+  private score(body: Body, model: string): { results: LeaderboardRow & { answers: PromptAnswer[] } } {
     const version = String(body.prompt_version ?? body.version ?? body.name ?? 'custom');
-    const good = Math.min(0.98, DemoModel.skill(model)[0] + (DemoModel.chance(version + model) - 0.5) * 0.1);
-    const n = 20;
-    const invented = DemoData.rate('hallucination', Math.round((1 - good) * n), n);
+    // The first version of a prompt is the weak one in the story of the demo.
+    const weak = version.endsWith('@v1') ? 0.25 : 0;
+    const good = Math.min(0.98, DemoModel.skill(model)[0] + (DemoModel.chance(version + model) - 0.5) * 0.1) - weak;
+    const questions = (body.questions as { question: string; context: string }[] | null) ?? [];
+    const answers = questions.map(({ question, context }): PromptAnswer => {
+      const right = DemoModel.chance(version + question) < good;
+      return { question, response: right ? DemoModel.answer(question, model, context) : t('I am not sure.'), faithfulness: right ? 1 : 0, hallucinates: !right };
+    });
+    const n = questions.length;
+    const invented = DemoData.rate('hallucination', answers.filter((answer) => answer.hallucinates).length, n);
     const same = DemoData.rate('determinism', Math.round(Math.min(1, good + 0.04) * n), n);
     const row: LeaderboardRow = {
       prompt_version: version, model, n,
-      avg_faithfulness: good, avg_relevance: Math.min(1, good + 0.02), avg_hallucination: invented.proportion,
+      avg_faithfulness: 1 - invented.proportion, avg_relevance: Math.min(1, 1.02 - invented.proportion), avg_hallucination: invented.proportion,
       hallucination_ci_lower: invented.lower, hallucination_ci_upper: invented.upper,
       determinism_rate: same.proportion, determinism_rate_ci_lower: same.lower, determinism_rate_ci_upper: same.upper,
       latency_p95_seconds: DemoModel.skill(model)[1] * 2.4,
@@ -146,7 +153,7 @@ export class DemoLabs {
     const before = this.scores.findIndex((item) => item.prompt_version === version && item.model === model);
     if (before >= 0) this.scores.splice(before, 1);
     this.scores.unshift(row);
-    return row;
+    return { results: { ...row, answers } };
   }
 
   private benchmark(body: Body): RagBenchmark {

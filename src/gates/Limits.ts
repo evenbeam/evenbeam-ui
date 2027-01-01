@@ -1,4 +1,5 @@
 import type { Suite } from '../api/types';
+import { OwnQuestions } from '../agent/OwnQuestions';
 import { metricLabel } from '../components/release/metrics';
 import { t } from '../i18n';
 
@@ -48,14 +49,37 @@ export class Limits {
     return Limits.inside(id, (by > 0 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1) * 0.05);
   }
 
+  static range(id: string): [least: number, most: number] {
+    return id === Limits.TIME ? [1, 300] : id === Limits.MARGIN ? [0, 0.5] : [0.5, 0.99];
+  }
+
+  /** The questions that one limit needs, when every answer is right. */
+  static rowsFor(id: string, value: number): number {
+    if (id === Limits.TIME) return OwnQuestions.inTime;
+    // No margin at all: no number of questions shows it, so the usual smallest one counts.
+    if (id === Limits.MARGIN) return value > 0 ? OwnQuestions.pairs(value) : OwnQuestions.rates(0);
+    return OwnQuestions.rates(value);
+  }
+
+  /** The questions that all limits need together. */
+  static rows(limits: Limit[]): number {
+    return Math.max(0, ...limits.flatMap(({ id, value }) => (value === undefined ? [] : [Limits.rowsFor(id, value)])));
+  }
+
   /** The nearest value that makes sense. */
   static inside(id: string, value: number): number {
-    const [least, most] = id === Limits.TIME ? [1, 300] : id === Limits.MARGIN ? [0, 0.5] : [0.5, 0.99];
+    const [least, most] = Limits.range(id);
     return Math.max(least, Math.min(most, Math.round(value * 100) / 100));
   }
 
   static sign(id: string): string {
     return id === Limits.TIME || id === Limits.MARGIN ? '≤' : '≥';
+  }
+
+  /** The limit as a person says it: "75%", "10 s", "5 points". */
+  static words(id: string, value: number): string {
+    if (id === Limits.TIME) return `${value} s`;
+    return id === Limits.MARGIN ? t('{0} points', Math.round(value * 100)) : t('{0}%', Math.round(value * 100));
   }
 
   static show(id: string, value: number): string {

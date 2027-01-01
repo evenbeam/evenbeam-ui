@@ -32,6 +32,24 @@ export class RowsDraft {
     return this.change(index, (line) => ({ ...line, removed: !line.removed }));
   }
 
+  /** The row as it was before. A new row goes away. */
+  restore(index: number): RowsDraft {
+    const { before } = this.lines[index];
+    if (!before) return new RowsDraft(this.fields, this.lines.filter((_, at) => at !== index));
+    return this.change(index, (line) => ({ ...line, texts: Object.fromEntries(this.fields.map((field) => [field, Rows.text(before[field])])), removed: false }));
+  }
+
+  /** New, removed, or with another text. */
+  touched(index: number): boolean {
+    const line = this.lines[index];
+    return !line.before || line.removed || this.fields.some((field) => this.changedAt(index, field));
+  }
+
+  /** How many rows have each value of a field. */
+  countOf(field: string, value: string): number {
+    return this.lines.filter((line) => !line.removed && line.texts[field] === value).length;
+  }
+
   add(): RowsDraft {
     return new RowsDraft(this.fields, [...this.lines, { before: null, texts: Object.fromEntries(this.fields.map((field) => [field, ''])), removed: false }]);
   }

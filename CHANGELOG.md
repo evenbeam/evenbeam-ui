@@ -5,6 +5,15 @@
 Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 
 ### Added
+- New pages and windows in one look: one job on each screen, a window in the middle in place of a panel at the side, and the whole width of a large screen. This is true for the agents, the gates, the data, Workflow Studio, the labs and Operate.
+- The page of an agent has one line that says where the version is and what comes next, with the buttons for it. A chart shows the accuracy from version to version.
+- A gate page shows the wrong questions and which step broke them, with a way to fix this step.
+- Workflow Studio shows its four parts with their state, the answers while they come, and where the time of a run went.
+- A new dataset checks its fields before you save it, and you repair or leave out the rows that do not fit.
+- The accuracy rule of a workflow can be tried on a few answers before a run.
+- A browser where you are signed in shows in your profile, and you can sign it out.
+- The archive shows who archived a thing and why. The list of people shows when a person was last there.
+- The documents lab, the prompts lab and the other labs have one button that starts the work, and show the result beside the setup. The prompts lab scores several prompts at once and shows the questions that changed.
 - A new top bar: the project is next to the mark, a thin line shows the open page, and the
   language, the theme, the help and the sign-out are in the account panel.
 - Search (Ctrl K) opens an agent, a dataset, a prompt, a gate or a page, and starts a gate or
@@ -112,6 +121,8 @@ Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 - The Operate menu has four entries; the tabs of the page have the rest.
 
 ### Fixed
+- A user without a project saw "Loading" without an end on the pages that read the projects.
+- A comparison of two runs names a result in plain words.
 - "Open in Studio" after the gate of an agent with steps also opens the test workflow.
 - Another project in the top bar leaves the page of an agent, a gate or a run of the old project. Workflow Studio keeps one draft for each project.
 - A gate that stopped shows the real reason.

@@ -13,10 +13,10 @@ import { ReviewRecords } from '../imports/ReviewRecords';
 import { cn } from '../lib/utils';
 import { WritesTo } from '../projects/WritesTo';
 
-const FORMATS: { value: TraceFormat; label: string }[] = [
-  { value: 'langfuse', label: t('Langfuse export (JSON or JSONL)') },
-  { value: 'otel', label: t('OpenTelemetry OTLP JSON') },
-  { value: 'jsonl', label: t('JSONL, one object per line') },
+const FORMATS: { value: TraceFormat; label: string; note: string }[] = [
+  { value: 'langfuse', label: 'Langfuse', note: t('JSON or JSONL') },
+  { value: 'otel', label: 'OpenTelemetry', note: 'OTLP JSON' },
+  { value: 'jsonl', label: 'JSONL', note: t('one record per line') },
 ];
 const NEW = 'new';
 const TITLES = [t('Choose the file'), t('Match the fields'), t('Review'), t('Add to a dataset')];
@@ -47,13 +47,18 @@ export function NewImportPage() {
       ready: file !== null,
       content: (
         <>
-          <SelectField label={t('Format')} value={format} onChange={(event) => setFormat(event.target.value as TraceFormat)}>
+          <fieldset className="grid gap-2.5 sm:grid-cols-3">
+            <legend className="sr-only">{t('Format')}</legend>
             {FORMATS.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
+              <label key={item.value} className={cn('flex cursor-pointer items-start gap-3 rounded-xl border bg-well px-3.5 py-3', format === item.value ? 'border-primary-500' : 'border-line hover:border-line-strong')}>
+                <input type="radio" name="format" aria-label={item.label} className="mt-0.5 size-4 accent-[var(--color-primary-600)]" checked={format === item.value} onChange={() => setFormat(item.value)} />
+                <span>
+                  <span className="block text-sm text-strong">{item.label}</span>
+                  <span className="block text-xs text-ink-muted">{item.note}</span>
+                </span>
+              </label>
             ))}
-          </SelectField>
+          </fieldset>
           <FileField label={t('File')} accept=".json,.jsonl" file={file} onFile={setFile} hint={t('UTF-8, at most 10 MB and 20,000 records.')} />
         </>
       ),
@@ -61,7 +66,7 @@ export function NewImportPage() {
     ...TITLES.slice(1).map(later),
   ];
   return (
-    <DataShell title={t('New import')} back={BACK} actions={<WritesTo />}>
+    <DataShell title={t('New import')} back={BACK} here={t('New')} actions={<WritesTo />}>
       <StepForm label={t('New import')} steps={steps} at={0} onStep={() => undefined} onNext={send} onCancel={() => void navigate(BACK.to)} finish="" onFinish={() => undefined} busy={upload.isPending} error={upload.error} />
     </DataShell>
   );

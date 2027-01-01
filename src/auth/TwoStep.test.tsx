@@ -71,6 +71,8 @@ describe('two-step sign-in', () => {
     const server = new Server()
       .on('GET /api/v1/me', [200, ME])
       .on('GET /api/v1/projects', [200, []])
+      .on('GET /api/v1/teams', [200, []])
+      .on('GET /api/v1/me/sessions', [200, []])
       .on('GET /api/v1/me/password-links', [200, []])
       .on('POST /api/v1/me/two-step/start', [403, refusal('confirm_password', 'type your password again')], [200, { secret: 'JBSWY3DP', address: 'otpauth://totp/Evenbeam:lena?secret=JBSWY3DP' }])
       .on('POST /api/v1/me/confirm', [400, refusal('invalid_input', 'the password is wrong')], [204, null])
@@ -110,7 +112,8 @@ describe('delete for good', () => {
     const api = server();
     api.install();
     renderRoutes(routes, '/archive');
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete answer-style for good' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More for answer-style' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete for good' }));
     await userEvent.click(screen.getAllByRole('button', { name: 'Delete for good' }).at(-1)!);
     await userEvent.type(await screen.findByLabelText('Your password'), 'correct horse battery');
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -124,7 +127,8 @@ describe('delete for good', () => {
     const api = server();
     api.install();
     renderRoutes(routes, '/archive');
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete answer-style for good' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More for answer-style' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete for good' }));
     await userEvent.click(screen.getAllByRole('button', { name: 'Delete for good' }).at(-1)!);
     await screen.findByLabelText('Your password');
     await userEvent.click(screen.getAllByRole('button', { name: 'Cancel' }).at(-1)!);

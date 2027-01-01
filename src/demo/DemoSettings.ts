@@ -95,7 +95,10 @@ export class DemoSettings {
   private suites: OwnSuite[] = [];
   private readonly settings = new Map<string, GateSettingsView['settings']>();
 
-  private archived: ArchivedThing[] = [];
+  private archived: ArchivedThing[] = [
+    { kind: 'agent', key: 'draft-bot', name: 'draft-bot', project: 'support', archived_at: DemoData.ago(24 * 14), deleted_on: DemoData.ago(-24 * 16), archived_by: 'can', reason: t('replaced by refund-bot') },
+    { kind: 'asset', key: '90', name: 'old-refund-set', project: 'support', archived_at: DemoData.ago(24 * 12), deleted_on: DemoData.ago(-24 * 18), archived_by: 'lena', reason: t('old policy') },
+  ];
 
   private readonly routes: Route[] = [
     ['GET', /^\/api\/v1\/archive$/, () => this.archived],
@@ -187,7 +190,7 @@ export class DemoSettings {
     const before = this.archived.find((thing) => thing.kind === kind && thing.key === key);
     const names: Partial<Record<ArchivedThing['kind'], { id: number; name: string }[]>> = { asset: DemoData.assets, prompt: DemoData.prompts, workflow: DemoData.workflows() };
     const name = names[kind]?.find((item) => String(item.id) === key)?.name ?? key;
-    const thing = before ?? { kind, key, name, project: kind === 'team' ? null : DemoData.PROJECT, archived_at: new Date().toISOString(), deleted_on: kind === 'team' ? null : DemoData.ago(-24 * 30) };
+    const thing = before ?? { kind, key, name, project: kind === 'team' ? null : DemoData.PROJECT, archived_at: new Date().toISOString(), deleted_on: kind === 'team' ? null : DemoData.ago(-24 * 30), archived_by: 'lena', reason: String(body.reason ?? '') };
     this.archived = this.archived.filter((item) => item !== before);
     if (body.archived) this.archived = [thing, ...this.archived];
     return thing;

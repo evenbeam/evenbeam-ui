@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 
-export type HelpDemo = 'band' | 'door' | 'order' | 'nodes' | 'words' | 'roles' | 'keys' | 'ci' | 'labs';
+export type HelpDemo = 'what' | 'band' | 'door' | 'order' | 'nodes' | 'words' | 'roles' | 'keys' | 'ci' | 'labs';
 
 export interface HelpTopic {
   id: string;
@@ -25,8 +25,8 @@ export const HELP: HelpFolder[] = [
         id: 'what',
         title: t('What Evenbeam does'),
         lead: t('Evenbeam answers one question: is this version of your AI agent good enough for real users? It tests the version on questions with known answers and says PASS or FAIL, with numbers that you can check.'),
+        demo: 'what',
         sections: [
-          [t('Why not just try it by hand?'), t('Five good answers can be luck. A gate asks many questions and calculates how much of the result can be luck. So two people who look at the same version get the same decision.')],
           [t('What it does not do'), t('It does not watch the answers that real users get. It tests a version before it goes live, and the live versions again each night. To test with real questions, import them in Datasets.')],
         ],
       },

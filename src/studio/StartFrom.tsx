@@ -51,10 +51,9 @@ export function StartFrom({ specs, latest, values, onStart, onOpen, onBlank, ver
   const templates = TEMPLATES.filter((template) => suites?.includes(template.key)).slice(0, free - shown.length);
   return (
     <div className="eb-pop absolute inset-0 z-10 overflow-y-auto bg-canvas/55 p-4">
-      <div className="mx-auto flex min-h-full w-full max-w-[900px] flex-col justify-center gap-[18px] pt-10">
-        <h2 className="text-lg font-semibold text-strong">{version ? t('What do you want to build with {0}?', `${version.agent} v${version.number}`) : t('Start from')}</h2>
+      <div className="mx-auto flex min-h-full w-full max-w-[1200px] flex-col justify-center gap-[18px]">
+        <h2 className="text-xl font-semibold text-strong">{version ? t('What do you want to build with {0}?', `${version.agent} v${version.number}`) : t('Start from')}</h2>
         <div className="grid gap-3.5 md:grid-cols-3">
-          <BlankCard onPick={onBlank} />
           {version ? (
             <VersionCards specs={specs} version={version} onStart={onStart} />
           ) : (
@@ -68,6 +67,7 @@ export function StartFrom({ specs, latest, values, onStart, onOpen, onBlank, ver
               ))}
             </>
           )}
+          <BlankCard onPick={onBlank} />
         </div>
       </div>
     </div>
@@ -77,12 +77,12 @@ export function StartFrom({ specs, latest, values, onStart, onOpen, onBlank, ver
 /** Your own workflow, from nothing. */
 function BlankCard({ onPick }: { onPick: () => void }) {
   return (
-    <button type="button" onClick={onPick} className="flex cursor-pointer flex-col gap-3 rounded-[14px] border border-primary-500 bg-pop p-[18px] text-left">
-      <span className="text-[15px] font-semibold text-strong">{t('Blank canvas')}</span>
+    <button type="button" onClick={onPick} className="flex cursor-pointer flex-col gap-3 rounded-[14px] border border-line-strong bg-pop p-[18px] text-left hover:border-primary-500">
+      <span className="text-[15px] font-semibold text-strong">{t('Empty canvas')}</span>
       <span aria-hidden className="grid h-[92px] w-full place-items-center rounded-lg bg-well text-link">
         <Plus className="size-6" />
       </span>
-      <span className="text-xs text-ink-muted">{t('Build your own workflow.')}</span>
+      <span className="text-xs text-ink-muted">{t('Put nodes yourself')}</span>
     </button>
   );
 }
@@ -106,7 +106,7 @@ function AgentCard({ specs, entry, onStart }: { specs: NodeDescription[]; entry:
   // Its gate needs nodes outside the usual line.
   if (parts && !workflow) return null;
   const from = `${entry.agent}@v${entry.number}`;
-  return <StartCard specs={specs} title={`${entry.agent} v${entry.number}`} workflow={workflow} onPick={() => workflow && onStart(workflow, from, `${entry.project}/${entry.agent}`)} />;
+  return <StartCard specs={specs} title={`${entry.agent} v${entry.number}`} tag={t('gate of an agent')} workflow={workflow} onPick={() => workflow && onStart(workflow, from, `${entry.project}/${entry.agent}`)} />;
 }
 
 function SuiteCard({ specs, template, values, onStart }: { specs: NodeDescription[]; template: Template; values: SavedValues; onStart: StartFromProps['onStart'] }) {
@@ -122,21 +122,21 @@ function SuiteCard({ specs, template, values, onStart }: { specs: NodeDescriptio
 
 function SavedCard({ specs, saved, onOpen }: { specs: NodeDescription[]; saved: SavedWorkflow; onOpen: StartFromProps['onOpen'] }) {
   const version = useSavedWorkflowVersion(saved.id, saved.latest.number).data;
-  return <StartCard specs={specs} title={saved.name} tag={t('LAST SAVED')} workflow={version?.workflow} onPick={() => onOpen(saved.id, saved.latest.number)} />;
+  return <StartCard specs={specs} title={saved.name} tag={t('last saved')} first workflow={version?.workflow} onPick={() => onOpen(saved.id, saved.latest.number)} />;
 }
 
 /** One start: the workflow drawn small, and the settings that it brings. */
-function StartCard({ specs, title, tag, workflow, onPick }: { specs: NodeDescription[]; title: string; tag?: ReactNode; workflow: Workflow | undefined; onPick: () => void }) {
+function StartCard({ specs, title, tag, first = false, workflow, onPick }: { first?: boolean; specs: NodeDescription[]; title: string; tag?: ReactNode; workflow: Workflow | undefined; onPick: () => void }) {
   return (
     <button
       type="button"
       onClick={onPick}
       disabled={!workflow}
-      className={`flex cursor-pointer flex-col gap-3 rounded-[14px] border bg-pop p-[18px] text-left hover:border-primary-500 disabled:cursor-default ${tag ? 'border-primary-500' : 'border-line-strong'}`}
+      className={`flex cursor-pointer flex-col gap-3 rounded-[14px] border bg-pop p-[18px] text-left hover:border-primary-500 disabled:cursor-default ${first ? 'border-primary-500' : 'border-line-strong'}`}
     >
       <span className="flex w-full items-center justify-between gap-2">
         <span className="truncate text-[15px] font-semibold text-strong">{title}</span>
-        {tag && <span className="shrink-0 text-[11px] font-bold text-link">{tag}</span>}
+        {tag && <span className="shrink-0 text-xs text-ink-muted">{tag}</span>}
       </span>
       {workflow ? <MiniGraph workflow={workflow} specs={specs} /> : <span className="h-[92px] w-full animate-pulse rounded-lg bg-well" />}
       <span className="flex w-full flex-col gap-1.5">

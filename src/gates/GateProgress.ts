@@ -39,12 +39,25 @@ export class GateProgress {
     return { done: counted.reduce((sum, node) => sum + ((node.status === 'succeeded' ? node.total : node.answered) ?? 0), 0), total: counted.reduce((sum, node) => sum + (node.total ?? 0), 0) };
   }
 
+  /** About how long the other answers take, from the pace so far. */
+  static leftText(run: Run, { done, total }: { done: number; total: number }, now = Date.now()): string {
+    const started = Math.min(...run.nodes.filter((node) => node.total && node.started_at).map((node) => Date.parse(node.started_at!)));
+    if (!done || !Number.isFinite(started)) return '';
+    const seconds = ((now - started) / 1000 / done) * (total - done);
+    return seconds < 90 ? t('about {0} s left', Math.max(5, Math.round(seconds / 5) * 5)) : t('about {0} min left', Math.round(seconds / 60));
+  }
+
   /** Minutes since the last answer of a node that works; 0: an answer came a short time ago. */
   static silentFor(run: Run, now = Date.now()): number {
     const waits = run.nodes.filter((node) => node.status === 'running' && node.total && (node.answered ?? 0) < node.total);
     const last = Math.max(0, ...waits.map((node) => Date.parse(node.last_answer_at ?? node.started_at ?? '') || 0));
     const minutes = last ? Math.floor((now - last) / 60_000) : 0;
     return minutes >= SILENT_MIN ? minutes : 0;
+  }
+
+  /** A node that asks the model. */
+  static isAnswer(type: string): boolean {
+    return ['generate', 'agent_flow', 'code_review_set', 'schema_extract_set', 'schema_probe_set', 'memory_chat_set'].includes(type);
   }
 
   private static stepOf(type: string): number {

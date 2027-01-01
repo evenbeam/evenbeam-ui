@@ -23,6 +23,15 @@ export class WordDiff {
     return parts;
   }
 
+  /** How many lines of a text the other one does not have. */
+  static changedLines(text: string, other: string): number {
+    const count = (mine: string, theirs: string) => {
+      const known = new Set(theirs.split('\n'));
+      return mine.split('\n').filter((line) => !known.has(line)).length;
+    };
+    return Math.max(count(text, other), count(other, text));
+  }
+
   private static words(text: string): string[] {
     return text.match(/\s+|[^\s]+/g) ?? [];
   }

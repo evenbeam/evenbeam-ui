@@ -1,10 +1,10 @@
-import { Check, FilePlus2, FolderOpen, Redo2, Rocket, Save, Undo2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Redo2, Undo2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { useSavedWorkflows, useSavedWorkflowVersion, useSaveWorkflow, useVersions } from '../api/queries';
+import { useNodeSpecs, useSavedWorkflows, useSavedWorkflowVersion, useSaveWorkflow, useVersions } from '../api/queries';
 import type { FlowStep } from '../api/types';
 import { useAccess } from '../auth/session';
-import { Button, Card, EmptyState, ErrorState, StateBar, useToast } from '../components/ui';
+import { Button, Card, EmptyState, ErrorState, useToast } from '../components/ui';
 import { useTryFlow } from '../flow/api';
 import { FlowCards } from '../flow/FlowCards';
 import { FlowDraft } from '../flow/FlowDraft';
@@ -15,9 +15,10 @@ import { StudioTabs } from '../flow/StudioTabs';
 import { t } from '../i18n';
 import { Page } from '../layout/AppShell';
 import { useKept } from '../lib/useKept';
-import { usePageTitle } from '../lib/usePageTitle';
 import { useCanWrite, useProjectChoice, useWriteProject } from '../projects/ProjectContext';
-import { SavedList } from '../studio/SavedWorkflows';
+import { NodeNames } from '../studio/NodeNames';
+import { OpenWindow } from '../studio/OpenWindow';
+import { StudioTop } from '../studio/StudioTop';
 import { UndoHistory } from '../studio/UndoHistory';
 import { useDebounced } from '../studio/useDebounced';
 
@@ -59,7 +60,8 @@ function FlowBoard() {
   const [listed, setListed] = useState(false);
   const [before, setBefore] = useState<Kept | null>(null);
   const canBuild = useCanWrite('run.create');
-  usePageTitle(kept.name);
+  const catalog = useNodeSpecs().data;
+  const specs = useMemo(() => NodeNames.plain(catalog ?? []), [catalog]);
 
   const flow = new FlowDraft(kept.steps);
   const problem = flow.problem();
@@ -123,7 +125,12 @@ function FlowBoard() {
     setParams({}, { replace: true });
   };
   useEffect(() => {
-    if (!agentSlug || !versions.data?.length || project?.slug !== agentProject) return;
+    if (!agentSlug || !versions.data || project?.slug !== agentProject) return;
+    if (versions.data.length === 0) {
+      // A new agent: its first version is made here.
+      load.current({ name: agentSlug, agent: agentSlug });
+      return;
+    }
     const number = Number(params.get('v'));
     const version = versions.data.find((item) => item.number === number) ?? [...versions.data].sort((a, b) => b.number - a.number)[0];
     // This version is on the page already, maybe with changes that nobody saved.
@@ -188,101 +195,76 @@ function FlowBoard() {
       </Page>
     );
   }
-  const count = flow.steps.length + 1;
   const index = Math.min(selected, flow.steps.length - 1);
   const canVersion = access?.canIn('version.create', project.team ?? null, project.slug) ?? false;
   const error = versions.error ?? workflowVersion.error;
   return (
-    <Page>
-      <StudioTabs version={kept.agent ? kept.source : null} run={kept.run} />
-      <header className="flex flex-wrap items-end gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <nav aria-label={t('Path')} className="text-[13px] text-ink-muted">
-            {project.slug} / {t('Workflows')} / <span className="text-ink">{kept.name}</span>
-          </nav>
-          <h1 className="text-2xl leading-tight font-semibold text-strong">
-            <input
-              aria-label={t('Name of the flow')}
-              className="-ml-1.5 w-full max-w-[460px] rounded-md border border-transparent bg-transparent px-1.5 hover:border-line focus:border-primary-500 focus:outline-none"
-              value={kept.name}
-              maxLength={100}
-              onChange={(event) => change({ name: event.target.value })}
-            />
-          </h1>
-          <p className="text-sm text-ink-muted">
-            {count === 1 ? t('1 step') : count === 2 ? t('2 steps · 1 link') : t('{0} steps · {1} links', count, count - 1)}
-            {kept.source && ` · ${t('from {0}', kept.source)}`}
-            {unsaved ? ` · ${t('unsaved changes')}` : ''}
+    <div className="flex flex-col">
+      <StudioTop
+        version={kept.agent ? kept.source : null}
+        run={kept.run}
+        label={t('Name of the flow')}
+        name={kept.name}
+        onName={(name) => change({ name })}
+        state={problem ? { text: t('NOT READY'), tone: 'wait' } : doubt ? { text: t('CHECK THE FIELD'), tone: 'wait' } : null}
+        line={
+          <>
+            <span>{[kept.source && t('from {0}', kept.source.split('/').pop()!.replace('@', ' ')), unsaved && t('changes not saved')].filter(Boolean).join(', ')}</span>
             {kept.agent && from > 0 && newest > from && (
-              <>
-                {' · '}
-                <button type="button" className="cursor-pointer text-link hover:underline" onClick={() => setParams({ agent: `${project.slug}/${kept.agent}`, v: String(newest) }, { replace: true })}>
-                  {t('v{0} is newer. Open it', newest)}
-                </button>
-              </>
+              <button type="button" className="cursor-pointer text-link hover:underline" onClick={() => setParams({ agent: `${project.slug}/${kept.agent}`, v: String(newest) }, { replace: true })}>
+                {t('v{0} is newer. Open it', newest)}
+              </button>
             )}
             {before && (
-              <>
-                {' · '}
-                <button
-                  type="button"
-                  className="cursor-pointer text-link hover:underline"
-                  onClick={() => {
-                    change(before);
-                    setSelected(0);
-                    setBefore(null);
-                  }}
-                >
-                  {t('Bring back {0}', before.name)}
-                </button>
-              </>
-            )}
-          </p>
-        </div>
-        <div className="relative flex flex-wrap gap-2">
-          <Button aria-label={t('Undo')} title={t('Undo (Ctrl+Z)')} disabled={!history.current.canUndo} onClick={() => restore.current(history.current.undo())}>
-            <Undo2 aria-hidden className="size-4" />
-          </Button>
-          <Button aria-label={t('Redo')} title={t('Redo (Ctrl+Shift+Z or Ctrl+Y)')} disabled={!history.current.canRedo} onClick={() => restore.current(history.current.redo())}>
-            <Redo2 aria-hidden className="size-4" />
-          </Button>
-          <Button onClick={() => load.current({})}>
-            <FilePlus2 aria-hidden className="size-4" /> {t('New')}
-          </Button>
-          <Button aria-expanded={listed} onClick={() => setListed(!listed)}>
-            <FolderOpen aria-hidden className="size-4" /> {t('Open')}
-          </Button>
-          <Button busy={saveWorkflow.isPending} disabled={!kept.name.trim() || !unsaved} onClick={save}>
-            {unsaved ? <Save aria-hidden className="size-4" /> : <Check aria-hidden className="size-4" />} {unsaved ? t('Save') : t('Saved')}
-          </Button>
-          {canVersion && (
-            <Button variant="primary" disabled={problem !== null} onClick={() => setSaving(true)}>
-              <Rocket aria-hidden className="size-4" /> {t('Save as a version')}
-            </Button>
-          )}
-          {listed && (
-            <div role="dialog" aria-label={t('Saved workflows')} className="eb-pop absolute top-[46px] right-0 z-30 max-h-96 w-80 overflow-y-auto rounded-xl border border-line-strong bg-pop p-1.5" onKeyDown={(event) => event.key === 'Escape' && setListed(false)}>
-              <SavedList
-                onOpen={(id, version) => {
-                  setListed(false);
-                  setParams({ workflow: String(id), version: String(version) });
+              <button
+                type="button"
+                className="cursor-pointer text-link hover:underline"
+                onClick={() => {
+                  change(before);
+                  setSelected(0);
+                  setBefore(null);
                 }}
-              />
-            </div>
-          )}
+              >
+                {t('Bring back {0}', before.name)}
+              </button>
+            )}
+          </>
+        }
+      >
+        <Button size="sm" variant="ghost" className="min-h-9 px-2" aria-label={t('Undo')} title={t('Undo (Ctrl+Z)')} disabled={!history.current.canUndo} onClick={() => restore.current(history.current.undo())}>
+          <Undo2 aria-hidden className="size-4" />
+        </Button>
+        <Button size="sm" variant="ghost" className="min-h-9 px-2" aria-label={t('Redo')} title={t('Redo (Ctrl+Shift+Z or Ctrl+Y)')} disabled={!history.current.canRedo} onClick={() => restore.current(history.current.redo())}>
+          <Redo2 aria-hidden className="size-4" />
+        </Button>
+        <Button size="sm" className="min-h-9" onClick={() => setListed(true)}>
+          {t('Open')}
+        </Button>
+        <Button size="sm" className="min-h-9" busy={saveWorkflow.isPending} disabled={!kept.name.trim() || !unsaved} onClick={save}>
+          {unsaved ? t('Save') : t('Saved')}
+        </Button>
+        {canVersion && (
+          <Button size="sm" variant="primary" className="min-h-9" disabled={problem !== null} onClick={() => setSaving(true)}>
+            {kept.agent && newest > 0 ? t('Save as v{0}', newest + 1) : t('Save as a version')}
+          </Button>
+        )}
+      </StudioTop>
+      {error && (
+        <div className="p-4">
+          <ErrorState error={error} />
         </div>
-      </header>
-      {error && <ErrorState error={error} />}
-      <StateBar
-        label={t('State')}
-        state={problem ? t('NOT READY') : doubt ? t('CHECK THE FIELD') : t('READY')}
-        tone={problem || doubt ? 'wait' : 'good'}
-        line={problem ?? doubt ?? t('The flow is linked from start to end. The last step is the answer of the agent.')}
-      />
+      )}
+      {(problem ?? doubt) && (
+        <p role="status" aria-label={t('State')} className="border-b border-line bg-run-bg/40 px-6 py-2 text-[13px] text-ink">
+          {problem ?? doubt}
+        </p>
+      )}
       <FlowCards
         flow={flow}
         project={project.slug}
         selected={index}
+        working={trial.isPending}
+        question={kept.fields[inputs[0] ?? '']}
         onSelect={setSelected}
         onInsert={(at, kind) => {
           change({ steps: flow.insert(at, kind).steps });
@@ -293,7 +275,7 @@ function FlowBoard() {
           setSelected(index > at || index === flow.steps.length - 1 ? Math.max(0, index - 1) : index);
         }}
       />
-      <div className="grid items-start gap-3.5 lg:grid-cols-[5fr_6fr]">
+      <div className="grid items-start gap-3.5 px-4 py-4 sm:px-8 lg:grid-cols-[3fr_2fr]">
         <StepPanel
           flow={flow}
           index={index}
@@ -317,6 +299,16 @@ function FlowBoard() {
           asked={trial.variables?.fields ?? {}}
         />
       </div>
-    </Page>
+      {listed && (
+        <OpenWindow
+          specs={specs}
+          current={kept.workflow?.id}
+          onOpen={(id, version) => setParams({ workflow: String(id), version: String(version) })}
+          onAgent={(owner, agent, number) => setParams({ agent: `${owner}/${agent}`, v: String(number) })}
+          onBlank={() => load.current({})}
+          onClose={() => setListed(false)}
+        />
+      )}
+    </div>
   );
 }

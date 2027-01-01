@@ -21,14 +21,18 @@ export function JudgePage() {
       <PageHeader
         crumb={
           <>
-            {project} /{' '}
+            <Link to="/agents" className="hover:text-ink">
+              {t('Agents')}
+            </Link>{' '}
+            /{' '}
             <Link to={`/agents/${project}/${agent}`} className="hover:text-ink">
               {agent}
             </Link>{' '}
             /{' '}
             <Link to={`/agents/${project}/${agent}?tab=settings`} className="hover:text-ink">
               {t('Settings')}
-            </Link>
+            </Link>{' '}
+            / <span className="text-ink">{t('Judge')}</span>
           </>
         }
         title={t('Judge')}

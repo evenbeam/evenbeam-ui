@@ -99,11 +99,11 @@ export const NAVIGATION: NavGroup[] = [
 
 /** The labs of the Labs page; each is hidden when the deployment does not run it. */
 export const LABS: (NavItem & { lab: string; nodes: string[]; what: string })[] = [
-  { label: t('RAG'), to: '/labs/rag', icon: FileSearch, lab: 'rag', nodes: ['rag_benchmark'], what: t('Compare chunking, retrieval and the faithfulness of answers on a corpus.') },
-  { label: t('Prompt'), to: '/labs/prompt', icon: MessageSquareText, lab: 'prompt', nodes: ['prompt_evaluate'], what: t('A/B test prompt versions on a dataset with an LLM judge.') },
-  { label: t('Schema'), to: '/labs/schema', icon: ListChecks, lab: 'schema', nodes: ['schema_extract', 'schema_extract_set', 'schema_probe_set'], what: t('Check that answers fit a JSON schema. Field accuracy for extraction agents.') },
-  { label: t('Memory'), to: '/labs/memory', icon: BrainCircuit, lab: 'memory', nodes: ['memory_chat', 'memory_chat_set', 'memory_consistency_check'], what: t('Test what an agent keeps between turns: recall and leaks.') },
-  { label: t('Review'), to: '/labs/review', icon: ShieldCheck, lab: 'review', nodes: ['code_review'], what: t('Code review with team rules. Security recall and finding precision.') },
+  { label: t('Documents'), to: '/labs/rag', icon: FileSearch, lab: 'rag', nodes: ['rag_benchmark'], what: t('compares ways of cutting a text') },
+  { label: t('Prompts'), to: '/labs/prompt', icon: MessageSquareText, lab: 'prompt', nodes: ['prompt_evaluate'], what: t('scores prompts on a dataset') },
+  { label: t('Schema'), to: '/labs/schema', icon: ListChecks, lab: 'schema', nodes: ['schema_extract', 'schema_extract_set', 'schema_probe_set'], what: t('checks the fields of an answer') },
+  { label: t('Memory'), to: '/labs/memory', icon: BrainCircuit, lab: 'memory', nodes: ['memory_chat', 'memory_chat_set', 'memory_consistency_check'], what: t('tests recall in long chats') },
+  { label: t('Code review'), to: '/labs/review', icon: ShieldCheck, lab: 'review', nodes: ['code_review'], what: t('finds unsafe lines') },
 ];
 
 /** True when the path is the page of the item or a page of its area. */

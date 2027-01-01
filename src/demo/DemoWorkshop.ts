@@ -1,6 +1,6 @@
 import { DemoFields } from './DemoFields';
 import { DemoTokens } from './DemoTokens';
-import type { FlowStep, LiveUse,
+import type { OpenSession, FlowStep, LiveUse,
   Agent,
   AgentDatasets,
   AssetDetail,
@@ -55,6 +55,11 @@ export class DemoWorkshop {
   private nights: NightReport[] = [DemoData.night];
   private last = 100;
 
+  private sessions: OpenSession[] = [
+    { id: 'here', device: 'Chrome, Windows', created_at: DemoData.ago(1), here: true },
+    { id: 'other', device: 'Firefox, Linux', created_at: DemoData.ago(48), here: false },
+  ];
+
   private readonly routes: Route[] = [
     ['POST', /^\/api\/v1\/(?:teams\/[^/]+\/)?agents$/, (_, body, url) => this.addAgent(body, url)],
     ['POST', new RegExp(`^\\/api\\/v1\\/${AGENT}\\/versions$`), (m, body) => this.addVersion(m[1], body as unknown as VersionSpec)],
@@ -66,6 +71,7 @@ export class DemoWorkshop {
     ['POST', /^\/api\/v1\/runs\/([^/]+)\/(pause|resume)$/, (m) => this.hold(m[1], m[2])],
     ['POST', /^\/api\/v1\/runs\/([^/]+)\/continue$/, (m) => this.continueRun(m[1])],
     ['GET', /^\/api\/v1\/runs\/([^/]+)$/, (m) => this.runs.get(m[1])?.record() ?? NOT_KEPT],
+    ['GET', /^\/api\/v1\/runs\/([^/]+)\/nodes\/([^/]+)\/answers$/, (m, _, url) => this.runs.get(m[1])?.answersOf(m[2], Number(url.searchParams.get('after') ?? 0)) ?? NOT_KEPT],
     ['GET', /^\/api\/v1\/runs\/([^/]+)\/version-spec$/, (m) => this.specOf(m[1])],
     ['POST', /^\/api\/v1\/assets$/, (_, body, url) => this.addAsset(body, url)],
     ['POST', /^\/api\/v1\/assets\/check$/, (_, body) => DemoDocuments.check(body)],
@@ -112,6 +118,8 @@ export class DemoWorkshop {
     ['POST', /^\/api\/v1\/users\/([^/]+)\/password-link$/, (m) => this.passwordLink(m[1])],
     ['POST', /^\/api\/v1\/users\/([^/]+)\/sign-out$/, (m) => void this.log('user.sign_out', m[1])],
     ['GET', /^\/api\/v1\/me\/password-links$/, () => []],
+    ['GET', /^\/api\/v1\/me\/sessions$/, () => this.sessions],
+    ['DELETE', /^\/api\/v1\/me\/sessions\/([^/]+)$/, (m) => void (this.sessions = this.sessions.filter((item) => item.id !== m[1]))],
     ['POST', /^\/api\/v1\/password-links\/preview$/, (_, body) => this.linkPreview(text(body.token))],
     ['POST', /^\/api\/v1\/password-links\/use$/, () => DemoData.me],
     ['POST', /^\/api\/v1\/me\/api-keys$/, (_, body) => this.addKey(body)],
@@ -315,7 +323,7 @@ export class DemoWorkshop {
     const run = new SimulatedRun(id, workflow, about, end, rows, before?.answered ?? 0);
     this.runs.set(id, run);
     const { workflow_name, status, created_at, finished_at } = run.record();
-    DemoData.runs.unshift({ id, ...about, workflow_name, status, created_at, finished_at });
+    DemoData.runs.unshift({ id, ...about, started_by: ME, workflow_name, status, created_at, finished_at });
     this.log('run.create', workflow.name, before ? t('continues run {0}', before.id.slice(0, 8)) : '');
     return { run_id: id, status: 'running' };
   }
@@ -413,6 +421,11 @@ export class DemoWorkshop {
     if (!(file instanceof File)) return [];
     if (/\.(pdf|txt|docx)$/i.test(file.name)) return null;
     const lines = (await file.text()).split('\n').filter((line) => line.trim());
+    if (/\.csv$/i.test(file.name)) {
+      const cells = (line: string) => line.trim().split(',');
+      const names = cells(lines[0] ?? '');
+      return lines.slice(1).map((line) => Object.fromEntries(cells(line).map((value, index) => [names[index] ?? `column-${index + 1}`, value])));
+    }
     const rows: Body[] = [];
     for (const [index, line] of lines.entries()) {
       try {
@@ -428,8 +441,12 @@ export class DemoWorkshop {
     const rows = await this.read(body.file);
     if (rows instanceof DemoRefusal) return rows;
     const name = text(body.name);
+    const sent = body.repairs ? (JSON.parse(text(body.repairs)) as { repairs: { row: number; fields: Body | null }[] }).repairs : [];
+    for (const { row, fields } of sent) if (rows && fields) rows[row - 1] = { ...rows[row - 1], ...fields };
+    const out = new Set(sent.filter((repair) => repair.fields === null).map((repair) => repair.row));
+    const kept = rows?.filter((_, index) => !out.has(index + 1)) ?? null;
     if (DemoData.assets.some((asset) => asset.name === name)) return new DemoRefusal(t('A dataset named {0} exists.', name));
-    return this.newAsset(name, body.kind === 'corpus' ? 'corpus' : 'dataset', text(body.description), rows, text(body.note), this.project(url));
+    return this.newAsset(name, body.kind === 'corpus' ? 'corpus' : 'dataset', text(body.description), kept, text(body.note), this.project(url));
   }
 
   newAsset(name: string, kind: AssetDetail['kind'], description: string, rows: Body[] | null, note: string, project: string): AssetDetail {
@@ -619,7 +636,7 @@ export class DemoWorkshop {
   private addUser(body: Body): unknown {
     const username = text(body.username);
     if (DemoData.users.some((user) => user.username === username)) return new DemoRefusal(t('A user named {0} exists.', username));
-    const user = { id: DemoData.users.length + 1, username, display_name: text(body.display_name) || username, is_active: true, is_admin: Boolean(body.is_admin), is_auditor: false, two_step: false };
+    const user = { id: DemoData.users.length + 1, username, display_name: text(body.display_name) || username, is_active: true, is_admin: Boolean(body.is_admin), is_auditor: false, two_step: false, last_seen_at: null };
     DemoData.users.push(user);
     this.log('user.create', username);
     return user;

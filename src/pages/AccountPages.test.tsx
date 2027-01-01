@@ -66,7 +66,8 @@ describe('accounts', () => {
     const fetch = stub(ADMIN).on('PATCH', '/api/v1/users/eve', 200, { ...USERS[1], is_auditor: true });
     fetch.install();
     renderRoutes(routes, '/access');
-    await userEvent.click(await screen.findByRole('button', { name: 'Make eve an auditor' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More for eve' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Make auditor' }));
     expect(await sent(fetch, 'PATCH', '/users/eve')).toEqual({ is_auditor: true });
   });
 
@@ -75,14 +76,17 @@ describe('accounts', () => {
     fetch.install();
     renderRoutes(routes, '/access');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Deactivate eve' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More for eve' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Deactivate' }));
     expect(fetch.requests.some((request) => request.method === 'PATCH')).toBe(false);
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Deactivate' }));
     expect(await sent(fetch, 'PATCH', '/users/eve')).toEqual({ is_active: false });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Activate tom' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More for tom' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Activate' }));
     expect(await sent(fetch, 'PATCH', '/users/tom')).toEqual({ is_active: true });
-    expect(screen.queryByRole('button', { name: 'Deactivate admin' })).not.toBeInTheDocument();
+    // Nobody closes the own account here.
+    expect(screen.queryByRole('button', { name: 'More for admin' })).not.toBeInTheDocument();
   });
 
   it('makes a password link and never asks for a password', async () => {
@@ -91,13 +95,16 @@ describe('accounts', () => {
     fetch.install();
     renderRoutes(routes, '/access');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Password link for eve' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More for eve' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Password link' }));
     expect(fetch.requests.some((request) => request.method === 'POST')).toBe(false);
     const dialog = within(screen.getByRole('dialog'));
     await userEvent.click(dialog.getByRole('button', { name: 'Make link' }));
     expect(await dialog.findByText(/\/password#tok-1$/)).toBeInTheDocument();
     // A closed account gets no link.
-    expect(screen.queryByRole('button', { name: 'Password link for tom' })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'More for tom' }));
+    expect(screen.queryByRole('menuitem', { name: 'Password link' })).not.toBeInTheDocument();
   });
 
   it('gives a new user a link for the first password', async () => {
@@ -106,8 +113,9 @@ describe('accounts', () => {
     fetch.install();
     renderRoutes(routes, '/access');
 
-    await userEvent.type(await screen.findByLabelText('Username'), 'ali');
-    await userEvent.click(screen.getByRole('button', { name: 'Create user' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'New person' }));
+    await userEvent.type(screen.getByLabelText('Username'), 'ali');
+    await userEvent.click(screen.getByRole('button', { name: 'Create and get the link' }));
     expect(await sent(fetch, 'POST', '/users')).toEqual({ username: 'ali', display_name: '', is_admin: false, is_auditor: false });
     expect(await screen.findByText(/\/password#tok-2$/)).toBeInTheDocument();
   });
@@ -117,7 +125,8 @@ describe('accounts', () => {
     fetch.install();
     renderRoutes(routes, '/access');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Sign eve out everywhere' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More for eve' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'End sessions' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out everywhere' }));
     await waitFor(() => expect(fetch.requests.some((request) => request.url.endsWith('/users/eve/sign-out'))).toBe(true));
   });
@@ -167,7 +176,7 @@ describe('accounts', () => {
     fetch.install();
     renderRoutes(routes, '/profile');
 
-    const name = await screen.findByLabelText('Display name');
+    const name = await screen.findByLabelText('Name');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     await userEvent.clear(name);
     await userEvent.type(name, 'New Name');
@@ -181,9 +190,10 @@ describe('accounts', () => {
     fetch.install();
     renderRoutes(routes, '/profile');
 
-    await userEvent.type(await screen.findByLabelText('Current password'), 'old-password-1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Change the password' }));
+    await userEvent.type(screen.getByLabelText('Current password'), 'old-password-1');
     await userEvent.type(screen.getByLabelText('New password'), 'new-password-12');
-    await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Change the password' }));
     expect(await sent(fetch, 'PUT', '/me/password')).toEqual({ current: 'old-password-1', password: 'new-password-12' });
   });
 });
@@ -205,12 +215,13 @@ describe('teams', () => {
     renderRoutes(routes, '/teams');
 
     await userEvent.click(await screen.findByRole('button', { name: 'New team' }));
-    await userEvent.type(await screen.findByLabelText('Slug'), 'sales');
-    await userEvent.type(screen.getByLabelText('Name'), 'Sales');
+    await userEvent.type(await screen.findByLabelText('Name'), 'Sales');
+    await userEvent.clear(screen.getByLabelText('Address'));
+    await userEvent.type(screen.getByLabelText('Address'), 'sales');
     await screen.findByRole('option', { name: 'Eve' });
     expect(screen.queryByRole('option', { name: 'Tom' })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Lead'), 'eve');
-    await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create the team' }));
     expect(await sent(fetch, 'POST', '/teams')).toEqual({ slug: 'sales', name: 'Sales', lead: 'eve' });
   });
 });
@@ -244,7 +255,7 @@ describe('gates', () => {
     stub(LEAD).on('GET', '/api/v1/gates/7', 200, { ...FAILED_GATE, verdict: 'STOPPED', summary: null }).install();
     renderRoutes(routes, '/gates/7');
 
-    expect(await screen.findByText('STOPPED')).toBeInTheDocument();
+    expect((await screen.findAllByText('STOPPED')).length).toBeGreaterThan(0);
     expect(screen.getByText(/An earlier verdict of this version stays/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Stop gate 7' })).not.toBeInTheDocument();
   });
@@ -289,11 +300,11 @@ describe('roll back', () => {
     renderRoutes(routes, '/agents/support/refund-bot?v=1');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Roll back to this version' }));
-    const note = screen.getByLabelText('Decision note for production');
+    const note = screen.getByLabelText('Why now? (audit log)');
     expect(note).toBeRequired();
-    expect(screen.getByText(/It takes the place of v2 now, without a new gate/)).toBeInTheDocument();
+    expect(screen.getByText('It replaces v2 at once, no restart.')).toBeInTheDocument();
     await userEvent.type(note, 'v2 gives wrong refunds');
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Go back to this version' }));
     expect(await sent(fetch, 'POST', '/versions/1/stage')).toEqual({ stage: 'production', reason: 'v2 gives wrong refunds' });
   });
 });

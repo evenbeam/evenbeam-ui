@@ -6,8 +6,8 @@ describe('gate report', () => {
   it('lists the checks and rates of the run as Markdown', () => {
     const markdown = new GateReport(FAILED_GATE).markdown();
     expect(markdown).toContain('# Gate run #7: FAIL');
-    expect(markdown).toContain('| Task accuracy | 95% lower bound ≥ 70% | 0.446 | FAIL |');
-    expect(markdown).toContain('| Task accuracy | 24 / 40 | 60.0% | [44.6, 73.7] |');
+    expect(markdown).toContain('| Accuracy | sure of at least 70% | 0.446 | FAIL |');
+    expect(markdown).toContain('| Accuracy | 24 / 40 | 60.0% | [44.6, 73.7] |');
     expect(markdown).toContain('p50 0.61 s, p95 1.71 s (n = 40)');
   });
 

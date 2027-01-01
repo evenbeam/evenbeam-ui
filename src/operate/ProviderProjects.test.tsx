@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FetchStub, renderRoutes } from '../test/render';
-import { ProviderProjectsRow } from './ProviderProjects';
+import { ProviderProjects } from './ProviderProjects';
 
 const NAMES = [
   { slug: 'support', name: 'Support', team: 'support' },
@@ -11,14 +11,7 @@ const NAMES = [
 it('chooses the projects of a provider from a list', async () => {
   const fetch = new FetchStub().on('GET', '/api/v1/admin/provider-projects', 200, NAMES).on('PUT', '/api/v1/admin/provider-access/groq', 200, []);
   fetch.install();
-  const row = (
-    <table>
-      <tbody>
-        <ProviderProjectsRow provider="groq" projects={null} />
-      </tbody>
-    </table>
-  );
-  renderRoutes([{ path: '/', element: row }], '/');
+  renderRoutes([{ path: '/', element: <ProviderProjects provider="groq" projects={null} /> }], '/');
 
   await userEvent.click(screen.getByRole('button', { name: 'Choose the projects of groq' }));
   await userEvent.click(await screen.findByRole('radio', { name: 'Only the projects that I choose' }));

@@ -1,8 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Me } from '../api/types';
-import { FlowSteps } from '../gates/FlowSteps';
-import { FAILED_GATE, ME, RUN } from '../test/fixtures';
+import { ME } from '../test/fixtures';
 import { FetchStub, renderRoutes } from '../test/render';
 import { FlowPage } from './FlowPage';
 
@@ -48,8 +47,8 @@ describe('the flow of an agent', () => {
   it('opens the steps of a version and tries them with one question', async () => {
     const fetch = stub();
     renderRoutes(routes, '/studio/flow?agent=support/refund-bot&v=1');
-    expect(await screen.findByText(/from support\/refund-bot@v1/)).toBeInTheDocument();
-    expect(screen.getByText('READY')).toBeInTheDocument();
+    expect(await screen.findByText(/from refund-bot v1/)).toBeInTheDocument();
+    expect(screen.queryByText('NOT READY')).not.toBeInTheDocument();
 
     const trial = screen.getByLabelText('Try');
     await userEvent.type(within(trial).getByLabelText('question'), 'Can I return it?');
@@ -64,7 +63,7 @@ describe('the flow of an agent', () => {
   it('takes the old answer away after a change, and brings a removed step back', async () => {
     stub();
     renderRoutes(routes, '/studio/flow?agent=support/refund-bot&v=1');
-    await screen.findByText(/from support\/refund-bot@v1/);
+    await screen.findByText(/from refund-bot v1/);
     const trial = screen.getByLabelText('Try');
     await userEvent.type(within(trial).getByLabelText('question'), 'Can I return it?');
     await userEvent.click(within(trial).getByRole('button', { name: 'Try' }));
@@ -84,7 +83,7 @@ describe('the flow of an agent', () => {
     renderRoutes(routes, '/studio/flow?agent=support/refund-bot&v=1');
     expect(await screen.findByText('The flow asks for {questoin}. Did you mean {question}?')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'v2 is newer. Open it' }));
-    expect(await screen.findByText(/from support\/refund-bot@v2/)).toBeInTheDocument();
+    expect(await screen.findByText(/from refund-bot v2/)).toBeInTheDocument();
   });
 
   it('says what is missing and does not save a version before', async () => {
@@ -97,9 +96,9 @@ describe('the flow of an agent', () => {
   it('saves the flow as the next version of its agent', async () => {
     const fetch = stub().on('POST', '/api/v1/agents/refund-bot/versions', 201, { ...VERSION, number: 2, ref: 'support/refund-bot@v2', created: true });
     renderRoutes(routes, '/studio/flow?agent=support/refund-bot&v=1');
-    await screen.findByText(/from support\/refund-bot@v1/);
+    await screen.findByText(/from refund-bot v1/);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save as a version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save as v2' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Save as v2' }));
 
     expect(await screen.findByText('agent page')).toBeInTheDocument();
@@ -112,43 +111,5 @@ describe('the flow of an agent', () => {
     stub(ME);
     renderRoutes(routes, '/studio/flow');
     expect(await screen.findByText('You cannot build agents in this project.')).toBeInTheDocument();
-  });
-});
-
-describe('the steps of a gate', () => {
-  it('shows where a wrong answer comes from', async () => {
-    stub();
-    const steps = [
-      { name: 'search', kind: 'search', n: 40, errors: 0, p95_s: 0.2, wrong_answers: 1, wrong_here: 1 },
-      { name: 'reply', kind: 'model', n: 40, errors: 0, p95_s: 1.1, wrong_answers: 1, wrong_here: 0 },
-    ];
-    const outputs = {
-      dataset: { dataset: { items: [{ id: 'q1', fields: { question: 'Shipping?', expected_source: 'shipping fee' }, expected: 'No' }] } },
-      answers: {
-        predictions: {
-          rows: [
-            {
-              item_id: 'q1',
-              rerun: 0,
-              output: 'Yes',
-              expected: 'No',
-              steps: [
-                { name: 'search', kind: 'search', output: '14 days', pieces: ['14 days'], latency_s: 0.1, source_found: false },
-                { name: 'reply', kind: 'model', output: 'Yes', latency_s: 1 },
-              ],
-            },
-          ],
-        },
-      },
-      match: { scores: { passed: { q1: false } } },
-    };
-    const types = { dataset: 'dataset_loader', answers: 'agent_flow', match: 'match_scorer' };
-    const nodes = Object.entries(types).map(([id, type]) => ({ ...RUN.nodes[0], node_id: id, node_type: type, outputs: outputs[id as keyof typeof outputs] }));
-    const gate = { ...FAILED_GATE, summary: { ...FAILED_GATE.summary!, steps } } as typeof FAILED_GATE;
-    renderRoutes([{ path: '/', element: <FlowSteps gate={gate} run={{ ...RUN, nodes } as typeof RUN} /> }], '/');
-
-    expect(await screen.findByText('The right document was not in the pieces')).toBeInTheDocument();
-    expect(screen.getByText('Expected document: shipping fee')).toBeInTheDocument();
-    expect(screen.getByText('Expected: No')).toBeInTheDocument();
   });
 });

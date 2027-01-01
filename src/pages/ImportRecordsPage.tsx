@@ -3,12 +3,11 @@ import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { useImport, useImportRecords } from '../api/queries';
 import type { CandidateStatus, ImportDetail } from '../api/types';
-import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Card, Chips, ErrorState, Pager, SearchBox, Spinner, Table, Td, Th } from '../components/ui';
+import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Card, Chips, EmptyState, ErrorState, Pager, SearchBox, Spinner, Table, Th } from '../components/ui';
 import { DataShell } from '../data/DataShell';
 import { t } from '../i18n';
-import { RecordState } from '../imports/RecordState';
-import { RecordTexts } from '../imports/RecordTexts';
-import { RecordWindow } from '../imports/RecordWindow';
+import { ClosedRecord, OpenRecord } from '../imports/RecordRows';
+import { formatAgo } from '../lib/format';
 import { cn } from '../lib/utils';
 import { useCanWrite } from '../projects/ProjectContext';
 import { useDebounced } from '../studio/useDebounced';
@@ -25,12 +24,13 @@ export function ImportRecordsPage() {
   return (
     <DataShell
       title={data?.filename ?? t('Import')}
+      line={data && [t('{0} records', data.counts.pending + data.counts.accepted + data.counts.rejected), data.created_by, formatAgo(data.created_at)].filter(Boolean).join(' · ')}
       back={{ to: '/imports', label: t('From production') }}
       actions={
         canWrite &&
         Boolean(data?.counts.pending) && (
           <Link to={`/imports/${id}/review`} className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.primary)}>
-            <Play aria-hidden className="size-4" /> {t('Continue the review')}
+            <Play aria-hidden className="size-4" /> {t('Review one by one')}
           </Link>
         )
       }
@@ -48,11 +48,10 @@ function Records({ detail, canWrite }: { detail: ImportDetail; canWrite: boolean
   const records = useImportRecords(detail.id, { status, search: useDebounced(search, 250), offset, limit: PAGE });
   const { pending, accepted, rejected } = detail.counts;
   const rows = records.data?.records ?? [];
-  const at = rows.findIndex((record) => record.id === open);
   const fields = Object.keys(detail.mapping?.fields ?? rows[0]?.fields ?? {});
   return (
-    <Card className="flex flex-col gap-4 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <Card className="overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-[18px] py-3.5">
         <Chips
           label={t('State')}
           value={status}
@@ -81,11 +80,12 @@ function Records({ detail, canWrite }: { detail: ImportDetail; canWrite: boolean
       ) : !records.data ? (
         <Spinner />
       ) : rows.length === 0 ? (
-        <p className="text-sm text-ink-muted">{t('No record here.')}</p>
+        <EmptyState title={t('No record here.')} />
       ) : (
         <Table aria-label={t('Records')}>
           <thead>
             <tr>
+              <Th>#</Th>
               {fields.map((field) => (
                 <Th key={field}>{field}</Th>
               ))}
@@ -96,38 +96,21 @@ function Records({ detail, canWrite }: { detail: ImportDetail; canWrite: boolean
             </tr>
           </thead>
           <tbody>
-            {rows.map((record) => {
-              const texts = RecordTexts.of(record.fields);
-              return (
-                <tr key={record.id} className="align-top">
-                  {fields.map((field) => (
-                    <Td key={field} className="max-w-md">
-                      <span className="line-clamp-2 [overflow-wrap:anywhere]">{texts[field] || <span className="text-ink-muted">{t('empty')}</span>}</span>
-                    </Td>
-                  ))}
-                  <Td>
-                    <RecordState record={record} />
-                  </Td>
-                  <Td className="text-right">
-                    <button type="button" aria-label={t('Open the record {0}', record.trace_id)} onClick={() => setOpen(record.id)} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, BUTTON_VARIANTS.secondary)}>
-                      {canWrite && record.status !== 'accepted' ? t('Edit') : t('Open')}
-                    </button>
-                  </Td>
-                </tr>
+            {rows.map((record, index) => {
+              const number = offset + index + 1;
+              return record.id === open ? (
+                <OpenRecord key={record.id} record={record} number={number} fields={fields} canWrite={canWrite} onClose={() => setOpen(null)} onNext={index < rows.length - 1 ? () => setOpen(rows[index + 1].id) : undefined} />
+              ) : (
+                <ClosedRecord key={record.id} record={record} number={number} fields={fields} canWrite={canWrite} onOpen={() => setOpen(record.id)} />
               );
             })}
           </tbody>
         </Table>
       )}
-      <Pager offset={offset} limit={PAGE} total={records.data?.total ?? 0} onChange={setOffset} />
-      {at >= 0 && (
-        <RecordWindow
-          record={rows[at]}
-          canWrite={canWrite}
-          onPrevious={at > 0 ? () => setOpen(rows[at - 1].id) : null}
-          onNext={at < rows.length - 1 ? () => setOpen(rows[at + 1].id) : null}
-          onClose={() => setOpen(null)}
-        />
+      {(records.data?.total ?? 0) > PAGE && (
+        <div className="border-t border-line px-[18px] py-2.5">
+          <Pager offset={offset} limit={PAGE} total={records.data!.total} onChange={setOffset} />
+        </div>
       )}
     </Card>
   );

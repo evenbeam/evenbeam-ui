@@ -1,8 +1,9 @@
+import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { useCreateProject, useProjects, useTeams } from '../api/queries';
 import { useAccess } from '../auth/session';
-import { Button, Card, EmptyState, ErrorState, Modal, PageHeader, SelectField, Spinner, TextField, useToast } from '../components/ui';
+import { Button, Card, EmptyState, ErrorState, Modal, PageHeader, SelectField, Spinner, TextField, useToast, WindowFoot } from '../components/ui';
 import { Page } from '../layout/AppShell';
 import { useProjectChoice } from '../projects/ProjectContext';
 import { ProjectSelection } from '../projects/selection';
@@ -19,15 +20,9 @@ export function ProjectsPage() {
   return (
     <Page>
       <PageHeader
-        crumb={t('Operate')}
         title={t('Projects')}
         actions={
-          <>
-            <Link to="/archive" className="px-2 text-sm text-link hover:underline">
-              {t('Archive')}
-            </Link>
-            <NewProject />
-          </>
+          <NewProject />
         }
       />
       {projects.error ? (
@@ -40,7 +35,7 @@ export function ProjectsPage() {
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          <ProjectTable label={t('Projects')} projects={projects.data} chosen={selected} onChoose={select} />
+          <ProjectTable label={t('Projects')} projects={projects.data.filter((project) => !project.archived)} chosen={selected} onChoose={select} />
         </Card>
       )}
     </Page>
@@ -55,8 +50,10 @@ function NewProject() {
   const create = useCreateProject();
   const toast = useToast();
   const shown = params.get('new') === '1';
-  const [slug, setSlug] = useState('');
+  // The address follows the name until somebody writes one.
+  const [address, setAddress] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const slug = address ?? slugOf(name);
   const [description, setDescription] = useState('');
   const [team, setTeam] = useState(params.get('team') ?? '');
   const teamChoices = (teams.data ?? []).filter((item) => access?.can('project.write', item.slug));
@@ -83,7 +80,7 @@ function NewProject() {
         onSuccess: (project) => {
           toast(t('Project {0} created.', project.name), 'success');
           show(false, project.slug);
-          setSlug('');
+          setAddress(null);
           setName('');
           setDescription('');
         },
@@ -95,33 +92,41 @@ function NewProject() {
   return (
     <div>
       <Button variant="primary" onClick={() => show(true)}>
-        {t('New project')}
+        <Plus aria-hidden className="size-4" /> {t('New project')}
       </Button>
       {shown && (
-        <Modal title={t('New project')} onClose={() => show(false)}>
-          <form onSubmit={submit} className="grid gap-4">
-            <TextField label={t('Slug')} required pattern={SLUG} value={slug} onChange={(event) => setSlug(event.target.value)} hint={t('In links and in version refs.')} />
+        <Modal size="md" title={t('New project')} onClose={() => show(false)}>
+          <form onSubmit={submit} className="flex flex-col gap-4">
             <TextField label={t('Name')} required value={name} onChange={(event) => setName(event.target.value)} />
-            <SelectField label={t('Owner')} value={team} onChange={(event) => setTeam(event.target.value)}>
-              <option value="">{t('Me (personal)')}</option>
+            <TextField label={t('Address')} required pattern={SLUG} value={slug} onChange={(event) => setAddress(event.target.value)} hint={t('It is in every link and does not change later.')} />
+            <SelectField label={t('Team')} value={team} onChange={(event) => setTeam(event.target.value)}>
+              <option value="">{t('Only me')}</option>
               {teamChoices.map((item) => (
                 <option key={item.slug} value={item.slug}>
-                  {t('team')} {item.slug}
+                  {t('{0}, {1} people', item.name, Object.keys(item.members).length)}
                 </option>
               ))}
             </SelectField>
-            <TextField label={t('Description')} value={description} onChange={(event) => setDescription(event.target.value)} />
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" onClick={() => show(false)}>
-                {t('Cancel')}
-              </Button>
+            <TextField label={t('What is it for? (optional)')} value={description} onChange={(event) => setDescription(event.target.value)} />
+            <WindowFoot onCancel={() => show(false)}>
               <Button type="submit" variant="primary" busy={create.isPending}>
-                {t('Create')}
+                {t('Create the project')}
               </Button>
-            </div>
+            </WindowFoot>
           </form>
         </Modal>
       )}
     </div>
   );
+}
+
+/** "Refund assistant EU" is refund-assistant-eu. */
+function slugOf(name: string): string {
+  return name
+    .toLowerCase()
+    .replaceAll('ı', 'i')
+    .normalize('NFD')
+    .replaceAll(/[\u0300-\u036f]/g, '')
+    .replaceAll(/[^a-z0-9]+/g, '-')
+    .replaceAll(/^-|-$/g, '');
 }

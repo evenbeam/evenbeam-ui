@@ -22,7 +22,7 @@ describe('WorkflowStart', () => {
     const datasets = { versions: [{ label: 'refund-golden@2', source: 'uploaded', number: 2, sha256: 'abc', current: true }] } as unknown as AgentDatasets;
     const workflow = WorkflowStart.ofVersion(version, chat, settings, datasets);
     expect(workflow.name).toBe('refund-bot-gate');
-    expect(WorkflowStart.fills(workflow).map((fill) => fill.value)).toEqual(['refund-golden@2', 'llama3.2:3b', 'refund-answer@2', 'match ≥ 0.8, determinism ≥ 0.8']);
+    expect(WorkflowStart.fills(workflow).map((fill) => fill.value)).toEqual(['refund-golden@2', 'llama3.2:3b', 'refund-answer@2', '80%, 80%, 10 s']);
     expect(node(workflow, 'dataset_loader')).toMatchObject({ path: '', sha256: 'abc', expected_field: 'label' });
     expect(node(workflow, 'model_ref')).toMatchObject({ temperature: 0.2 });
   });

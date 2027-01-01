@@ -1,7 +1,8 @@
 import { useOperation, useSaveOperation } from '../api/platform';
 import type { OperationSettings } from '../api/types';
-import { SelectField, useToast } from '../components/ui';
+import { SelectInput, useToast } from '../components/ui';
 import { t } from '../i18n';
+import { SettingLine } from './SettingLine';
 
 type NumberName = { [K in keyof OperationSettings]-?: NonNullable<OperationSettings[K]> extends number ? K : never }[keyof OperationSettings];
 
@@ -13,9 +14,10 @@ export function OperationField({ name, label, hint, options }: { name: NumberNam
   const value = settings?.[name];
   const known = value === undefined || options.some((option) => option.value === value);
   return (
-    <SelectField
+    <SettingLine label={label} hint={hint}>
+    <SelectInput
       label={label}
-      hint={hint}
+      className="w-full"
       value={value ?? ''}
       disabled={value === undefined || save.isPending}
       onChange={(event) => save.mutate({ [name]: Number(event.target.value) }, { onSuccess: () => toast(t('Saved, in use now.'), 'success'), onError: (error) => toast(error.message, 'error') })}
@@ -26,6 +28,7 @@ export function OperationField({ name, label, hint, options }: { name: NumberNam
           {option.label}
         </option>
       ))}
-    </SelectField>
+    </SelectInput>
+    </SettingLine>
   );
 }

@@ -49,8 +49,9 @@ export function AppShell() {
         <TourOverlay />
         {/* A new project mounts the page again: no data of the last one stays. */}
         <main key={choice.selected ?? ''} className="flex-1">
-          {/* The page waits for its project: a page that mounts again loses what the user typed. */}
-          {choice.selected === null && projects.isFetching ? <Spinner /> : closed && !free ? <NoAccess project={project?.name ?? choice.selected!} ask={project?.ask ?? []} /> : <Outlet />}
+          {/* The page waits for its project: a page that mounts again loses what the user typed.
+              Only for the first list: a page that reads the list itself would close and open without an end. */}
+          {choice.selected === null && projects.isPending ? <Spinner /> : closed && !free ? <NoAccess project={project?.name ?? choice.selected!} ask={project?.ask ?? []} /> : <Outlet />}
         </main>
       </div>
     </ProjectContext.Provider>
@@ -59,5 +60,5 @@ export function AppShell() {
 
 /** Content width and padding of an ordinary page. */
 export function Page({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto flex max-w-[1328px] flex-col gap-3.5 px-4 pt-[22px] pb-10 sm:px-6">{children}</div>;
+  return <div className="mx-auto flex max-w-[2400px] flex-col gap-3.5 px-4 pt-[22px] pb-10 sm:px-6 xl:px-10">{children}</div>;
 }

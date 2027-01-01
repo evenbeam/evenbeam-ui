@@ -2,11 +2,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/client';
 import { keys, useUsers } from '../api/queries';
-import { Button, Card, CardHeader, ErrorState, SelectField, TextField, useToast } from '../components/ui';
+import { Button, ErrorState, Modal, SelectField, TextField, useToast, WindowFoot } from '../components/ui';
 import { t } from '../i18n';
 
 /** The form of the admin for a new team and its first lead. */
-export function CreateTeam({ onCreated }: { onCreated: (slug: string) => void }) {
+export function CreateTeam({ onClose, onCreated }: { onClose: () => void; onCreated: (slug: string) => void }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [slug, setSlug] = useState('');
@@ -29,11 +29,10 @@ export function CreateTeam({ onCreated }: { onCreated: (slug: string) => void })
     create.mutate();
   };
   return (
-    <Card>
-      <CardHeader title={t('New team')} />
-      <form onSubmit={submit} className="grid gap-4 px-5 pb-5 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-start">
-        <TextField label={t('Slug')} required pattern="[a-z0-9\-]+" hint={t('Lowercase letters, digits and dashes.')} value={slug} onChange={(e) => setSlug(e.target.value)} />
+    <Modal size="md" title={t('New team')} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
         <TextField label={t('Name')} required value={name} onChange={(e) => setName(e.target.value)} />
+        <TextField label={t('Address')} required pattern="[a-z0-9\-]+" hint={t('Lowercase letters, digits and dashes.')} value={slug} onChange={(e) => setSlug(e.target.value)} />
         <SelectField label={t('Lead')} hint={t('The lead adds the members and can change the rules of the team.')} value={lead} onChange={(e) => setLead(e.target.value)}>
           <option value="">{t('Choose later')}</option>
           {(users.data ?? [])
@@ -44,17 +43,13 @@ export function CreateTeam({ onCreated }: { onCreated: (slug: string) => void })
               </option>
             ))}
         </SelectField>
-        <div className="sm:pt-[26px]">
+        {create.error && <ErrorState error={create.error} />}
+        <WindowFoot onCancel={onClose}>
           <Button type="submit" variant="primary" busy={create.isPending}>
-            {t('Create')}
+            {t('Create the team')}
           </Button>
-        </div>
+        </WindowFoot>
       </form>
-      {create.error && (
-        <div className="px-4 pb-4">
-          <ErrorState error={create.error} />
-        </div>
-      )}
-    </Card>
+    </Modal>
   );
 }

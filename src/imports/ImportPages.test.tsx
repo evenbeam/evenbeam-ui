@@ -49,7 +49,7 @@ function stub(): FetchStub {
 const routes = [
   { path: '/imports', element: <ImportsPage /> },
   { path: '/imports/new', element: <NewImportPage /> },
-  { path: '/imports/:id', element: <ImportPage /> },
+  { path: '/imports/:id/review', element: <ImportPage /> },
   { path: '/datasets/:id', element: <p>the dataset</p> },
 ];
 const sent = (fetch: FetchStub, part: string, method: string) => fetch.requests.find((request) => request.method === method && request.url.includes(part))!.clone().json();
@@ -88,14 +88,14 @@ describe('questions from production', () => {
       .on('POST', '/api/v1/imports/7/accept', 201, { asset_id: 5, number: 1, accepted: 2 });
     fetch.install();
     const { unmount } = renderRoutes(routes, '/imports');
-    await userEvent.click(await screen.findByRole('link', { name: 'Continue the review' }));
+    await userEvent.click(await screen.findByRole('link', { name: /^Continue/ }));
     expect(await screen.findByLabelText('text')).toHaveValue('Refund on day 3?');
     await userEvent.click(screen.getByRole('button', { name: /Accept and next/ }));
     expect(screen.getByLabelText('text')).toHaveValue('Where is my order?');
     unmount();
 
     // Another day: the first record is not asked again.
-    renderRoutes(routes, '/imports/7');
+    renderRoutes(routes, '/imports/7/review');
     expect(await screen.findByLabelText('text')).toHaveValue('Where is my order?');
     const accept = screen.getByRole('button', { name: /Accept and next/ });
     expect(accept).toBeDisabled();

@@ -40,9 +40,9 @@ describe('observability', () => {
       })
       .install();
     renderRoutes(routes, '/observability');
-    expect(await screen.findByText('1.50 s')).toBeInTheDocument();
-    expect(screen.getByText('4.0 ms')).toBeInTheDocument();
-    expect(screen.getByText('3 rate_limit (ci-runner)')).toBeInTheDocument();
+    expect((await screen.findAllByText('1.50 s')).length).toBeGreaterThan(0);
+    expect(screen.getByText('4.0 ms, p95')).toBeInTheDocument();
+    expect(screen.getByText('rate_limit (ci-runner)')).toBeInTheDocument();
     expect(screen.getByText('support/bot')).toBeInTheDocument();
   });
 

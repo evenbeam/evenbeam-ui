@@ -1,12 +1,16 @@
+import { KeyRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { useChangeMyName, useChangeMyPassword, useMyPasswordLinks } from '../api/accounts';
+import { useChangeMyName, useChangeMyPassword, useEndSession, useMyPasswordLinks, useMySessions } from '../api/accounts';
+import { useProjects, useTeams } from '../api/queries';
 import { useMe } from '../auth/session';
-import { TwoStepCard } from '../auth/TwoStepCard';
-import { Button, Card, CardHeader, ErrorState, Mono, PageHeader, Spinner, Tag, TextField, useToast } from '../components/ui';
-import { t } from '../i18n';
+import { TwoStepLine } from '../auth/TwoStepCard';
+import { Button, Card, CardHeader, ErrorState, Facts, Modal, PageHeader, Segmented, Spinner, TextField, useToast, WindowFoot } from '../components/ui';
+import { I18n, t } from '../i18n';
 import { Page } from '../layout/AppShell';
 import type { Me, PasswordLinkRecord } from '../api/types';
-import { formatDate } from '../lib/format';
+import { formatAgo, formatDate } from '../lib/format';
+import { SettingLine } from '../operate/SettingLine';
+import { Theme, useTheme } from '../theme/theme';
 
 export const MIN_PASSWORD = 12;
 
@@ -15,14 +19,20 @@ export function ProfilePage() {
   const { data: me } = useMe();
   return (
     <Page>
-      <PageHeader title={t('My profile')} />
+      <PageHeader title={t('Profile')} />
       {me ? (
-        <>
-          <MyName key={me.username} me={me} />
+        <div className="grid items-start gap-3.5 xl:grid-cols-[3fr_2fr]">
+          <Card className="overflow-hidden">
+            <MyName key={me.username} me={me} />
+            <MyPassword />
+            <TwoStepLine me={me} />
+            <SettingLine label={t('Language')}>
+              <span className="inline-flex"><Segmented label={t('Language')} value={I18n.language} options={I18n.LANGUAGES.map(({ code, name }) => ({ value: code, label: name }))} onChange={(code) => I18n.change(code)} /></span>
+            </SettingLine>
+            <ThemeLine />
+          </Card>
           <MyRoles me={me} />
-          <MyPassword />
-          <TwoStepCard me={me} />
-        </>
+        </div>
       ) : (
         <Spinner />
       )}
@@ -44,11 +54,11 @@ function MyName({ me }: { me: Me }) {
     });
   };
   return (
-    <Card>
-      <CardHeader title={t('Name')} />
-      <form onSubmit={submit} className="grid gap-4 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
-        <TextField label={t('Display name')} required maxLength={200} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} />
-        <TextField label={t('Username')} readOnly value={me.username} hint={t('You sign in with it. It does not change: the records use it.')} />
+    <section aria-label={t('You')}>
+      <CardHeader title={t('You')} />
+      <form onSubmit={submit} className="grid gap-4 px-[18px] pb-4 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
+        <TextField label={t('Name')} required maxLength={200} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} />
+        <TextField label={t('Username')} readOnly value={me.username} hint={t('It does not change, the records use it.')} />
         <div className="sm:pt-[26px]">
           <Button type="submit" variant="primary" busy={change.isPending} disabled={!name.trim() || name.trim() === me.display_name}>
             {t('Save')}
@@ -60,25 +70,79 @@ function MyName({ me }: { me: Me }) {
           <ErrorState error={change.error} />
         </div>
       )}
+    </section>
+  );
+}
+
+function ThemeLine() {
+  const theme = useTheme();
+  return (
+    <SettingLine label={t('Theme')}>
+      <span className="inline-flex">
+      <Segmented
+        label={t('Theme')}
+        value={theme}
+        options={[
+          { value: 'dark', label: t('Dark') },
+          { value: 'light', label: t('Light') },
+        ]}
+        onChange={(name) => Theme.set(name)}
+      />
+      </span>
+    </SettingLine>
+  );
+}
+
+/** The roles in words: in the whole platform, in teams and in projects. */
+function MyRoles({ me }: { me: Me }) {
+  const teams = useTeams().data ?? [];
+  const projects = useProjects().data ?? [];
+  const facts = [
+    ...(me.is_admin ? [{ name: t('Everywhere'), value: t('platform admin') }] : []),
+    ...Object.entries(me.roles).map(([slug, role]) => ({ name: teams.find((team) => team.slug === slug)?.name ?? slug, value: t('{0} of the team', t(role)) })),
+    ...Object.entries(me.project_roles ?? {}).map(([slug, role]) => ({ name: projects.find((project) => project.slug === slug)?.name ?? slug, value: t(role) })),
+  ];
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader title={t('What you can do')} note={t('A team lead changes it.')} />
+      <div className="px-[18px] pb-[18px] text-[13px]">{facts.length ? <Facts facts={facts} /> : <span className="text-ink-muted">{t('You are in no team yet.')}</span>}</div>
+      <MySessions />
     </Card>
   );
 }
 
-function MyRoles({ me }: { me: Me }) {
-  const rows = [...Object.entries(me.roles), ...Object.entries(me.project_roles ?? {})];
+/** The browsers where the account is open; any other one can be signed out. */
+function MySessions() {
+  const sessions = useMySessions();
+  const end = useEndSession();
+  const toast = useToast();
   return (
-    <Card>
-      <CardHeader title={t('My roles')} note={t('A team lead changes them.')} />
-      <div className="flex flex-wrap gap-2.5 px-4 pb-4 text-sm">
-        {me.is_admin && <Tag>{t('platform admin')}</Tag>}
-        {rows.map(([place, role]) => (
-          <span key={place} className="inline-flex items-center gap-2">
-            <Mono>{place}</Mono> <Tag>{t(role)}</Tag>
-          </span>
-        ))}
-        {!me.is_admin && rows.length === 0 && <span className="text-ink-muted">{t('You are in no team yet.')}</span>}
-      </div>
-    </Card>
+    <section aria-label={t('Signed in on')} className="border-t border-line">
+      <CardHeader title={t('Signed in on')} />
+      {sessions.error ? (
+        <ErrorState error={sessions.error} />
+      ) : (
+        <ul className="text-[13px]">
+          {sessions.data?.map((session) => (
+            <li key={session.id} className="flex min-h-11 items-center gap-3 border-t border-line px-[18px] py-2">
+              <span className="min-w-0 flex-1 text-ink">{session.device || t('Unknown browser')}</span>
+              <span className="text-ink-muted">{session.here ? t('this browser') : formatAgo(session.created_at)}</span>
+              {!session.here && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  busy={end.isPending}
+                  aria-label={t('Sign out {0}', session.device || t('Unknown browser'))}
+                  onClick={() => end.mutate(session.id, { onSuccess: () => toast(t('Signed out.'), 'success'), onError: (error) => toast(error.message, 'error') })}
+                >
+                  {t('Sign out')}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -104,6 +168,21 @@ function linkState(link: PasswordLinkRecord): string {
 }
 
 function MyPassword() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <SettingLine label={t('Password')} hint={t('at least 12 characters')}>
+        <Button size="sm" onClick={() => setOpen(true)}>
+          <KeyRound aria-hidden className="size-3.5" /> {t('Change the password')}
+        </Button>
+      </SettingLine>
+      <PasswordLinks />
+      {open && <ChangePassword onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function ChangePassword({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const change = useChangeMyPassword();
   const [current, setCurrent] = useState('');
@@ -114,18 +193,16 @@ function MyPassword() {
       { current, password },
       {
         onSuccess: () => {
-          setCurrent('');
-          setPassword('');
           toast(t('Your password is changed. Your other devices are signed out.'), 'success');
+          onClose();
         },
       },
     );
   };
   return (
-    <Card>
-      <CardHeader title={t('My password')} />
-      <form onSubmit={submit} className="grid gap-4 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
-        <TextField label={t('Current password')} type="password" required autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} />
+    <Modal size="md" title={t('Change the password')} note={t('Your other devices are signed out.')} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <TextField label={t('Current password')} type="password" required autoFocus autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} />
         <TextField
           label={t('New password')}
           type="password"
@@ -136,18 +213,13 @@ function MyPassword() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-        <div className="sm:pt-[26px]">
+        {change.error && <ErrorState error={change.error} />}
+        <WindowFoot onCancel={onClose}>
           <Button type="submit" variant="primary" busy={change.isPending}>
-            {t('Change password')}
+            {t('Change the password')}
           </Button>
-        </div>
+        </WindowFoot>
       </form>
-      {change.error && (
-        <div className="px-4 pb-4">
-          <ErrorState error={change.error} />
-        </div>
-      )}
-      <PasswordLinks />
-    </Card>
+    </Modal>
   );
 }

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { Me } from '../api/types';
 import { AssetPage } from '../pages/AssetPage';
 import { DatasetsPage } from '../pages/DatasetsPage';
-import { EditRowsPage } from '../pages/EditRowsPage';
+import { EditRowsRoute } from '../pages/DataRoutes';
 import { NewAssetPage } from '../pages/NewAssetPage';
 import { ME, PROJECTS } from '../test/fixtures';
 import { FetchStub, renderRoutes } from '../test/render';
@@ -31,7 +31,7 @@ const routes = [
   { path: '/datasets', element: <DatasetsPage /> },
   { path: '/datasets/new', element: <NewAssetPage kind="dataset" /> },
   { path: '/datasets/:id', element: <AssetPage kind="dataset" /> },
-  { path: '/datasets/:id/edit', element: <EditRowsPage /> },
+  { path: '/datasets/:id/edit', element: <EditRowsRoute /> },
   { path: '/documents/new', element: <NewAssetPage kind="corpus" /> },
   { path: '/documents/:id', element: <p>the document</p> },
   { path: '/agents/:project/:agent', element: <p>the agent page</p> },
@@ -68,7 +68,7 @@ describe('datasets', () => {
     renderRoutes(routes, '/datasets/3/edit?v=1');
     await userEvent.click(await screen.findByRole('button', { name: 'Remove row 2' }));
     await userEvent.type(screen.getByLabelText('What changed and why'), 'a wrong row');
-    await userEvent.click(screen.getByRole('button', { name: 'Save version 2' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save as version 2' }));
     await vi.waitFor(async () => expect(await body(fetch, 'POST')).toEqual({ rows: [ROWS[0]], note: 'a wrong row', known_version: 1 }));
   });
 
@@ -76,7 +76,8 @@ describe('datasets', () => {
     stub(ME).install();
     renderRoutes(routes, '/datasets/3');
     expect(await screen.findByText('Refund after 10 days?')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Edit/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Edit row/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add a row' })).not.toBeInTheDocument();
   });
 });
 

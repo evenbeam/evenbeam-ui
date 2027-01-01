@@ -30,11 +30,6 @@ export function StageBadge({ stage }: { stage: Stage }) {
   return <span className={cn('rounded-md px-2 py-0.5 text-[11px] font-semibold', STAGES[stage])}>{t(stage)}</span>;
 }
 
-/** A plain tag on a well (canvas: kind, role, trigger). */
-export function Tag({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <span className={cn('rounded-md bg-well px-2 py-0.5 text-[11px] text-ink-muted', className)}>{children}</span>;
-}
-
 /** A coloured dot with a short text (canvas: lab state, provider state, egress). */
 export function StatusDot({ tone, children }: { tone: 'up' | 'warn' | 'off' | 'down'; children: React.ReactNode }) {
   const colour = { up: 'bg-[#22c55e]', warn: 'bg-primary-500', off: 'bg-ink-muted', down: 'bg-fail-bar' }[tone];

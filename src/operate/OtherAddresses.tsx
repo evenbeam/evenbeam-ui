@@ -1,5 +1,5 @@
 import { useDecideHost, useOutbound } from '../api/platform';
-import { Button, Card, CardHeader, ErrorState, StateChip, Table, Td, useToast, type StateTone } from '../components/ui';
+import { Button, Card, CardHeader, ErrorState, StateChip, Table, Td, Th, useToast, type StateTone } from '../components/ui';
 import { t } from '../i18n';
 import { formatAgo } from '../lib/format';
 
@@ -24,14 +24,23 @@ export function OtherAddresses() {
         <p className="border-t border-line px-[18px] py-3 text-[13px] text-ink-muted">{t('No check and no message uses an address yet.')}</p>
       ) : (
         <Table>
+          <thead>
+            <tr>
+              <Th>{t('Address')}</Th>
+              <Th>{t('For')}</Th>
+              <Th>{t('Asked by')}</Th>
+              <Th>{t('State')}</Th>
+              <Th>
+                <span className="sr-only">{t('Actions')}</span>
+              </Th>
+            </tr>
+          </thead>
           <tbody>
             {hosts.data.map((item) => (
               <tr key={item.host}>
                 <Td className="font-mono text-xs break-all text-strong">{item.host}</Td>
-                <Td className="text-xs text-ink-muted">
-                  {item.purpose}
-                  <span className="block">{[item.asked_by, formatAgo(item.asked_at)].filter(Boolean).join(' · ')}</span>
-                </Td>
+                <Td>{item.purpose}</Td>
+                <Td className="text-ink-muted">{[item.asked_by, formatAgo(item.asked_at)].filter(Boolean).join(', ')}</Td>
                 <Td>
                   <StateChip tone={STATES[item.state].tone}>{STATES[item.state].word}</StateChip>
                 </Td>

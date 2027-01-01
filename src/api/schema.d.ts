@@ -751,7 +751,8 @@ export interface paths {
          * @description Upload a JSONL dataset or a PDF/DOCX/TXT corpus as version 1 into
          *     ``?project=`` (default: the user's personal project). With ``suite``,
          *     every row must have the fields of that suite. ``fields`` names them
-         *     directly, for the questions of one agent.
+         *     directly, for the questions of one agent. ``rules`` is JSON of
+         *     FieldRules: every row must fit. ``repairs`` is JSON of RowRepairs.
          */
         post: operations["create_api_v1_assets_post"];
         delete?: never;
@@ -772,7 +773,8 @@ export interface paths {
         /**
          * Check
          * @description The checks of an upload without the upload: the first rows or the
-         *     first text, or what is wrong. Nothing is stored.
+         *     first text, or what is wrong. ``rules`` is JSON of FieldRules to try
+         *     on the rows. Nothing is stored.
          */
         post: operations["check_api_v1_assets_check_post"];
         delete?: never;
@@ -1641,6 +1643,46 @@ export interface paths {
          */
         post: operations["links_seen_api_v1_me_password_links_seen_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sessions
+         * @description The browsers where you are signed in, this one first.
+         */
+        get: operations["sessions_api_v1_me_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End Session
+         * @description Sign one of your browsers out.
+         */
+        delete: operations["end_session_api_v1_me_sessions__session_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3601,6 +3643,11 @@ export interface components {
             kind: components["schemas"]["ArchiveKind"];
             /** Project */
             project?: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
         };
         /**
          * ArchiveKind
@@ -3611,6 +3658,8 @@ export interface components {
         ArchivedThing: {
             /** Archived At */
             archived_at: string | null;
+            /** Archived By */
+            archived_by?: string | null;
             /** Deleted On */
             deleted_on?: string | null;
             /** Key */
@@ -3620,6 +3669,11 @@ export interface components {
             name: string;
             /** Project */
             project: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
         };
         /** AssetDetail */
         AssetDetail: {
@@ -3745,6 +3799,12 @@ export interface components {
             /** Used By */
             used_by?: string[];
         };
+        /**
+         * AuditArea
+         * @description The groups of the log that a person looks for.
+         * @enum {string}
+         */
+        AuditArea: "releases" | "gates" | "access" | "providers";
         /** AuditEntry */
         AuditEntry: {
             /** Action */
@@ -3786,6 +3846,8 @@ export interface components {
             /** File */
             file: string;
             kind: components["schemas"]["AssetKind"];
+            /** Rules */
+            rules?: string | null;
             /** Suite */
             suite?: string | null;
         };
@@ -3803,6 +3865,10 @@ export interface components {
             kind: components["schemas"]["AssetKind"];
             /** Name */
             name: string;
+            /** Repairs */
+            repairs?: string | null;
+            /** Rules */
+            rules?: string | null;
             /** Suite */
             suite?: string | null;
         };
@@ -3982,6 +4048,19 @@ export interface components {
             suites: string[];
         };
         /**
+         * DayTokens
+         * @description The tokens of all people on one day (UTC).
+         */
+        DayTokens: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Tokens */
+            tokens: number;
+        };
+        /**
          * Decision
          * @description The latest stage change of a version, from the audit log.
          */
@@ -4037,6 +4116,11 @@ export interface components {
         DocumentPieces: {
             /** Pieces */
             pieces: string[];
+            /**
+             * Scores
+             * @default []
+             */
+            scores: number[];
         };
         /**
          * DocumentText
@@ -4224,6 +4308,7 @@ export interface components {
              * @default []
              */
             fields: string[];
+            report?: components["schemas"]["DatasetFields"] | null;
             /** Rows */
             rows?: number | null;
             /**
@@ -4235,6 +4320,11 @@ export interface components {
             }[];
             /** Text */
             text?: string | null;
+            /**
+             * Wrong Rows
+             * @default []
+             */
+            wrong_rows: components["schemas"]["NumberedRow"][];
         };
         /** FleetEntry */
         FleetEntry: {
@@ -4589,6 +4679,11 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string | null;
+            /**
+             * Datasets
+             * @default []
+             */
+            datasets: string[];
             /** Filename */
             filename: string;
             format: components["schemas"]["TraceFormat"];
@@ -4629,6 +4724,11 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string | null;
+            /**
+             * Datasets
+             * @default []
+             */
+            datasets: string[];
             /** Duplicates */
             duplicates: number;
             /** Filename */
@@ -4656,6 +4756,11 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string | null;
+            /**
+             * Datasets
+             * @default []
+             */
+            datasets: string[];
             /** Filename */
             filename: string;
             format: components["schemas"]["TraceFormat"];
@@ -5665,6 +5770,18 @@ export interface components {
          */
         NoteTarget: "agent" | "version" | "gate" | "dataset_version" | "suite";
         /**
+         * NumberedRow
+         * @description One row of a file with its number, from 1.
+         */
+        NumberedRow: {
+            /** Fields */
+            fields: {
+                [key: string]: unknown;
+            };
+            /** Row */
+            row: number;
+        };
+        /**
          * ObservabilityReport
          * @description Platform admins and auditors read the whole platform. Another user
          *     reads the use of the projects that they can open, and nothing of others.
@@ -5741,6 +5858,23 @@ export interface components {
             this_computer: boolean;
             /** Url */
             url: string;
+        };
+        /**
+         * OpenSession
+         * @description A browser where the user is signed in.
+         */
+        OpenSession: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Device */
+            device: string;
+            /** Here */
+            here: boolean;
+            /** Id */
+            id: string;
         };
         /** OperationChange */
         OperationChange: {
@@ -6053,6 +6187,11 @@ export interface components {
          * @description Everybody's daily tokens (platform admin).
          */
         PersonLimits: {
+            /**
+             * Days
+             * @default []
+             */
+            days: components["schemas"]["DayTokens"][];
             /** People */
             people: components["schemas"]["PersonLimit"][];
             /** Tokens Per Day */
@@ -6925,6 +7064,24 @@ export interface components {
             /** Waiting */
             waiting: number;
         };
+        /**
+         * RunFigure
+         * @description The first rate that the gate node of a run checked.
+         */
+        RunFigure: {
+            /** Lower */
+            lower: number;
+            /** Name */
+            name: string;
+            /** Proportion */
+            proportion: number;
+            /** Threshold */
+            threshold?: number | null;
+            /** Upper */
+            upper: number;
+            /** Verdict */
+            verdict: string;
+        };
         /** RunRecord */
         RunRecord: {
             /** Answered */
@@ -6941,6 +7098,7 @@ export interface components {
             created_at: string;
             /** Error */
             error: string | null;
+            figure?: components["schemas"]["RunFigure"] | null;
             /** Finished At */
             finished_at: string | null;
             /** Gate Id */
@@ -6953,8 +7111,12 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+            /** Problem */
+            problem?: string | null;
             /** Project */
             project?: string | null;
+            /** Started By */
+            started_by?: string | null;
             /** Started From */
             started_from?: string | null;
             status: components["schemas"]["RunStatus"];
@@ -7000,14 +7162,19 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            figure?: components["schemas"]["RunFigure"] | null;
             /** Finished At */
             finished_at: string | null;
             /** Gate Id */
             gate_id?: number | null;
             /** Id */
             id: string;
+            /** Problem */
+            problem?: string | null;
             /** Project */
             project?: string | null;
+            /** Started By */
+            started_by?: string | null;
             /** Started From */
             started_from?: string | null;
             status: components["schemas"]["RunStatus"];
@@ -7652,6 +7819,8 @@ export interface components {
              * @default false
              */
             is_auditor: boolean;
+            /** Last Seen At */
+            last_seen_at?: string | null;
             /**
              * Two Step
              * @default false
@@ -10163,6 +10332,8 @@ export interface operations {
                 actor?: string | null;
                 since?: string | null;
                 until?: string | null;
+                area?: components["schemas"]["AuditArea"] | null;
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -11203,6 +11374,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    sessions_api_v1_me_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenSession"][];
+                };
+            };
+        };
+    };
+    end_session_api_v1_me_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -12881,6 +13101,7 @@ export interface operations {
                 offset?: number;
                 workflow_id?: number | null;
                 project?: string | null;
+                status?: components["schemas"]["RunStatus"] | null;
             };
             header?: never;
             path?: never;

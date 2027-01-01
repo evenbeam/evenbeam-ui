@@ -6,6 +6,13 @@ export function formatDate(value: string): string {
   return DATE.format(new Date(value));
 }
 
+const DAY = new Intl.DateTimeFormat(I18n.language, { day: 'numeric', month: 'short' });
+
+/** A day without the year: "23 Dec". */
+export function formatDay(value: string): string {
+  return DAY.format(new Date(value));
+}
+
 /** A proportion (0..1) as a percent, e.g. 0.975 -> "97.5%". */
 export function formatPercent(value: number, digits = 1): string {
   return `${(value * 100).toFixed(digits)}%`;
@@ -24,7 +31,7 @@ export function formatSeconds(seconds: number): string {
 
 const RELATIVE = new Intl.RelativeTimeFormat(I18n.language, { numeric: 'auto' });
 
-/** "5 minutes ago", "yesterday"; dates older than a week in full. */
+/** "5 minutes ago", "yesterday"; older ones as a day, and with the year after some months. */
 export function formatAgo(value: string, now = Date.now()): string {
   const seconds = (new Date(value).getTime() - now) / 1000;
   // [below this many seconds, unit, seconds per unit]
@@ -37,7 +44,7 @@ export function formatAgo(value: string, now = Date.now()): string {
   for (const [limit, unit, size] of steps) {
     if (Math.abs(seconds) < limit) return RELATIVE.format(Math.round(seconds / size), unit);
   }
-  return formatDate(value);
+  return Math.abs(seconds) < 300 * 86400 ? formatDay(value) : formatDate(value);
 }
 
 /** A gate record names its suite as "name@version"; pages link by name. */

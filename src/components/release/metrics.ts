@@ -3,24 +3,25 @@ import { t } from '../../i18n';
 
 /** Display names of the rates and checks that suites produce. */
 const LABELS: Record<string, string> = {
-  json_valid: t('JSON validity'),
-  schema_valid: t('Schema compliance'),
-  enum_valid: t('Enum compliance'),
-  match: t('Task accuracy'),
-  determinism: t('Determinism'),
-  security_recall: t('Security recall'),
-  finding_precision: t('Finding precision'),
+  json_valid: t('Valid JSON'),
+  schema_valid: t('All fields there'),
+  enum_valid: t('Values of the list'),
+  match: t('Accuracy'),
+  determinism: t('Same answer twice'),
+  security_recall: t('Problems found'),
+  finding_precision: t('Findings that are true'),
   faithfulness: t('Faithfulness'),
   judge: t('Judge says good'),
   service: t('Own service says good'),
-  latency_p95: t('Latency p95'),
-  latency: t('Latency'),
+  latency_p95: t('Speed'),
+  latency: t('Speed'),
+  tokens: t('Tokens'),
   vs_first_live: t('Not worse than the first live version'),
-  vs_baseline: t('Non-inferiority vs baseline'),
+  vs_baseline: t('Against live'),
 };
 
 export function metricLabel(name: string): string {
-  if (name.startsWith('vs_baseline:')) return t('{0} vs baseline', metricLabel(name.slice('vs_baseline:'.length)));
+  if (name.startsWith('vs_baseline:')) return name === 'vs_baseline:match' ? t('Against live') : t('{0} against live', metricLabel(name.slice('vs_baseline:'.length)));
   return LABELS[name] ?? name.replaceAll('_', ' ');
 }
 
@@ -44,11 +45,11 @@ export function checkRule(check: CheckSummary): string {
   if (check.threshold === null || check.threshold === undefined) return '';
   switch (check.kind) {
     case 'rate':
-      return t('95% lower bound ≥ {0}%', (check.threshold * 100).toFixed(0));
+      return t('sure of at least {0}%', (check.threshold * 100).toFixed(0));
     case 'latency':
-      return `p95 ≤ ${check.threshold} s`;
+      return t('p95 at most {0} s', check.threshold);
     case 'paired':
-      return t('at most {0} points worse (one-sided lower bound)', Math.abs(check.threshold * 100).toFixed(0));
+      return t('at most {0} points worse', Math.abs(check.threshold * 100).toFixed(0));
     default:
       return t('threshold {0}', check.threshold);
   }
@@ -57,11 +58,9 @@ export function checkRule(check: CheckSummary): string {
 /** A threshold of a suite file in words, e.g. {min_ci_lower: 0.7}. */
 export function thresholdRule(threshold: Record<string, unknown>): string {
   const parts: string[] = [];
-  if (typeof threshold.min_ci_lower === 'number') parts.push(t('95% lower bound ≥ {0}%', (threshold.min_ci_lower * 100).toFixed(0)));
-  if (typeof threshold.p95_max_s === 'number') parts.push(`p95 ≤ ${threshold.p95_max_s} s`);
-  if (typeof threshold.margin === 'number') {
-    const alpha = typeof threshold.alpha === 'number' ? threshold.alpha : 0.025;
-    parts.push(t('at most {0} points worse than the baseline at α = {1}', (threshold.margin * 100).toFixed(0), alpha));
-  } else if (typeof threshold.alpha === 'number') parts.push(t('not worse at α = {0}', threshold.alpha));
+  if (typeof threshold.min_ci_lower === 'number') parts.push(t('sure of {0}%', (threshold.min_ci_lower * 100).toFixed(0)));
+  if (typeof threshold.p95_max_s === 'number') parts.push(t('p95 at most {0} s', threshold.p95_max_s));
+  if (typeof threshold.margin === 'number') parts.push(t('at most {0} points', (threshold.margin * 100).toFixed(0)));
+  else if (typeof threshold.alpha === 'number') parts.push(t('not worse'));
   return parts.join(' · ') || JSON.stringify(threshold);
 }

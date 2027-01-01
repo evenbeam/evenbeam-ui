@@ -18,7 +18,14 @@ export function nodeValue(type: string, config: Record<string, unknown>): string
       return Number(config.reruns ?? 1) > 1 ? t('asks {0} times', text(config.reruns)) : t('asks once');
     case 'gate': {
       const rates = Object.entries((config.rates as Record<string, number> | undefined) ?? {});
-      return rates.length ? rates.map(([name, limit]) => `${name} ≥ ${limit}`).join(', ') : t('no limit yet');
+      const limits = [...rates.map(([, limit]) => `${Math.round(limit * 100)}%`), ...(config.p95_max_s ? [`${text(config.p95_max_s)} s`] : [])];
+      return limits.length ? limits.join(', ') : t('no limit yet');
+    }
+    case 'match_scorer': {
+      const scorer = config.scorer as { name?: string; labels?: string[]; field?: string } | undefined;
+      if (scorer?.name === 'label_set') return t('words: {0}', (scorer.labels ?? []).join(', '));
+      if (scorer?.name === 'json_field') return t('field {0}', text(scorer.field));
+      return scorer?.name === 'exact' ? t('the same text') : scorer?.name === 'regex' ? t('a pattern') : t('the right words');
     }
     default:
       return text(config.model ?? config.name);

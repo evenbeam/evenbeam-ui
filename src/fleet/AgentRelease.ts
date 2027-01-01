@@ -3,10 +3,10 @@ import { formatAgo } from '../lib/format';
 import type { CheckSummary, FleetEntry, GateSummary, RateSummary } from '../api/types';
 
 const RATE_NAMES: [name: string, label: string][] = [
-  ['match', 'Match rate'],
-  ['schema_valid', 'Schema compliance'],
-  ['json_valid', 'JSON valid'],
-  ['security_recall', 'Security recall'],
+  ['match', 'Accuracy'],
+  ['schema_valid', 'All fields there'],
+  ['json_valid', 'Valid JSON'],
+  ['security_recall', 'Problems found'],
 ];
 
 export interface HeadlineRate {

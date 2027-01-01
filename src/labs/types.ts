@@ -51,6 +51,21 @@ export interface PromptRun {
   model: string;
 }
 
+/** One question of a score, with the answer of the prompt. */
+export interface PromptAnswer {
+  question: string;
+  response: string;
+  faithfulness: number;
+  hallucinates: boolean;
+}
+
+export interface PromptScore {
+  avg_faithfulness: number;
+  latency_p95_seconds: number;
+  /** Not there in the answer of an older lab. */
+  answers?: PromptAnswer[];
+}
+
 export interface LeaderboardRow {
   prompt_version: string;
   model: string;

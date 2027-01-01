@@ -36,13 +36,13 @@ describe('RunStory', () => {
   it('tells which check failed and shows its wrong answers', () => {
     const story = new RunStory(failed);
     expect(story.verdict).toBe('FAIL');
-    expect(story.reason()).toBe('1 of 2 checks did not pass: Task accuracy.');
+    expect(story.reason()).toBe('1 of 2 checks did not pass: Accuracy.');
     expect(story.wrong()).toEqual([{ check: 'match', node: 'match', rows: [{ id: 'b', asked: 'Day 20?', expected: 'no', got: 'yes' }] }]);
     expect(story.summary()?.latency?.p95).toBe(2);
   });
 
   it('tells how many answers the gate asks for', () => {
-    expect(new RunStory(run([MATCH, GATE('NOT_ENOUGH_DATA', [check('match', 'NOT_ENOUGH_DATA')])])).reason()).toBe('Task accuracy has 4 answers, the gate asks for 30.');
+    expect(new RunStory(run([MATCH, GATE('NOT_ENOUGH_DATA', [check('match', 'NOT_ENOUGH_DATA')])])).reason()).toBe('Accuracy has 4 answers, the gate asks for 30.');
   });
 
   it('names the node that broke', () => {
@@ -78,6 +78,6 @@ describe('nodeResult', () => {
   it('shows the rate that stopped the gate when a node has several', () => {
     const schema = node('schema', 'schema_check', { json_valid: rate('json_valid', 4), schema_valid: rate('schema_valid', 4), enum_valid: rate('enum_valid', 1) });
     const runs = [schema, GATE('FAIL', [check('json_valid', 'PASS'), check('schema_valid', 'PASS'), check('enum_valid', 'FAIL')])];
-    expect(nodeResult(schema, runs)).toMatchObject({ text: '0.25 [0.13, 0.95]', tone: 'bad' });
+    expect(nodeResult(schema, runs)).toMatchObject({ text: '25%, sure of 13%', tone: 'bad' });
   });
 });

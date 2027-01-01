@@ -4,9 +4,10 @@ import type { FlowDraft } from './FlowDraft';
 import { Play } from 'lucide-react';
 import type { FormEvent } from 'react';
 import type { FlowAnswer, StepResult } from '../api/types';
-import { Button, Card, CardHeader, ErrorState, LongWait, TextField } from '../components/ui';
+import { Button, Card, CardHeader, ErrorState, LongWait, TextAreaField } from '../components/ui';
 import { t } from '../i18n';
 import { formatSeconds } from '../lib/format';
+import { cn } from '../lib/utils';
 
 interface FlowTryProps {
   project: string;
@@ -36,7 +37,7 @@ export function FlowTry({ project, flow, inputs, fields, onField, onTry, busy, b
       <CardHeader title={t('What each step gave')} note={answer && [t('total {0}', formatSeconds(answer.latency_s)), answer.load_s && t('+ {0} model load', formatSeconds(answer.load_s))].filter(Boolean).join(' · ')} />
       <form onSubmit={submit} className="flex flex-col gap-3 border-t border-line p-[18px]">
         {inputs.map((name) => (
-          <TextField key={name} label={name} value={fields[name] ?? ''} onChange={(event) => onField(name, event.target.value)} />
+          <TextAreaField key={name} label={name} rows={2} className="min-h-14 font-sans text-sm" value={fields[name] ?? ''} onChange={(event) => onField(name, event.target.value)} />
         ))}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" variant="primary" busy={busy} disabled={blocked || empty}>
@@ -61,7 +62,24 @@ export function FlowTry({ project, flow, inputs, fields, onField, onTry, busy, b
           ))}
         </dl>
       )}
+      {answer && answer.steps.length > 0 && <Share steps={answer.steps} />}
     </Card>
+  );
+}
+
+/** Which step took the time. */
+function Share({ steps }: { steps: StepResult[] }) {
+  const total = steps.reduce((sum, step) => sum + step.latency_s, 0);
+  const slowest = steps.reduce((most, step) => (step.latency_s > most.latency_s ? step : most));
+  return (
+    <div className="flex flex-col gap-2 border-t border-line px-[18px] py-3.5">
+      <span aria-hidden className="eb-art-play flex h-2 gap-1">
+        {steps.map((step) => (
+          <span key={step.name} className={cn('eb-art-grow h-2 min-w-1 rounded', step.kind === 'search' ? 'bg-primary-500' : 'bg-[#a78bfa]')} style={{ flex: step.latency_s / Math.max(total, 0.001) }} />
+        ))}
+      </span>
+      <span className="text-xs text-ink-muted">{steps.length === 1 ? t('{0} in all', formatSeconds(total)) : t('{0} in all, {1} takes most of it', formatSeconds(total), slowest.name)}</span>
+    </div>
   );
 }
 

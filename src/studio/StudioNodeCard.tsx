@@ -3,6 +3,7 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { cn } from '../lib/utils';
 import { portColor, type StudioNode } from './model';
 import { NODE_WIDTH, nodeHeight, portTop } from './nodeSize';
+import { NodeNames } from './NodeNames';
 import { nodeTag } from './nodeTag';
 import { nodeValue } from './nodeValue';
 import { NodePicture } from './NodePicture';
@@ -25,9 +26,10 @@ export function StudioNodeCard({ data, selected }: NodeProps<StudioNode>) {
   return (
     <div
       className={cn(
-        'eb-art-host relative rounded-xl border bg-pop text-left shadow-[0_6px_16px_rgba(2,6,23,.3)] transition-colors',
-        (selected || status === 'running') && 'eb-art-play',
-        issues.length ? 'border-fail-bar' : selected || status === 'running' ? 'border-primary-500' : 'border-line-strong',
+        'eb-loop-host eb-art-play relative rounded-xl border bg-pop text-left shadow-[0_6px_16px_rgba(2,6,23,.3)] transition-[border-color,translate] hover:-translate-y-[3px]',
+        status === 'running' && 'eb-loop eb-stage',
+        spec.type === 'gate' && result?.tone === 'good' && 'eb-won',
+        issues.length ? 'border-fail-bar' : selected || status === 'running' ? 'border-primary-500' : 'border-[var(--eb-node-line)]',
       )}
       style={{ width: NODE_WIDTH, height: nodeHeight(spec) }}
     >
@@ -79,8 +81,8 @@ function PortHandle({ kind, name, type, index }: { kind: 'source' | 'target'; na
         style={{ top: portTop(index), background: portColor(type), width: 12, height: 12, border: '2px solid var(--eb-pop)' }}
         title={`${name}: ${type}`}
       />
-      <span className={cn('pointer-events-none absolute max-w-[78px] truncate font-mono text-[11px] leading-4 text-ink-soft', left ? 'left-3.5' : 'right-3.5')} style={{ top: portTop(index) - 8 }}>
-        {name}
+      <span className={cn('pointer-events-none absolute max-w-[92px] truncate font-mono text-[11px] leading-4 text-ink-soft', left ? 'left-3.5' : 'right-3.5')} style={{ top: portTop(index) - 8 }}>
+        {NodeNames.port(name)}
       </span>
     </>
   );

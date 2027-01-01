@@ -1,7 +1,7 @@
 import { OwnQuestions } from '../agent/OwnQuestions';
 import { DoorClosed, DoorOpen } from 'lucide-react';
 import { useState } from 'react';
-import { Button, Card, IntervalTrack, Segmented, VerdictBadge } from '../components/ui';
+import { Button, Card, IntervalLine, IntervalTrack, Segmented, VerdictBadge } from '../components/ui';
 import { t } from '../i18n';
 import { cn } from '../lib/utils';
 import { nodeSay } from '../studio/nodeArt';
@@ -113,5 +113,55 @@ export function NodesDemo() {
         </li>
       ))}
     </ol>
+  );
+}
+
+const STEPS: [name: string, text: string][] = [
+  [t('Questions'), t('with known answers')],
+  [t('Answers'), t('of your version')],
+  [t('Checks'), t('right, stable, fast')],
+  [t('Verdict'), t('PASS or FAIL')],
+];
+
+/** The work of Evenbeam in four steps, then why a few good answers are not enough. */
+export function WhatDemo() {
+  return (
+    <div className="flex flex-col gap-3.5">
+      <Card className="flex flex-col gap-5 p-[22px]">
+        <h2 className="text-[17px] font-semibold text-strong">{t('Is this version of your agent good enough for real users?')}</h2>
+        <ol className="grid gap-4 sm:grid-cols-4">
+          {STEPS.map(([name, text], index) => (
+            <li key={name} className="eb-enter flex items-start gap-3" style={{ animationDelay: `${index * 0.15}s` }}>
+              <span aria-hidden className={cn('grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold', index === STEPS.length - 1 ? 'bg-pass-bar text-black' : 'bg-chip text-chip-ink')}>
+                {index === STEPS.length - 1 ? '✓' : index + 1}
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-sm font-semibold text-strong">{name}</span>
+                <span className="text-xs text-ink-muted">{text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </Card>
+      <Card className="flex flex-col gap-3 p-[22px]">
+        <h2 className="text-base font-semibold text-strong">{t('Why not just try it by hand?')}</h2>
+        <Luck right={5} rows={5} says={t('can be luck')} />
+        <Luck right={72} rows={75} says={t('is proof')} />
+        <p className="text-[13px] text-ink-soft">{t('The green part is where the real rate can be. More questions make it shorter. It must start over the red limit.')}</p>
+      </Card>
+    </div>
+  );
+}
+
+const SHOWN_LIMIT = 0.7;
+
+function Luck({ right, rows, says }: { right: number; rows: number; says: string }) {
+  const band = Wilson.interval(right, rows);
+  return (
+    <div className="grid grid-cols-[110px_1fr_90px] items-center gap-3 text-[13px]">
+      <span className="text-strong">{t('{0} of {1} right', right, rows)}</span>
+      <IntervalLine lower={band.lower} upper={band.upper} point={right / rows} threshold={SHOWN_LIMIT} min={0.4} tone={band.lower >= SHOWN_LIMIT ? 'pass' : 'fail'} label={t('interval {0} to {1}', band.lower.toFixed(2), band.upper.toFixed(2))} />
+      <span className="text-ink-muted">{says}</span>
+    </div>
   );
 }

@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { OwnQuestions } from '../agent/OwnQuestions';
 import { useAddAssetFile, useAgents, useAsset, useCreateAsset, useGateSettings, useSaveGateSettings } from '../api/queries';
-import type { AssetKind, FileCheck } from '../api/types';
+import type { AssetKind, FieldRule, FileCheck } from '../api/types';
 import { useAccess } from '../auth/session';
 import { ErrorState, FileField, SelectField, Spinner, StepForm, TextAreaField, TextField, useToast, type FormStep } from '../components/ui';
 import { useCheckFile } from '../data/api';
+import { CheckFields } from '../data/CheckFields';
 import { DataPath } from '../data/DataPath';
 import { DataShell } from '../data/DataShell';
+import { FileRepairs } from '../data/FileRepairs';
 import { RowsTable } from '../data/RowsTable';
 import { t } from '../i18n';
 import { useSelectedProject, useWriteProject } from '../projects/ProjectContext';
@@ -22,10 +24,11 @@ export function NewAssetPage({ kind }: { kind: AssetKind }) {
   const detail = useAsset(id ? Number(id) : null);
   const asset = detail.data;
   const dataset = kind === 'dataset';
-  const back = asset ? { to: DataPath.asset(kind, asset.id), label: asset.name } : { to: DataPath.list(kind), label: dataset ? t('Datasets') : t('Documents') };
+  const list = { to: DataPath.list(kind), label: dataset ? t('Datasets') : t('Documents') };
+  const back = asset ? [list, { to: DataPath.asset(kind, asset.id), label: asset.name }] : [list];
   return (
-    <DataShell title={asset ? t('New version of {0}', asset.name) : dataset ? t('New dataset') : t('New document')} back={back} actions={<WritesTo />}>
-      {detail.error ? <ErrorState error={detail.error} /> : id && !asset ? <Spinner /> : <AssetSteps kind={kind} version={asset && { id: asset.id, name: asset.name, next: (asset.latest?.number ?? 0) + 1 }} back={back.to} />}
+    <DataShell title={asset ? t('New version of {0}', asset.name) : dataset ? t('New dataset') : t('New document')} back={back} here={asset ? t('Version {0}', (asset.latest?.number ?? 0) + 1) : t('New')} actions={<WritesTo />}>
+      {detail.error ? <ErrorState error={detail.error} /> : id && !asset ? <Spinner /> : <AssetSteps kind={kind} version={asset && { id: asset.id, name: asset.name, next: (asset.latest?.number ?? 0) + 1 }} back={back.at(-1)!.to} />}
     </DataShell>
   );
 }
@@ -61,14 +64,31 @@ function AssetSteps({ kind, version, back }: AssetStepsProps) {
   const create = useCreateAsset();
   const add = useAddAssetFile();
   const use = useSaveGateSettings(project, agent);
-  const read = check.data;
+  const [read, setRead] = useState<FileCheck>();
+  // What the user said about the columns; null: as the server found them.
+  const [ownRules, setOwnRules] = useState<FieldRule[] | null>(null);
+  const [repairs, setRepairs] = useState(() => new FileRepairs());
+  const rules = ownRules ?? read?.report?.fields.map((field) => field.rule) ?? [];
+  const withFields = dataset && !version && Boolean(read?.report);
+  const recheck = (next: FieldRule[]) => {
+    setOwnRules(next);
+    check.mutate({ kind, file: file!, fields: fixed ? needs : [], rules: next }, { onSuccess: setRead });
+  };
   const missing = needs.filter((field) => read && !read.fields?.includes(field));
 
   const next = () => {
     if (at !== 0) return setAt(at + 1);
     // The name of the file is a good first name.
     if (!name && file) setName(AssetName.of(file.name));
-    check.mutate({ kind, file: file!, fields: fixed ? needs : [] }, { onSuccess: () => setAt(1) });
+    setOwnRules(null);
+    setRepairs(new FileRepairs());
+    check.mutate({ kind, file: file!, fields: fixed ? needs : [] }, {
+        onSuccess: (answer) => {
+          setRead(answer);
+          setAt(1);
+        },
+      },
+    );
   };
   const finish = async () => {
     try {
@@ -78,7 +98,7 @@ function AssetSteps({ kind, version, back }: AssetStepsProps) {
         void navigate(DataPath.asset(kind, version.id, saved.number));
         return;
       }
-      const asset = await create.mutateAsync({ kind, name, description, file: file!, fields: agent ? needs : [] });
+      const asset = await create.mutateAsync({ kind, name, description, file: file!, fields: agent ? needs : [], ...(withFields && { rules, repairs: repairs.toSend(rules) }) });
       if (dataset && agent && settings.data) {
         await use.mutateAsync({ ...settings.data.settings, dataset: asset.name, dataset_version_id: null });
         toast(t('The gates of {0} ask {1} now.', agent, asset.name), 'success');
@@ -105,6 +125,7 @@ function AssetSteps({ kind, version, back }: AssetStepsProps) {
             file={file}
             onFile={(chosenFile) => {
               setFile(chosenFile);
+              setRead(undefined);
               check.reset();
             }}
             hint={dataset ? t('CSV with the field names in the first line, or JSONL. UTF-8, at most 10 MB.') : t('PDF, Word (.docx) or plain text, at most 10 MB.')}
@@ -114,10 +135,10 @@ function AssetSteps({ kind, version, back }: AssetStepsProps) {
       ),
     },
     {
-      title: dataset ? t('Check the rows') : t('Check the text'),
-      why: dataset ? t('This is how we read your file. Go back if a column looks wrong.') : t('This is the text that the agent will search.'),
-      ready: read !== undefined,
-      content: read && (dataset ? <ReadRows read={read} /> : <ReadText read={read} />),
+      title: withFields || (dataset && !version && !read) ? t('Check the fields') : dataset ? t('Check the rows') : t('Check the text'),
+      why: withFields ? t('{0}, {1} rows. We found the kinds, change what is wrong.', file?.name ?? '', read?.rows ?? 0) : dataset ? t('This is how we read your file. Go back if a column looks wrong.') : t('This is the text that the agent will search.'),
+      ready: read !== undefined && !check.isPending && (!withFields || repairs.complete(read, rules)),
+      content: read && (withFields ? <CheckFields read={read} rules={rules} repairs={repairs} busy={check.isPending} onRules={recheck} onRepairs={setRepairs} /> : dataset ? <ReadRows read={read} /> : <ReadText read={read} />),
     },
     version
       ? {
@@ -168,7 +189,7 @@ function AssetSteps({ kind, version, back }: AssetStepsProps) {
       finish={version ? t('Save version {0}', version.next) : dataset ? t('Create dataset') : t('Create document')}
       onFinish={() => void finish()}
       busy={check.isPending || create.isPending || add.isPending || use.isPending}
-      error={at === 0 ? (check.error ?? settings.error) : (create.error ?? add.error ?? use.error)}
+      error={at <= 1 ? (check.error ?? settings.error) : (create.error ?? add.error ?? use.error)}
     />
   );
 }

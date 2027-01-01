@@ -3,12 +3,13 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useState, type FormEvent } from 'react';
 import { useStartTwoStep, useTurnTwoStepOff, useTurnTwoStepOn } from '../api/accounts';
 import type { Me } from '../api/types';
-import { Button, Card, CardHeader, ErrorState, Modal, Mono, StateChip, TextField, useToast } from '../components/ui';
+import { Button, ErrorState, Modal, Mono, StateChip, TextField, useToast } from '../components/ui';
 import { t } from '../i18n';
+import { SettingLine } from '../operate/SettingLine';
 import { ME_KEY } from './session';
 
 /** The own two-step sign-in: the password, then a code of the phone. */
-export function TwoStepCard({ me }: { me: Me }) {
+export function TwoStepLine({ me }: { me: Me }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const close = () => {
@@ -16,16 +17,17 @@ export function TwoStepCard({ me }: { me: Me }) {
     void queryClient.invalidateQueries({ queryKey: ME_KEY });
   };
   return (
-    <Card>
-      <CardHeader title={t('Two-step sign-in')} actions={<StateChip tone={me.two_step ? 'good' : 'none'}>{me.two_step ? t('ON') : t('OFF')}</StateChip>} />
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-4 text-sm text-ink-soft">
-        <p>{me.two_step ? t('After the password you type a code from your phone.') : t('A stolen password alone then does not open your account.')}</p>
-        <Button variant={me.two_step ? 'secondary' : 'primary'} onClick={() => setOpen(true)}>
-          {me.two_step ? t('Turn off') : t('Turn on')}
-        </Button>
-      </div>
+    <>
+      <SettingLine label={t('Two-step sign-in')} hint={me.two_step ? t('After the password you type a code from your phone.') : t('A stolen password alone then does not open your account.')}>
+        <span className="flex items-center gap-3">
+          <Button size="sm" variant={me.two_step ? 'secondary' : 'primary'} onClick={() => setOpen(true)}>
+            {me.two_step ? t('Turn off') : t('Turn on')}
+          </Button>
+          <StateChip tone={me.two_step ? 'good' : 'none'}>{me.two_step ? t('ON') : t('OFF')}</StateChip>
+        </span>
+      </SettingLine>
       {open && (me.two_step ? <TurnOff onDone={close} /> : <TurnOn onDone={close} />)}
-    </Card>
+    </>
   );
 }
 

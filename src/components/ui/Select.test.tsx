@@ -36,7 +36,7 @@ describe('a select field', () => {
     const window = screen.getByRole('dialog', { name: 'Dataset' });
     expect(within(window).getByRole('button', { name: /Free 999/ })).toBeInTheDocument();
     // One page of cards, not a thousand.
-    expect(within(window).getByText('1–24 of 1000')).toBeInTheDocument();
+    expect(within(window).getByText('1 to 24 of 1000')).toBeInTheDocument();
     await userEvent.type(within(window).getByLabelText('Search'), 'returns 777');
     await userEvent.click(within(window).getByRole('button', { name: /set-777/ }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

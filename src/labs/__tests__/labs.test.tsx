@@ -8,7 +8,6 @@ import { ReviewLab } from '../ReviewLab';
 import { SchemaLab } from '../SchemaLab';
 import { parseNumbers } from '../format';
 import type { Suite } from '../../api/types';
-import { LineDiff } from '../LineDiff';
 import { SchemaChecker } from '../schemaCheck';
 import { SchemaSuite } from '../SchemaSuite';
 import { ME } from '../../test/fixtures';
@@ -36,8 +35,8 @@ describe('lab shell', () => {
   it('has no run button for a user who may only look', async () => {
     stub().on('GET', '/api/v1/me', 200, { ...ME, roles: { support: 'viewer' }, permissions: { support: ['agent.read'] } }).install();
     renderRoutes([{ path: '/', element: <ReviewLab /> }], '/');
-    expect(await screen.findByText('READ ONLY')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Run review/ })).not.toBeInTheDocument();
+    expect(await screen.findByText(/Your role in this project cannot run a lab/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Review/ })).not.toBeInTheDocument();
   });
 });
 
@@ -60,15 +59,14 @@ describe('review lab', () => {
     await screen.findByRole('option', { name: 'llama3.2:3b' });
     await userEvent.selectOptions(screen.getByLabelText('Model'), 'llama3.2:3b');
     await userEvent.type(screen.getByRole('textbox', { name: 'Source' }), CODE);
-    await userEvent.click(screen.getByRole('button', { name: /Run review/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Review' }));
 
-    const row = (await screen.findByText(/Possible SQL injection/)).closest('tr')!;
-    expect(within(row).getByText('5')).toBeInTheDocument();
-    expect(within(row).getByText('bandit')).toBeInTheDocument();
-    const modelRow = screen.getByText(/no docstring/).closest('tr')!;
-    expect(within(modelRow).getByText('model')).toBeInTheDocument();
-    expect(screen.getByText('1 finding · 0.12 s')).toBeInTheDocument();
-    expect(screen.getByText('1 finding · 13 s')).toBeInTheDocument();
+    const row = (await screen.findByText(/Possible SQL injection/)).closest('li')!;
+    expect(within(row).getByText('line 5')).toBeInTheDocument();
+    expect(within(row).getByText('found by the security tool')).toBeInTheDocument();
+    const fromModel = screen.getByText(/no docstring/).closest('li')!;
+    expect(within(fromModel).getByText(/found by the model/)).toBeInTheDocument();
+    expect(screen.getByText('2 to fix')).toBeInTheDocument();
     expect(screen.getByText('Block this change.')).toBeInTheDocument();
     expect((await lastBody(fetch, '/api/v1/labs/review/review')).model).toBe('llama3.2:3b');
   });
@@ -82,7 +80,7 @@ describe('review lab', () => {
     });
     renderRoutes([{ path: '/', element: <ReviewLab /> }], '/');
     await userEvent.type(screen.getByRole('textbox', { name: 'Source' }), CODE);
-    await userEvent.click(screen.getByRole('button', { name: /Run review/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Review' }));
     expect(await screen.findByText(/does not answer\. Try again in a minute/)).toBeInTheDocument();
   });
 });
@@ -100,44 +98,45 @@ describe('prompt lab', () => {
       .on('GET', '/api/v1/assets/3/versions/1/rows', 200, { total: 2, rows: [{ context: 'c', question: 'q', label: 'x' }, { question: 'no context' }] });
   }
 
-  async function fill(): Promise<void> {
-    await userEvent.type(await screen.findByLabelText('Context'), 'policy');
-    await userEvent.type(screen.getByLabelText('Question'), 'how long?');
-  }
-
-  it('starts empty and runs a saved prompt five times', async () => {
-    const fetch = prompts().on('POST', '/api/v1/labs/prompt/run', 200, { outputs: ['No.', 'No.', 'No.', 'No.', 'Yes.'], identical: 4, latency_p50_s: 0.71, model: 'llama3.2:3b' });
-    fetch.install();
-    renderRoutes([{ path: '/', element: <PromptLab /> }], '/');
-    expect(await screen.findByLabelText('Context')).toHaveValue('');
-    expect(screen.getByRole('button', { name: /Run 5×/ })).toBeDisabled();
-    await fill();
-    await userEvent.click(screen.getByRole('button', { name: /Run 5×/ }));
-    expect(await screen.findByText('4 / 5 identical')).toBeInTheDocument();
-    expect(await lastBody(fetch, '/api/v1/labs/prompt/run')).toMatchObject({ template: 'B {context} {question}', repeats: 5 });
-    // The two saved versions, line by line.
-    expect(await screen.findByText('- A {context} {question}')).toBeInTheDocument();
-    expect(screen.getByText('+ B {context} {question}')).toBeInTheDocument();
+  const score = (version: string, right: number, wrong: string) => ({
+    results: {
+      prompt_version: version,
+      model: 'llama3.2:3b',
+      avg_faithfulness: right,
+      hallucination_rate: 0,
+      determinism_score: 1,
+      latency_p95_seconds: 1.2,
+      answers: [{ question: 'q', response: wrong, faithfulness: right, hallucinates: false }],
+    },
   });
 
-  it('scores with the rows of a dataset that have both fields', async () => {
-    const fetch = prompts().on('POST', '/api/v1/labs/prompt/evaluate', 200, {});
+  it('scores two versions of a prompt with the rows that have both fields', async () => {
+    const fetch = prompts().on('POST', '/api/v1/labs/prompt/evaluate', 200, score('refund-answer@v2', 0.9, 'yes'));
     fetch.install();
     renderRoutes([{ path: '/', element: <PromptLab /> }], '/');
-    const score = await screen.findByRole('button', { name: /Score with a dataset/ });
-    expect(score).toBeDisabled();
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'refund-answer@2' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add a prompt' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add version 1' }));
+    await userEvent.keyboard('{Escape}');
     await screen.findByRole('option', { name: 'golden' });
-    await userEvent.selectOptions(screen.getByLabelText('Dataset for the score'), 'golden');
-    await screen.findByText('1 question, each one with a judge model');
-    await userEvent.click(score);
+    await userEvent.selectOptions(screen.getByLabelText('Dataset'), 'golden');
+    // The row without a context is no question for the judge.
+    expect(await screen.findByText('1 question, with a judge model')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Score 2 prompts' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Start it' }));
-    expect(await lastBody(fetch, '/api/v1/labs/prompt/evaluate')).toMatchObject({ prompt_version: 'refund-answer@v2', questions: [{ context: 'c', question: 'q' }] });
+    await vi.waitFor(() => expect(fetch.requests.filter((request) => request.url.endsWith('/prompt/evaluate'))).toHaveLength(2));
+    expect(await lastBody(fetch, '/api/v1/labs/prompt/evaluate')).toMatchObject({ questions: [{ context: 'c', question: 'q' }] });
   });
-});
 
-describe('LineDiff', () => {
-  it('keeps the common lines', () => {
-    expect(LineDiff.of('a\nb\nc', 'a\nx\nc\nd').map((line) => line.op + line.text)).toEqual([' a', '-b', '+x', ' c', '+d']);
+  it('closes a text with a field that the lab cannot fill', async () => {
+    prompts().install();
+    renderRoutes([{ path: '/', element: <PromptLab /> }], '/');
+    await userEvent.click(await screen.findByRole('button', { name: 'Write a text' }));
+    const template = within(screen.getByRole('dialog')).getByLabelText('Template');
+    await userEvent.clear(template);
+    await userEvent.type(template, 'For {{customer}');
+    expect(screen.getByText('This lab cannot fill the field {customer}.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use this text' })).toBeDisabled();
   });
 });
 
@@ -157,15 +156,16 @@ describe('schema lab', () => {
     fetch.install();
     renderRoutes([{ path: '/', element: <SchemaLab /> }], '/');
     await addPriority();
-    await userEvent.type(screen.getByLabelText('Input text'), 'It is urgent.');
+    await userEvent.type(screen.getByLabelText('Text to read'), 'It is urgent.');
     await userEvent.click(screen.getByRole('button', { name: /Extract/ }));
 
-    expect(await screen.findByText('Wrong or missing: priority')).toBeInTheDocument();
+    expect(await screen.findByText('urgent')).toBeInTheDocument();
+    expect(screen.getByText('does not fit')).toBeInTheDocument();
     const body = await lastBody(fetch, '/api/v1/labs/schema/extract');
     expect(body.schema_fields).toContainEqual(expect.objectContaining({ name: 'priority', type: 'enum', enum_values: ['low', 'medium', 'high'] }));
   });
 
-  it('shows the empty-input refusal rate with its interval', async () => {
+  it('shows what the model invents from a text with no data', async () => {
     stub()
       .on('POST', '/api/v1/labs/schema/probe/empty-input', 200, {
         model: 'm',
@@ -182,8 +182,8 @@ describe('schema lab', () => {
       .install();
     renderRoutes([{ path: '/', element: <SchemaLab /> }], '/');
     await addPriority();
-    await userEvent.click(screen.getByRole('button', { name: /Empty-input probe/ }));
-    expect(await screen.findByText('50.0% [9.5, 90.5]')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Test with an empty text' }));
+    expect(await screen.findByText('1 of 2 stayed empty')).toBeInTheDocument();
     expect(screen.getByText('invents data')).toBeInTheDocument();
   });
 
@@ -216,7 +216,7 @@ describe('memory lab', () => {
 
     expect(await screen.findByText('Nice to meet you, Elif.')).toBeInTheDocument();
     expect(screen.getByText('name = Elif')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Accurate/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'The answer is right' }));
     expect(await lastBody(fetch, '/api/v1/labs/memory/feedback')).toMatchObject({ rating: 1, ai_response: 'Nice to meet you, Elif.' });
   });
 
@@ -233,7 +233,7 @@ describe('memory lab', () => {
     renderRoutes([{ path: '/', element: <MemoryLab /> }], '/');
     await userEvent.type(screen.getByLabelText('Message'), 'My name is Elif and I live in Izmir.');
     await userEvent.click(screen.getByRole('button', { name: /Send/ }));
-    await userEvent.click(await screen.findByRole('button', { name: /Wrong/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'The answer is wrong' }));
     await userEvent.selectOptions(await screen.findByLabelText('Dataset'), 'memory-golden');
     await userEvent.click(screen.getByRole('button', { name: /Add to golden set/ }));
 
@@ -245,7 +245,7 @@ describe('memory lab', () => {
   it('has no golden set card for a user who cannot write datasets', async () => {
     stub().on('GET', '/api/v1/me', 200, ME).install();
     renderRoutes([{ path: '/', element: <MemoryLab /> }], '/');
-    await screen.findByRole('option', { name: 'llama3.2:3b' });
+    await screen.findByText('Kept for later');
     expect(screen.queryByRole('button', { name: /Add to golden set/ })).not.toBeInTheDocument();
   });
 
@@ -261,10 +261,10 @@ describe('memory lab', () => {
       })
       .install();
     renderRoutes([{ path: '/', element: <MemoryLab /> }], '/');
-    await userEvent.click(screen.getByRole('button', { name: /Run consistency suite/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Run the scripted chats/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Start it' }));
-    expect(await screen.findByText('100.0% [43.9, 100.0]')).toBeInTheDocument();
-    expect(screen.getByText(/A small n gives a wide interval/)).toBeInTheDocument();
+    expect(await screen.findByText('3 of 3')).toBeInTheDocument();
+    expect(screen.getByText('3 questions are few. The real rate can be 44%.')).toBeInTheDocument();
   });
 });
 
@@ -294,19 +294,21 @@ describe('rag lab', () => {
     const fetch = stub().on('POST', '/api/v1/labs/rag/benchmark', 200, { experiment_name: 'x', best_run: 'chunk_400', results: [row(200, 0.7, false), row(400, 0.9, true)], failed: { 'big:70b': 'the model does not exist. Choose another model' } });
     fetch.install();
     renderRoutes([{ path: '/', element: <RagLab /> }], '/');
-    const run = screen.getByRole('button', { name: /Run grid · 2 configs/ });
+    const run = screen.getByRole('button', { name: /^Run \d+ ways?$/ });
     expect(run).toBeDisabled();
-    await userEvent.type(screen.getByLabelText('Knowledge text'), 'Refunds take 5 days.');
-    await userEvent.type(screen.getByLabelText(/Test questions/), 'How long?');
+    await userEvent.type(screen.getByLabelText('Document'), 'Refunds take 5 days.');
+    await userEvent.type(screen.getByLabelText('Questions, one on each line'), 'How long?');
+    for (const [label, value] of [['Piece size, letters', '200, 400'], ['Overlap, letters', '20']]) {
+      await userEvent.clear(screen.getByLabelText(label));
+      await userEvent.type(screen.getByLabelText(label), value);
+    }
     await screen.findAllByRole('option', { name: 'llama3.2:3b' });
     await userEvent.selectOptions(screen.getByLabelText('Model'), 'llama3.2:3b');
-    await userEvent.selectOptions(screen.getByLabelText('Judge model'), 'llama3.2:3b');
+    await userEvent.selectOptions(screen.getByLabelText('Judge'), 'llama3.2:3b');
     await userEvent.click(run);
     await userEvent.click(await screen.findByRole('button', { name: 'Start it' }));
 
-    // The best configuration is a KPI and the top row of the leaderboard.
-    expect(await screen.findAllByText('400 / 20')).toHaveLength(2);
-    expect(screen.getAllByRole('row')[1]).toHaveTextContent('400 / 20');
+    expect(await screen.findByText('400 letters, 20 overlap, 90% right')).toBeInTheDocument();
     expect(await lastBody(fetch, '/api/v1/labs/rag/benchmark')).toMatchObject({
       chunk_sizes: [200, 400],
       chunk_overlaps: [20],
@@ -316,6 +318,7 @@ describe('rag lab', () => {
     // One model that did not finish does not hide the others.
     expect(screen.getByText('big:70b did not finish: The model does not exist. Choose another model.')).toBeInTheDocument();
     // The judge has its own time and tokens.
+    await userEvent.click(screen.getByRole('button', { name: 'All numbers' }));
     expect(screen.getAllByText(/0\.50 s \/ 0\.90 s · 1,240/)).toHaveLength(2);
   });
 
@@ -333,7 +336,7 @@ describe('rag lab', () => {
     await userEvent.selectOptions(await screen.findByLabelText('Corpus version'), 'v1 · txt · ab12cd34');
 
     expect(await screen.findByText(/policy v1 · sha ab12cd34ef56 · 21 characters/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Knowledge text')).toHaveValue('Refunds take 30 days.');
+    expect(screen.getByLabelText('Document')).toHaveValue('Refunds take 30 days.');
     const sent = fetch.requests.find((request) => new URL(request.url).pathname === '/api/v1/labs/rag/extract-document')!;
     expect(new URL(sent.url).origin).toBe(window.location.origin);
   });

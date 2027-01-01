@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useModels, useProjects } from '../api/queries';
 import type { ModelTokens } from '../api/types';
-import { Button, ErrorState, Modal, SelectField, TextField, useToast } from '../components/ui';
+import { Button, ErrorState, Modal, SelectField, TextField, useToast, WindowFoot } from '../components/ui';
 import { t } from '../i18n';
 import { usePersonLimits, useSetModelLimit } from './api';
 
@@ -36,7 +36,7 @@ export function ModelLimitWindow({ row, onDone }: { row?: ModelTokens; onDone: (
     );
   };
   return (
-    <Modal title={row ? t('Limit of {0}', row.model) : t('Limit of a model')} onClose={onDone}>
+    <Modal size="md" title={row ? t('Limit of {0}', row.model) : t('Limit of a model')} onClose={onDone}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {!row && (
           <SelectField label={t('Model')} value={model} onChange={(event) => setModel(event.target.value)} required>
@@ -62,12 +62,11 @@ export function ModelLimitWindow({ row, onDone }: { row?: ModelTokens; onDone: (
             ))}
         </SelectField>
         {save.error && <ErrorState error={save.error} />}
-        <div className="flex justify-end gap-3">
-          <Button onClick={onDone}>{t('Cancel')}</Button>
+        <WindowFoot onCancel={onDone}>
           <Button type="submit" variant="primary" busy={save.isPending} disabled={!model}>
             {t('Save the limit')}
           </Button>
-        </div>
+        </WindowFoot>
       </form>
     </Modal>
   );

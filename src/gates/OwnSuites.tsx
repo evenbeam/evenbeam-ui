@@ -1,94 +1,70 @@
-import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useOwnSuites, useSaveOwnSuite } from '../api/suites';
-import type { OwnSuite, SuiteDetail } from '../api/types';
-import { Button, Card, CardHeader, ErrorState, SelectField, StateChip, TextField, type StateTone } from '../components/ui';
+import { useOwnSuites } from '../api/suites';
+import type { OwnSuite } from '../api/types';
+import { Card, CardHeader, ErrorState, StateChip, Table, Td, Th, type StateTone } from '../components/ui';
 import { t } from '../i18n';
-import { useSelectedProject, useWritableProjects } from '../projects/ProjectContext';
+import { formatAgo } from '../lib/format';
+import { useSelectedProject } from '../projects/ProjectContext';
+import { Limits } from './Limits';
 
-const STATES: Record<OwnSuite['state'], { word: string; tone: StateTone }> = {
+export const SUITE_STATES: Record<OwnSuite['state'], { word: string; tone: StateTone }> = {
   draft: { word: t('DRAFT'), tone: 'none' },
   proposed: { word: t('PROPOSED'), tone: 'wait' },
   published: { word: t('PUBLISHED'), tone: 'good' },
 };
 
-/** The own gates of the project and the start of a new one from the gate on the page. */
-export function OwnSuites({ detail }: { detail: SuiteDetail }) {
+/** The own gates of the project (canvas: Gate catalog). */
+export function OwnSuites() {
   const project = useSelectedProject();
   const own = useOwnSuites(project ?? '*');
-  const writable = useWritableProjects('version.create');
-  const [making, setMaking] = useState(false);
+  const navigate = useNavigate();
   return (
-    <Card>
-      <CardHeader
-        title={t('Own gates')}
-        note={t('start from a gate, change its limits, a lead publishes it')}
-        actions={
-          writable.length > 0 && (
-            <Button size="sm" variant="primary" aria-expanded={making} onClick={() => setMaking(!making)}>
-              {t('Make your own from {0}', detail.name)}
-            </Button>
-          )
-        }
-      />
-      {making && <NewSuite key={detail.name} detail={detail} projects={writable} />}
+    <Card className="overflow-hidden">
+      <CardHeader title={t('Own gates')} note={t('a lead approves them')} />
       {own.error ? (
         <ErrorState error={own.error} />
       ) : own.data?.length ? (
-        <ul aria-label={t('Own gates')}>
-          {own.data.map((item) => (
-            <li key={`${item.project}/${item.name}`} className="flex min-h-[52px] flex-wrap items-center gap-3 border-t border-line px-[18px] py-2 text-[13px]">
-              <span className="min-w-40 flex-1">
-                <Link to={`/suites/${item.project}/${item.name}`} className="block font-semibold text-strong hover:underline">
-                  {item.name}
-                </Link>
-                <span className="text-xs text-ink-muted">
-                  {[item.project, t('from {0}', item.base), item.used_by.length > 0 && t('{0} uses it', item.used_by.join(', '))].filter(Boolean).join(' · ')}
-                </span>
-              </span>
-              <StateChip tone={STATES[item.state].tone}>{STATES[item.state].word}</StateChip>
-            </li>
-          ))}
-        </ul>
+        <Table aria-label={t('Own gates')}>
+          <thead>
+            <tr>
+              <Th className="pl-[18px]">{t('Name')}</Th>
+              <Th>{t('From')}</Th>
+              <Th>{t('Limits')}</Th>
+              <Th>{t('Used by')}</Th>
+              <Th>{t('State')}</Th>
+              <Th>{t('Written by')}</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {own.data.map((item) => (
+              <tr key={`${item.project}/${item.name}`} className="cursor-pointer transition-colors hover:bg-raised/40" onClick={(event) => !(event.target as HTMLElement).closest('a') && navigate(`/suites/${item.project}/${item.name}`)}>
+                <Td className="py-3 pl-[18px]">
+                  <Link to={`/suites/${item.project}/${item.name}`} className="font-semibold text-strong hover:underline">
+                    {project ? item.name : `${item.project}/${item.name}`}
+                  </Link>
+                </Td>
+                <Td>{item.base}</Td>
+                <Td>{limitsOf(item)}</Td>
+                <Td>{item.used_by.join(', ') || '–'}</Td>
+                <Td>
+                  <StateChip tone={SUITE_STATES[item.state].tone}>{SUITE_STATES[item.state].word}</StateChip>
+                </Td>
+                <Td className="text-ink-muted">
+                  {item.changed_by ?? t('a removed user')}, {formatAgo(item.changed_at)}
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
       ) : (
-        !making && <p className="border-t border-line px-[18px] py-3 text-[13px] text-ink-muted">{t('No own gate yet.')}</p>
+        <p className="border-t border-line px-[18px] py-4 text-[13px] text-ink-muted">{t('No own gate yet.')}</p>
       )}
     </Card>
   );
 }
 
-function NewSuite({ detail, projects }: { detail: SuiteDetail; projects: { slug: string; name: string }[] }) {
-  const [project, setProject] = useState(projects[0].slug);
-  const save = useSaveOwnSuite(project);
-  const navigate = useNavigate();
-  const [name, setName] = useState('');
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    save.mutate(
-      { name: name.trim(), base: `${detail.suite.name}@${detail.suite.version ?? '1'}`, suite: { ...detail.suite, name: name.trim() } },
-      { onSuccess: (own) => navigate(`/suites/${own.project}/${own.name}`) },
-    );
-  };
-  return (
-    <form onSubmit={submit} aria-label={t('New gate')} className="grid gap-4 border-t border-line p-[18px] sm:grid-cols-[1fr_1fr_auto] sm:items-start">
-      <TextField
-        label={t('Name')}
-        value={name}
-        placeholder={`${detail.name}-strict`}
-        onChange={(event) => setName(event.target.value.toLowerCase())}
-        hint={t('Small letters, numbers and “-”.')}
-        error={save.error?.message}
-      />
-      <SelectField label={t('Project')} value={project} onChange={(event) => setProject(event.target.value)}>
-        {projects.map((item) => (
-          <option key={item.slug} value={item.slug}>
-            {item.name}
-          </option>
-        ))}
-      </SelectField>
-      <Button type="submit" variant="primary" className="sm:mt-[26px]" busy={save.isPending} disabled={!/^[a-z0-9][a-z0-9-]*$/.test(name.trim())}>
-        {t('Start the draft')}
-      </Button>
-    </form>
-  );
+/** "Accuracy 75%, Valid JSON 95%": only what differs from the gate it comes from. */
+function limitsOf(own: OwnSuite): string {
+  const changed = Limits.of(own.draft, own.base_suite).filter((limit) => limit.word !== '');
+  return changed.length ? changed.map((limit) => `${limit.name} ${limit.value === undefined ? t('taken out') : Limits.words(limit.id, limit.value)}`).join(', ') : t('the same');
 }

@@ -1,7 +1,7 @@
 import type { NodeRun } from '../api/types';
 import type { StateTone } from '../components/ui';
 import { t } from '../i18n';
-import { formatSeconds } from '../lib/format';
+import { formatPercent, formatSeconds } from '../lib/format';
 
 type Bag = Record<string, unknown>;
 const bag = (value: unknown): Bag => (value && typeof value === 'object' ? (value as Bag) : {});
@@ -41,8 +41,8 @@ export function nodeResult(run: NodeRun, runs: NodeRun[] = [run]): NodeResult | 
     const judged = rates.map((rate) => ({ rate, verdict: checks.find((check) => check.kind === 'rate' && check.name === rate.name)?.verdict }));
     // A node with several rates shows the one that stopped the gate.
     const shown = judged.find((item) => item.verdict === 'FAIL') ?? judged.find((item) => item.verdict && item.verdict !== 'PASS') ?? judged.find((item) => item.rate === outputs.schema_valid) ?? judged[0];
-    const { proportion, lower, upper } = shown.rate;
-    return { text: `${Number(proportion).toFixed(2)} [${Number(lower).toFixed(2)}, ${Number(upper).toFixed(2)}]`, tone: toneOf(shown.verdict) };
+    const { proportion, lower } = shown.rate;
+    return { text: t('{0}, sure of {1}', formatPercent(Number(proportion), 0), formatPercent(Number(lower), 0)), tone: toneOf(shown.verdict) };
   }
   if (outputs.predictions) return plain(t('{0} answers', count(bag(outputs.predictions).rows)));
   return undefined;

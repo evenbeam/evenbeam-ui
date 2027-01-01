@@ -100,7 +100,8 @@ describe('project quota', () => {
     fetch.install();
     renderRoutes(routes, '/projects');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Model use of Support' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More for Support' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Model use' }));
     expect(await screen.findByText('Model requests: 40 of 100')).toBeInTheDocument();
     expect(screen.getByText(/Tokens: 1,200 \(no limit\)/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Requests a day'), { target: { value: '50' } });

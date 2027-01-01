@@ -1,9 +1,12 @@
-import type { DocumentPieces, DocumentText, FileCheck } from '../api/types';
+import type { DocumentPieces, DocumentText, FieldRule, FileCheck } from '../api/types';
+import { DemoFields } from './DemoFields';
 import { DemoFlow } from './DemoFlow';
 import { demoWorkshop } from './DemoWorkshop';
 import { DemoRefusal } from './DemoSettings';
 
 const SAMPLE = 20;
+/** How near the pieces are, the best first. */
+const SCORES = [0.84, 0.71, 0.44, 0.31];
 
 /** The files of the demo: what the server would read in them. */
 export class DemoDocuments {
@@ -11,11 +14,12 @@ export class DemoDocuments {
     const { file } = body;
     if (body.kind === 'corpus') {
       const text = file instanceof File && /\.txt$/i.test(file.name) ? await file.text() : null;
-      return { rows: null, fields: [], sample: [], characters: text?.length ?? null, text };
+      return { rows: null, fields: [], sample: [], wrong_rows: [], characters: text?.length ?? null, text };
     }
     const rows = await demoWorkshop.read(file);
     if (rows instanceof DemoRefusal) return rows;
-    return { rows: rows?.length ?? 0, fields: [...new Set((rows ?? []).flatMap((row) => Object.keys(row)))], sample: (rows ?? []).slice(0, SAMPLE), characters: null, text: null };
+    const read = DemoFields.read(rows ?? [], typeof body.rules === 'string' ? (JSON.parse(body.rules) as { rules: FieldRule[] }).rules : undefined);
+    return { ...read, rows: rows?.length ?? 0, fields: [...new Set((rows ?? []).flatMap((row) => Object.keys(row)))], sample: (rows ?? []).slice(0, SAMPLE), characters: null, text: null };
   }
 
   /** The document of the demo, also for a document that the visitor added. */
@@ -29,6 +33,7 @@ export class DemoDocuments {
   }
 
   static pieces(body: Record<string, unknown>): DocumentPieces {
-    return { pieces: DemoFlow.pieces({ question: String(body.question ?? '') }, Number(body.top_k ?? 2)) };
+    const pieces = DemoFlow.pieces({ question: String(body.question ?? '') }, Number(body.top_k ?? 2));
+    return { pieces, scores: pieces.map((_, index) => SCORES[index] ?? 0.1) };
   }
 }

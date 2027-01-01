@@ -6,7 +6,6 @@ import { useAccess } from '../auth/session';
 import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Card, CardHeader, Mono, PageHeader, StateBar, StateChip, Table, Td, Th } from '../components/ui';
 import { t } from '../i18n';
 import { Page } from '../layout/AppShell';
-import { OperateTabs } from '../layout/AreaTabs';
 import { LABS } from '../layout/navigation';
 import { LabPowerView } from '../operate/LabPowerTable';
 import { cn } from '../lib/utils';
@@ -17,7 +16,6 @@ export function LabStatusPage() {
   const power = useLabPower(useAccess()?.canAdmin('platform.admin') ?? false);
   return (
     <Page>
-      <OperateTabs />
       <PageHeader title={t('Labs')} />
       {power.data ? <LabPowerView report={power.data} status={data} /> : <LabList data={data} />}
     </Page>

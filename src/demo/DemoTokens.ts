@@ -14,6 +14,7 @@ export class DemoTokens {
   static people(): PersonLimits {
     return {
       tokens_per_day: DemoTokens.everybody,
+      days: [88_000, 120_000, 64_000, 71_000, 142_000, 160_000, 133_200].map((tokens, at) => ({ day: new Date(Date.now() - (6 - at) * 86_400_000).toISOString().slice(0, 10), tokens })),
       people: DemoData.users.map((user, at) => ({ username: user.username, display_name: user.display_name, own: DemoTokens.own.get(user.username) ?? null, tokens_today: user.username === DemoData.me.username ? 31_000 : (at * 7_300) % 90_000 })),
     };
   }

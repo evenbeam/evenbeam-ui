@@ -1,44 +1,30 @@
 import { useState, type FormEvent } from 'react';
 import { useProviderProjects, useSetProviderAccess } from '../api/queries';
 import type { ProjectName } from '../api/types';
-import { Button, ErrorState, Modal, Spinner, Td, TextField, useToast } from '../components/ui';
+import { Button, ErrorState, Modal, Spinner, TextField, useToast } from '../components/ui';
 import { t } from '../i18n';
 import { cn } from '../lib/utils';
 
-/** One provider with the projects that may use it. `projects` null: every project. */
-export function ProviderProjectsRow({ provider, projects }: { provider: string; projects: string[] | null }) {
+/** The projects that may use a provider. `projects` null: every project. */
+export function ProviderProjects({ provider, projects }: { provider: string; projects: string[] | null }) {
   const [open, setOpen] = useState(false);
   const names = useProviderProjects();
   const nameOf = (slug: string) => names.data?.find((item) => item.slug === slug)?.name ?? slug;
   return (
-    <tr>
-      <Td className="font-semibold text-strong">{provider}</Td>
-      <Td>
-        <span className="flex flex-wrap gap-1.5">
-          {projects === null ? (
-            t('every project')
-          ) : projects.length === 0 ? (
-            <span className="text-warn">{t('no project')}</span>
-          ) : (
-            projects.map((slug) => (
-              <span key={slug} title={slug} className="rounded-full border border-line-strong bg-well px-2.5 py-0.5 text-xs text-ink">
-                {nameOf(slug)}
-              </span>
-            ))
-          )}
-        </span>
-      </Td>
-      <Td className="text-right">
+    <section aria-label={t('Projects that can use it')} className="flex flex-col gap-2">
+      <h3 className="text-[13px] text-ink-muted">{t('Projects that can use it')}</h3>
+      <span className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-line bg-canvas px-4 py-2.5 text-[13px]">
+        <span className={cn('min-w-0 flex-1', projects?.length === 0 && 'text-warn')}>{projects === null ? t('every project') : projects.length === 0 ? t('no project') : projects.map(nameOf).join(', ')}</span>
         <Button size="sm" aria-haspopup="dialog" aria-label={t('Choose the projects of {0}', provider)} onClick={() => setOpen(true)}>
           {t('Choose projects')}
         </Button>
-        {open && (
-          <Modal title={t('Who may use {0}?', provider)} onClose={() => setOpen(false)}>
-            {names.error ? <ErrorState error={names.error} /> : names.isPending ? <Spinner /> : <ProjectChoice provider={provider} projects={projects} names={names.data} onDone={() => setOpen(false)} />}
-          </Modal>
-        )}
-      </Td>
-    </tr>
+      </span>
+      {open && (
+        <Modal size="md" title={t('Who may use {0}?', provider)} onClose={() => setOpen(false)}>
+          {names.error ? <ErrorState error={names.error} /> : names.isPending ? <Spinner /> : <ProjectChoice provider={provider} projects={projects} names={names.data} onDone={() => setOpen(false)} />}
+        </Modal>
+      )}
+    </section>
   );
 }
 
@@ -58,6 +44,8 @@ function ProjectChoice({ provider, projects, names, onDone }: { provider: string
   const shown = all.filter((item) => !term || `${item.name} ${item.slug} ${item.team ?? ''}`.toLowerCase().includes(term));
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    // The window is inside another form.
+    event.stopPropagation();
     save.mutate(
       { provider, projects: every ? null : chosen, reason: reason.trim() },
       {
@@ -69,7 +57,7 @@ function ProjectChoice({ provider, projects, names, onDone }: { provider: string
     );
   };
   return (
-    <form onSubmit={submit} className="grid gap-4 p-[18px] text-left">
+    <form onSubmit={submit} className="grid gap-4 text-left">
       <fieldset className="grid gap-1">
         <legend className="sr-only">{t('Projects')}</legend>
         <label className={LINE}>

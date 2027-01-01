@@ -1,24 +1,25 @@
+import type { ReactNode } from 'react';
+import { Change } from '../agent/Change';
 import type { MetricPair, MetricValue } from '../api/types';
-import { Mono, Table, Td, Th } from '../components/ui';
-import { cn } from '../lib/utils';
+import { metricLabel } from '../components/release';
+import { Table, Td, Th } from '../components/ui';
+import { Accuracy, AccuracyScale } from '../fleet/Accuracy';
+import type { HeadlineRate } from '../fleet/AgentRelease';
 import { t } from '../i18n';
+import { formatSeconds } from '../lib/format';
+import { cn } from '../lib/utils';
+import { RunWords } from './RunWords';
 
 /** Higher is better unless the metric is a time; used for the colour of the change. */
 function lowerIsBetter(metric: string): boolean {
-  return /( s|_s|latency|seconds)$/.test(metric) || metric.includes(' p50') || metric.includes(' p95');
+  return /( s|_s|latency|seconds)$/.test(metric) || /p50|p95|tokens|cost/.test(metric);
 }
 
-function formatValue(value: MetricValue | null | undefined): string {
-  if (!value) return '—';
-  if (value.text) return value.text;
-  if (value.value === null || value.value === undefined) return '—';
-  const number = Number.isInteger(value.value) ? String(value.value) : value.value.toFixed(3);
-  const interval =
-    value.lower !== null && value.lower !== undefined && value.upper !== null && value.upper !== undefined
-      ? ` [${value.lower.toFixed(3)}, ${value.upper.toFixed(3)}]`
-      : '';
-  const n = value.n !== null && value.n !== undefined ? ` · n = ${value.n}` : '';
-  return `${number}${interval}${n}`;
+function formatValue(metric: string, value: MetricValue | null | undefined): string {
+  if (value?.text) return value.text;
+  if (typeof value?.value !== 'number') return '–';
+  const unit = UNITS.find(([end]) => end.test(metric))?.[1];
+  return unit ? formatSeconds(value.value) : Number.isInteger(value.value) ? value.value.toLocaleString() : value.value.toFixed(2);
 }
 
 function change(pair: MetricPair): { text: string; tone: 'better' | 'worse' | 'same' | 'none' } {
@@ -29,25 +30,43 @@ function change(pair: MetricPair): { text: string; tone: 'better' | 'worse' | 's
   }
   if (a === null || a === undefined || b === null || b === undefined) return { text: '', tone: 'none' };
   const delta = b - a;
-  if (delta === 0) return { text: '0', tone: 'same' };
+  if (delta === 0) return { text: t('the same'), tone: 'same' };
   const better = lowerIsBetter(pair.metric) ? delta < 0 : delta > 0;
-  return { text: `${delta > 0 ? '+' : ''}${Number.isInteger(delta) ? delta : delta.toFixed(3)}`, tone: better ? 'better' : 'worse' };
+  const tone = better ? 'better' : 'worse';
+  if (rateOf(pair.metric, pair.a) && rateOf(pair.metric, pair.b)) {
+    const points = Math.round(delta * 100);
+    return points === 0 ? { text: t('the same'), tone: 'same' } : { text: Change.points(points), tone };
+  }
+  if (UNITS.some(([end]) => end.test(pair.metric))) return { text: `${delta > 0 ? '+' : '-'}${formatSeconds(Math.abs(delta))}`, tone };
+  return { text: `${delta > 0 ? '+' : ''}${Number.isInteger(delta) ? delta.toLocaleString() : delta.toFixed(2)}`, tone };
 }
 
-/**
- * Metrics of two runs side by side, with the change from A to B. The colour
- * shows the direction only: check the intervals and n before you decide.
- */
-export function CompareTable({ metrics, labelA, labelB }: { metrics: MetricPair[]; labelA: string; labelB: string }) {
+/** The unit in the name of a value, written after the number. */
+const UNITS: [end: RegExp, unit: string][] = [[/( s|_s|latency|seconds)$/, 's']];
+
+/** A value between 0 and 1 with its interval: a bar says it better than digits. */
+function rateOf(metric: string, value: MetricValue | null | undefined): HeadlineRate | undefined {
+  if (!value || typeof value.value !== 'number' || typeof value.lower !== 'number' || typeof value.upper !== 'number' || value.upper > 1) return undefined;
+  return { label: metricLabel(metric), rate: { name: metric, proportion: value.value, lower: value.lower, upper: value.upper, n: value.n ?? 0, k: Math.round(value.value * (value.n ?? 0)) }, check: undefined };
+}
+
+function Cell({ metric, value, start }: { metric: string; value: MetricValue | null | undefined; start: number }) {
+  const rate = rateOf(metric, value);
+  return rate ? <Accuracy rate={rate} start={start} /> : <span className="font-mono">{formatValue(metric, value)}</span>;
+}
+
+/** The results of two runs on one scale, with the change from the first to the second (canvas: Compare runs). */
+export function CompareTable({ metrics, names }: { metrics: MetricPair[]; names: [ReactNode, ReactNode] }) {
+  const start = AccuracyScale.start(metrics.flatMap((pair) => [rateOf(pair.metric, pair.a), rateOf(pair.metric, pair.b)]));
+  const many = new Set(metrics.map((pair) => pair.node_id)).size > 1;
   return (
     <Table>
       <thead>
         <tr>
-          <Th>{t('Node')}</Th>
-          <Th>{t('Metric')}</Th>
-          <Th>{labelA}</Th>
-          <Th>{labelB}</Th>
-          <Th>{t('Change')}</Th>
+          <Th>{t('Result')}</Th>
+          <Th className="w-[32%]">{names[0]}</Th>
+          <Th className="w-[32%]">{names[1]}</Th>
+          <Th>{t('Difference')}</Th>
         </tr>
       </thead>
       <tbody>
@@ -56,21 +75,16 @@ export function CompareTable({ metrics, labelA, labelB }: { metrics: MetricPair[
           return (
             <tr key={`${pair.node_id}/${pair.metric}`}>
               <Td>
-                <Mono>{pair.node_id}</Mono>
+                <span className="block text-ink">{RunWords.result(pair.metric)}</span>
+                {many && <span className="text-xs text-ink-muted">{pair.node_id}</span>}
               </Td>
-              <Td>{pair.metric}</Td>
-              <Td className="font-mono text-xs">{formatValue(pair.a)}</Td>
-              <Td className="font-mono text-xs">{formatValue(pair.b)}</Td>
-              <Td
-                className={cn(
-                  'font-mono text-xs',
-                  delta.tone === 'better' && 'text-pass',
-                  delta.tone === 'worse' && 'text-fail',
-                  delta.tone === 'same' && 'text-ink-muted',
-                )}
-              >
-                {delta.text}
+              <Td className="pr-6">
+                <Cell metric={pair.metric} value={pair.a} start={start} />
               </Td>
+              <Td className="pr-6">
+                <Cell metric={pair.metric} value={pair.b} start={start} />
+              </Td>
+              <Td className={cn('whitespace-nowrap', delta.tone === 'better' ? 'text-pass' : delta.tone === 'worse' ? 'text-fail' : 'text-ink-muted')}>{delta.text || '–'}</Td>
             </tr>
           );
         })}

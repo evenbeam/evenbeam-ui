@@ -16,7 +16,9 @@ export interface StudioNodeData extends Record<string, unknown> {
 }
 
 export type StudioNode = Node<StudioNodeData, 'studio'>;
-export type StudioEdge = Edge<{ portType: string }>;
+/** ``waits``: nothing came yet. ``held``: the run is paused or stopped there. */
+export type LineState = 'idle' | 'waits' | 'runs' | 'held' | 'done';
+export type StudioEdge = Edge<{ portType: string; state?: LineState }>;
 
 /** A JSON Schema as Pydantic writes it for a node config. */
 export interface JsonSchema {
@@ -43,13 +45,13 @@ export interface JsonSchema {
 export const PORT_COLORS: Record<string, string> = {
   dataset: '#60a5fa',
   model: '#f472b6',
-  prompt: '#c084fc',
-  predictions: '#a78bfa',
-  rate: '#5eead4',
-  latency: '#fbbf24',
-  scores: '#34d399',
-  comparison: '#fb923c',
-  verdict: '#f87171',
+  prompt: '#a78bfa',
+  predictions: '#22d3ee',
+  rate: '#4ade80',
+  latency: '#4ade80',
+  scores: '#4ade80',
+  comparison: '#4ade80',
+  verdict: '#4ade80',
   report: '#d4d4d8',
   lab_result: '#38bdf8',
 };

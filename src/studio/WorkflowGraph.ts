@@ -4,8 +4,8 @@ import { nodeHeight } from './nodeSize';
 import { SchemaDefaults } from './SchemaDefaults';
 import { portColor, type StudioEdge, type StudioNode } from './model';
 
-const COLUMN_PX = 262;
-const GAP_PX = 16;
+const COLUMN_PX = 292;
+const GAP_PX = 24;
 
 /**
  * Converts between the canvas (React Flow nodes and edges) and the
@@ -103,6 +103,7 @@ export class WorkflowGraph {
       sourceHandle: sourcePort,
       target,
       targetHandle: targetPort,
+      type: 'beam',
       data: { portType },
       style: { stroke: color, strokeWidth: 2 },
     };

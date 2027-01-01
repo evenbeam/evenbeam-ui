@@ -1,7 +1,7 @@
 import { Plus, RotateCw } from 'lucide-react';
 import { useState } from 'react';
 import type { DatasetFields as Report, FieldReport, FieldRule } from '../api/types';
-import { Button, ErrorState, Mono, Progress, Spinner, Table, Td, Th, useToast } from '../components/ui';
+import { Button, ErrorState, Facts, Mono, Progress, Spinner, Table, Td, Th, useToast } from '../components/ui';
 import { t } from '../i18n';
 import { cn } from '../lib/utils';
 import { useFields, useSetFields } from './api';
@@ -74,11 +74,13 @@ export function DatasetFields({ id, canWrite }: { id: number; canWrite: boolean 
                 <KindMark kind={rule.kind} />
               </Td>
               <Td className="max-w-xs">{FieldWords.rule(rule)}</Td>
-              <Td className={rule.use === 'none' ? 'text-ink-muted' : undefined}>{FieldWords.use(rule.use)}</Td>
+              <Td className={rule.use === 'none' ? 'text-ink-muted' : rule.use === 'answer' ? 'text-link' : undefined}>{FieldWords.use(rule.use)}</Td>
               <Td>
-                <div className="flex min-w-32 flex-col gap-1">
+                <div className="flex min-w-44 items-center gap-2.5">
+                  <span className="flex-1">
+                    <Progress value={report.rows ? fits / report.rows : 1} tone={fits === report.rows ? 'pass' : 'fail'} label={t('Rows that fit {0}', rule.name)} />
+                  </span>
                   <span className="text-[13px] tabular-nums">{t('{0} of {1}', fits, report.rows)}</span>
-                  <Progress value={report.rows ? fits / report.rows : 1} tone={fits === report.rows ? 'pass' : 'fail'} label={t('Rows that fit {0}', rule.name)} />
                 </div>
               </Td>
               {canWrite && (
@@ -99,6 +101,17 @@ export function DatasetFields({ id, canWrite }: { id: number; canWrite: boolean 
           .map((field) => (
             <Values key={field.rule.name} field={field} />
           ))}
+        <section aria-label={t('When a row does not fit')} className="rounded-xl border border-line text-[13px]">
+          <h3 className="px-4 py-3 text-sm font-semibold text-strong">{t('When a row does not fit')}</h3>
+          <Facts
+            plain
+            facts={[
+              { name: t('In the app'), value: t('the version cannot be saved') },
+              { name: t('In a file'), value: t('the import shows the rows before it adds them') },
+              { name: t('In a gate'), value: t('the gate does not start') },
+            ]}
+          />
+        </section>
       </div>
       {editing !== null && (
         <FieldWindow

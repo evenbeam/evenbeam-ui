@@ -6,17 +6,17 @@ import { useUsers } from '../api/queries';
 import type { User } from '../api/types';
 import { useMe } from '../auth/session';
 import { appUrl, CopyLink } from '../components/CopyLink';
-import { Button, Card, CardHeader, ErrorState, Modal, SearchBox, Spinner, StateChip, Table, Td, Th, useToast } from '../components/ui';
+import { Button, ErrorState, Menu, Modal, Spinner, StateChip, Table, Td, Th, useToast, type MenuItem } from '../components/ui';
 import { t } from '../i18n';
+import { formatAgo } from '../lib/format';
 
 /** The name that an account has after its personal data is gone. */
 const ERASED = /^deleted-\d+$/;
 
 /** Every account, for the platform admin. */
-export function UsersCard() {
+export function UsersTable({ search }: { search: string }) {
   const users = useUsers(true);
   const me = useMe();
-  const [search, setSearch] = useState('');
   const [linking, setLinking] = useState<User | null>(null);
   const [leaving, setLeaving] = useState<User | null>(null);
   const [closing, setClosing] = useState<User | null>(null);
@@ -26,8 +26,7 @@ export function UsersCard() {
   const wanted = search.trim().toLowerCase();
   const shown = (users.data ?? []).filter((user) => `${user.username} ${user.display_name}`.toLowerCase().includes(wanted));
   return (
-    <Card className="overflow-hidden">
-      <CardHeader title={t('People')} note={users.data && `${users.data.length}`} actions={<SearchBox label={t('Find a user')} value={search} onChange={setSearch} />} />
+    <>
       {users.error ? (
         <div className="p-4">
           <ErrorState error={users.error} />
@@ -39,9 +38,10 @@ export function UsersCard() {
           <thead>
             <tr>
               <Th>{t('Username')}</Th>
-              <Th>{t('Display name')}</Th>
-              <Th>{t('Role')}</Th>
+              <Th>{t('Name')}</Th>
+              <Th>{t('Rights')}</Th>
               <Th>{t('Status')}</Th>
+              <Th>{t('Last seen')}</Th>
               <Th>
                 <span className="sr-only">{t('Actions')}</span>
               </Th>
@@ -54,9 +54,10 @@ export function UsersCard() {
                   <span className="font-semibold text-strong">{user.username}</span>
                 </Td>
                 <Td>{user.display_name || <span className="text-ink-muted">{t('none')}</span>}</Td>
-                <Td>{user.is_admin ? t('platform admin') : user.is_auditor ? t('auditor: reads everything') : t('team roles only')}</Td>
+                <Td>{user.is_admin ? t('platform admin') : user.is_auditor ? t('auditor: reads everything') : t('by team')}</Td>
                 <Td><StateChip tone={user.is_active ? 'good' : 'none'}>{user.is_active ? t('ACTIVE') : t('INACTIVE')}</StateChip></Td>
-                <Td>
+                <Td className="whitespace-nowrap text-ink-muted">{user.last_seen_at ? formatAgo(user.last_seen_at) : t('never')}</Td>
+                <Td className="text-right">
                   {user.username !== me.data?.username && (
                     <UserActions
                       user={user}
@@ -80,7 +81,7 @@ export function UsersCard() {
       {oneStep && <RemoveTwoStep user={oneStep} onDone={() => setOneStep(null)} />}
       {erasing && <ErasePerson user={erasing} onDone={() => setErasing(null)} />}
       {closing && <CloseAccount user={closing} onDone={() => setClosing(null)} />}
-    </Card>
+    </>
   );
 }
 
@@ -106,55 +107,21 @@ function UserActions({ user, onLink, onSignOut, onClose, onAdmin, onOneStep, onE
         onError: (error) => toast(error.message, 'error'),
       },
     );
-  return (
-    <div className="flex flex-wrap justify-end gap-1.5">
-      {(user.is_active || user.is_admin) && (
-        <Button size="sm" variant="ghost" onClick={onAdmin} aria-label={user.is_admin ? t('Take the admin rights of {0}', user.username) : t('Make {0} an admin', user.username)}>
-          <ShieldCheck aria-hidden className="size-4" /> {user.is_admin ? t('Take admin rights') : t('Make admin')}
-        </Button>
-      )}
-      {user.is_active && !user.is_admin && (
-        <Button
-          size="sm"
-          variant="ghost"
-          busy={audit.isPending}
-          onClick={() => audit.mutate({ username: user.username, auditor: !user.is_auditor }, { onError: (error) => toast(error.message, 'error') })}
-          aria-label={user.is_auditor ? t('{0} is no auditor any more', user.username) : t('Make {0} an auditor', user.username)}
-        >
-          <Eye aria-hidden className="size-4" /> {user.is_auditor ? t('End audit') : t('Make auditor')}
-        </Button>
-      )}
-      {user.is_active && (
-        <>
-          <Button size="sm" variant="ghost" onClick={onLink} aria-label={t('Password link for {0}', user.username)}>
-            <KeyRound aria-hidden className="size-4" /> {t('Password link')}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onSignOut} aria-label={t('Sign {0} out everywhere', user.username)}>
-            <LogOut aria-hidden className="size-4" /> {t('End sessions')}
-          </Button>
-        </>
-      )}
-      {user.two_step && (
-        <Button size="sm" variant="ghost" onClick={onOneStep} aria-label={t('Two-step sign-in of {0} off', user.username)}>
-          <ShieldOff aria-hidden className="size-4" /> {t('Two-step off')}
-        </Button>
-      )}
-      {!user.is_active && !ERASED.test(user.username) && (
-        <Button size="sm" variant="ghost" onClick={onErase} aria-label={t('Erase the data of {0}', user.username)}>
-          <Eraser aria-hidden className="size-4" /> {t('Erase data')}
-        </Button>
-      )}
-      {user.is_active ? (
-        <Button size="sm" variant="ghost" onClick={onClose} aria-label={t('Deactivate {0}', user.username)}>
-          <UserX aria-hidden className="size-4" /> {t('Deactivate')}
-        </Button>
-      ) : (
-        <Button size="sm" variant="ghost" busy={activate.isPending} onClick={open} aria-label={t('Activate {0}', user.username)}>
-          <UserCheck aria-hidden className="size-4" /> {t('Activate')}
-        </Button>
-      )}
-    </div>
-  );
+  const turnAudit = () => audit.mutate({ username: user.username, auditor: !user.is_auditor }, { onError: (error) => toast(error.message, 'error') });
+  const items: MenuItem[] = [
+    ...(user.is_active || user.is_admin ? [{ label: user.is_admin ? t('Take admin rights') : t('Make admin'), Icon: ShieldCheck, onSelect: onAdmin }] : []),
+    ...(user.is_active && !user.is_admin ? [{ label: user.is_auditor ? t('End audit') : t('Make auditor'), Icon: Eye, onSelect: turnAudit }] : []),
+    ...(user.is_active
+      ? [
+          { label: t('Password link'), Icon: KeyRound, onSelect: onLink },
+          { label: t('End sessions'), Icon: LogOut, onSelect: onSignOut },
+        ]
+      : []),
+    ...(user.two_step ? [{ label: t('Two-step off'), Icon: ShieldOff, onSelect: onOneStep }] : []),
+    ...(!user.is_active && !ERASED.test(user.username) ? [{ label: t('Erase data'), Icon: Eraser, onSelect: onErase, danger: true }] : []),
+    user.is_active ? { label: t('Deactivate'), Icon: UserX, onSelect: onClose, danger: true } : { label: t('Activate'), Icon: UserCheck, onSelect: open },
+  ];
+  return <Menu label={t('More for {0}', user.username)} items={items} />;
 }
 
 function AdminRights({ user, onDone }: { user: User; onDone: () => void }) {

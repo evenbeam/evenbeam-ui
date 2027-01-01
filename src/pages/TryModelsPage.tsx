@@ -1,30 +1,14 @@
 import { CostNote } from '../spend/CostNote';
 import { TokensLeft } from '../projects/TokensLeft';
+import { Pencil, Play, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ModelPlace } from '../agent/ModelPlace';
 import { askModel, useOllama, useSetOllama } from '../api/platform';
 import { useModels } from '../api/queries';
-import type { OllamaReport, TrialAnswer } from '../api/types';
+import type { ModelList, OllamaReport, TrialAnswer } from '../api/types';
 import { useAccess } from '../auth/session';
-import {
-  BUTTON_BASE,
-  BUTTON_SIZES,
-  BUTTON_VARIANTS,
-  Button,
-  Card,
-  CardHeader,
-  EmptyState,
-  ErrorState,
-  Mono,
-  PageHeader,
-  SelectField,
-  LongWait,
-  Spinner,
-  StateBar,
-  TextAreaField,
-  TextField,
-} from '../components/ui';
+import { Button, Card, EmptyState, ErrorState, LongWait, Modal, PageHeader, SearchBox, SelectInput, StateBar, TextAreaField, TextField, WindowFoot } from '../components/ui';
 import { t } from '../i18n';
 import { Page } from '../layout/AppShell';
 import { formatSeconds } from '../lib/format';
@@ -47,24 +31,21 @@ export function TryModelsPage() {
   const models = useModels(project || undefined);
   const [question, setQuestion] = useState(EXAMPLE);
   const [system, setSystem] = useState(EXAMPLE_SYSTEM);
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [dialog, setDialog] = useState<'models' | 'system' | null>(null);
   const [results, setResults] = useState<Record<string, Result>>({});
   const [asking, setAsking] = useState<string | null>(null);
-  const [best, setBest] = useState<string | null>(null);
-  const [wins, setWins] = useState<Record<string, number>>({});
-  const [asked, setAsked] = useState(0);
   const names = models.data?.models ?? [];
-  const chosen = picked.filter((name) => names.includes(name));
+  // The first visit starts with two models, so that there is something to compare.
+  const chosen = (picked ?? names.slice(0, 2)).filter((name) => names.includes(name));
   const answered = chosen.length > 0 && chosen.every((name) => results[name]) && asking === null;
 
   const change = (update: () => void) => {
     update();
     setResults({});
-    setBest(null);
   };
   const ask = async () => {
     setResults({});
-    setBest(null);
     for (const model of chosen) {
       setAsking(model);
       const result: Result = await askModel(project, { model, question: question.trim(), system: system.trim(), temperature: 0, max_tokens: 1024 }).catch((error: Error) => ({
@@ -74,160 +55,175 @@ export function TryModelsPage() {
       setResults((now) => ({ ...now, [model]: result }));
     }
     setAsking(null);
-    setAsked((count) => count + 1);
-  };
-  const choose = (model: string) => {
-    setBest(model);
-    setWins((now) => ({ ...now, [model]: (now[model] ?? 0) + 1 }));
   };
   const ready = chosen.length > 0 && question.trim() !== '' && project !== '' && asking === null;
   return (
     <Page>
-      <PageHeader crumb={`${project || t('Build')} / ${t('Build')}`} title={t('Try models')} />
-      {admin && <OllamaBar />}
-      <StateBar
-        label={t('State')}
-        state={asking ? t('ASKING') : answered ? t('ANSWERED') : t('READY')}
-        tone={asking ? 'wait' : answered ? 'good' : 'none'}
-        line={
-          asking
-            ? t('{0} models, one after the other, so that the times are fair', chosen.length)
-            : answered
-              ? best
-                ? t('you like {0}. Ask one more question, or keep it.', best)
-                : t('Which answer is the best?')
-              : chosen.length > 0
-                ? t('{0} models will answer', chosen.length)
-                : t('choose one model or more')
-        }
-      >
-        <TokensLeft project={project} />
-        <CostNote project={project} work={ready ? { questions: chosen.map((model) => ({ model, text: system + question, max_tokens: 1024 })) } : null} />
-        <Button variant={answered && best ? 'secondary' : 'primary'} disabled={!ready} busy={asking !== null} onClick={() => void ask()}>
-          {answered ? t('Ask again') : t('Ask')}
-        </Button>
-        {best && (
-          <Link
-            to={`/agents?model=${encodeURIComponent(best)}${system.trim() ? `&system=${encodeURIComponent(system.trim())}` : ''}`}
-            className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.primary)}
-          >
-            {t('Make an agent with it')}
-          </Link>
-        )}
-      </StateBar>
-      <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex min-w-0 flex-col gap-3.5">
-          <Card>
-            <CardHeader title={t('Your question')} />
-            <div className="grid gap-4 border-t border-line p-[18px]">
-              <TextAreaField label={t('Question')} rows={3} value={question} maxLength={20000} onChange={(event) => change(() => setQuestion(event.target.value))} className="font-sans text-sm" />
-              <TextAreaField
-                label={t('Instructions for the model (optional)')}
-                rows={2}
-                value={system}
-                maxLength={20000}
-                onChange={(event) => change(() => setSystem(event.target.value))}
-                className="min-h-16 font-sans text-sm"
-              />
-            </div>
-          </Card>
+      <PageHeader title={t('Try models')} />
+      {admin && names.length === 0 && !models.isPending && <OllamaBar />}
+      {models.error && <ErrorState error={models.error} />}
+      {names.length === 0 && !models.isPending && !models.error ? (
+        <Card>
+          <EmptyState title={t('No model answers.')}>
+            {t('Connect an Ollama or a provider first.')}{' '}
+            {admin && (
+              <Link to="/providers" className="text-link hover:underline">
+                {t('Open Providers')}
+              </Link>
+            )}
+          </EmptyState>
+        </Card>
+      ) : (
+        <Card className="flex flex-col gap-3.5 px-[18px] py-4">
+          <TextAreaField label={t('Question')} rows={2} value={question} maxLength={20000} onChange={(event) => change(() => setQuestion(event.target.value))} className="min-h-16 font-sans text-sm" />
+          <div className="flex flex-wrap items-center gap-2">
+            {chosen.map((name) => (
+              <button
+                key={name}
+                type="button"
+                disabled={asking !== null}
+                aria-label={t('Leave out {0}', name)}
+                onClick={() => change(() => setPicked(chosen.filter((item) => item !== name)))}
+                className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-line-strong px-2.5 text-[13px] text-ink hover:border-primary-500 disabled:opacity-60"
+              >
+                {name} <X aria-hidden className="size-3.5 text-ink-muted" />
+              </button>
+            ))}
+            {chosen.length < MOST && (
+              <Button size="sm" variant="ghost" disabled={asking !== null} onClick={() => setDialog('models')}>
+                <Plus aria-hidden className="size-4" /> {t('Add a model')}
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" onClick={() => setDialog('system')}>
+              <Pencil aria-hidden className="size-3.5" /> {t('Instructions')}
+            </Button>
+            {projects.length > 1 && (
+              <span className="w-48">
+              <SelectInput label={t('Project')} value={project} onChange={(event) => setProject(event.target.value)}>
+                {projects.map((item) => (
+                  <option key={item.slug} value={item.slug}>
+                    {item.name}
+                  </option>
+                ))}
+              </SelectInput>
+              </span>
+            )}
+            <span className="flex-1" />
+            <TokensLeft project={project} />
+            <CostNote project={project} work={ready ? { questions: chosen.map((model) => ({ model, text: system + question, max_tokens: 1024 })) } : null} />
+            <Button variant="primary" disabled={!ready} busy={asking !== null} onClick={() => void ask()}>
+              <Play aria-hidden className="size-4" /> {answered ? t('Ask again') : t('Ask')}
+            </Button>
+          </div>
+        </Card>
+      )}
+      {chosen.length > 0 && (
+        <div className={cn('grid items-stretch gap-3.5', chosen.length > 1 && 'md:grid-cols-2', chosen.length === 3 && 'xl:grid-cols-3', chosen.length === 4 && '2xl:grid-cols-4')}>
           {chosen.map((model) => (
-            <Answer key={model} model={model} result={results[model]} asking={asking === model} best={best} onBest={answered ? () => choose(model) : undefined} />
+            <Answer
+              key={model}
+              model={model}
+              place={models.data?.details?.find((item) => item.name === model)}
+              result={results[model]}
+              asking={asking === model}
+              to={`/agents?model=${encodeURIComponent(model)}${system.trim() ? `&system=${encodeURIComponent(system.trim())}` : ''}`}
+            />
           ))}
         </div>
-        <div className="flex min-w-0 flex-col gap-3.5">
-          <Card className="overflow-hidden">
-            <CardHeader title={t('Models')} note={t('up to {0}', MOST)} />
-            {projects.length > 1 && (
-              <div className="border-t border-line px-[18px] py-3">
-                <SelectField label={t('Project')} value={project} onChange={(event) => setProject(event.target.value)} hint={t('Its daily limit and its providers count.')}>
-                  {projects.map((item) => (
-                    <option key={item.slug} value={item.slug}>
-                      {item.name}
-                    </option>
-                  ))}
-                </SelectField>
-              </div>
-            )}
-            {models.error ? (
-              <ErrorState error={models.error} />
-            ) : models.isPending ? (
-              <Spinner />
-            ) : names.length === 0 ? (
-              <EmptyState title={t('No model answers.')}>{t('Connect an Ollama or a provider first.')}</EmptyState>
-            ) : (
-              <ul className="max-h-[520px] overflow-y-auto">
-                {names.map((name) => {
-                  const on = chosen.includes(name);
-                  return (
-                    <li key={name} className={cn('flex min-h-[52px] items-center gap-2 border-t border-line px-[18px] py-2', on && 'bg-amber-soft/45')}>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-semibold break-words text-strong">{name}</span>
-                        <ModelPlace place={models.data.details?.find((item) => item.name === name)} />
-                      </span>
-                      <Button
-                        size="sm"
-                        aria-pressed={on}
-                        disabled={asking !== null || (!on && chosen.length >= MOST)}
-                        aria-label={on ? t('Leave out {0}', name) : t('Choose {0}', name)}
-                        onClick={() => change(() => setPicked(on ? chosen.filter((item) => item !== name) : [...chosen, name]))}
-                      >
-                        {on ? t('Chosen') : t('Choose')}
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
-          {asked > 0 && (
-            <Card>
-              <CardHeader title={t('Your choices')} note={t('{0} questions', asked)} />
-              <ul className="border-t border-line px-[18px] py-2 text-[13px]">
-                {Object.entries(wins)
-                  .sort((a, b) => b[1] - a[1])
-                  .map(([name, count]) => (
-                    <li key={name} className="flex min-h-8 items-center justify-between gap-3">
-                      <span className="min-w-0 break-words text-strong">{name}</span>
-                      <Mono>{count}</Mono>
-                    </li>
-                  ))}
-              </ul>
-              <p className="px-[18px] pb-4 text-xs text-ink-muted">{t('Good for a first choice. Only a gate proves it.')}</p>
-            </Card>
-          )}
-        </div>
-      </div>
+      )}
+      {dialog === 'models' && (
+        <ModelsWindow
+          names={names}
+          places={models.data?.details ?? []}
+          chosen={chosen}
+          onChange={(next) => change(() => setPicked(next))}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'system' && (
+        <Modal size="md" title={t('Instructions')} note={t('Every model gets them before the question.')} onClose={() => setDialog(null)}>
+          <div className="flex flex-col gap-4">
+            <TextAreaField label={t('Instructions for the model (optional)')} rows={6} value={system} maxLength={20000} onChange={(event) => change(() => setSystem(event.target.value))} className="font-sans text-sm" />
+            <WindowFoot left={<span />}>
+              <Button variant="primary" onClick={() => setDialog(null)}>
+                {t('Done')}
+              </Button>
+            </WindowFoot>
+          </div>
+        </Modal>
+      )}
     </Page>
   );
 }
 
-function Answer({ model, result, asking, best, onBest }: { model: string; result: Result | undefined; asking: boolean; best: string | null; onBest?: () => void }) {
-  const failed = result && 'error' in result;
+/** The models that can answer, up to four. */
+function ModelsWindow({ names, places, chosen, onChange, onClose }: { names: string[]; places: NonNullable<ModelList['details']>; chosen: string[]; onChange: (chosen: string[]) => void; onClose: () => void }) {
+  const [search, setSearch] = useState('');
+  const found = names.filter((name) => name.toLowerCase().includes(search.trim().toLowerCase()));
   return (
-    <Card aria-label={model} className={cn(best === model && 'border-primary-500')}>
-      <CardHeader
-        title={model}
-        note={result && !failed ? [formatSeconds(result.latency_s), result.load_s && t('+ {0} model load', formatSeconds(result.load_s)), result.tokens_per_s && t('{0} tok/s', Math.round(result.tokens_per_s))].filter(Boolean).join(' · ') : undefined}
-        actions={
-          onBest &&
-          result &&
-          !failed && (
-            <Button size="sm" variant={best === model ? 'primary' : 'secondary'} disabled={best !== null} onClick={onBest}>
-              {best === model ? t('✓ Best') : t('This is the best')}
-            </Button>
-          )
-        }
-      />
+    <Modal size="md" title={t('Models')} note={t('up to {0}', MOST)} onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        {names.length > 8 && <SearchBox label={t('Find a model')} value={search} onChange={setSearch} />}
+        <ul className="flex max-h-[50vh] flex-col gap-2 overflow-y-auto">
+          {found.map((name) => {
+            const on = chosen.includes(name);
+            return (
+              <li key={name}>
+                <label className={cn('flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-2.5', on ? 'border-primary-500' : 'border-line-strong')}>
+                  <input
+                    type="checkbox"
+                    aria-label={name}
+                    checked={on}
+                    disabled={!on && chosen.length >= MOST}
+                    onChange={() => onChange(on ? chosen.filter((item) => item !== name) : [...chosen, name])}
+                    className="size-4 accent-primary-500"
+                  />
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-strong">{name}</span>
+                  <ModelPlace place={places.find((item) => item.name === name)} />
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+        <WindowFoot left={<span />}>
+          <Button variant="primary" onClick={onClose}>
+            {t('Done')}
+          </Button>
+        </WindowFoot>
+      </div>
+    </Modal>
+  );
+}
+
+function Answer({ model, place, result, asking, to }: { model: string; place: NonNullable<ModelList['details']>[number] | undefined; result: Result | undefined; asking: boolean; to: string }) {
+  const failed = result && 'error' in result;
+  const tokens = result && !failed ? (result.prompt_tokens ?? 0) + (result.completion_tokens ?? 0) : 0;
+  return (
+    <Card aria-label={model} className="eb-enter flex flex-col">
+      <div className="flex items-center gap-3 px-[18px] pt-3.5">
+        <span className="min-w-0 flex-1 truncate font-semibold text-strong">{model}</span>
+        <ModelPlace place={place} />
+        {result && !failed && (
+          <Link to={to} className="shrink-0 text-[13px] text-link hover:underline">
+            {t('Use in an agent')}
+          </Link>
+        )}
+      </div>
       {asking ? (
         <LongWait />
       ) : failed ? (
-        <p role="alert" className="border-t border-line px-[18px] py-3 text-[13px] text-fail">
+        <p role="alert" className="flex-1 px-[18px] py-3.5 text-[13px] text-fail">
           {result.error}
         </p>
       ) : (
-        <p className={cn('border-t border-line px-[18px] py-3 text-sm break-words whitespace-pre-wrap', result ? 'text-ink' : 'text-ink-muted')}>
-          {result ? result.output || t('(an empty answer)') : t('waits for the question')}
+        <p className={cn('flex-1 px-[18px] py-3.5 text-sm break-words whitespace-pre-wrap', result ? 'text-ink' : 'text-ink-muted')}>{result ? result.output || t('(an empty answer)') : t('waits for the question')}</p>
+      )}
+      {result && !failed && (
+        <p className="flex flex-wrap gap-x-4 border-t border-line px-[18px] py-2.5 text-xs text-ink-muted tabular-nums">
+          <b className="font-semibold text-ink">{formatSeconds(result.latency_s)}</b>
+          {result.load_s ? <span>{t('+ {0} model load', formatSeconds(result.load_s))}</span> : null}
+          {tokens > 0 && <span>{t('{0} tokens', tokens.toLocaleString())}</span>}
+          {result.tokens_per_s ? <span>{t('{0} tok/s', Math.round(result.tokens_per_s))}</span> : null}
         </p>
       )}
     </Card>

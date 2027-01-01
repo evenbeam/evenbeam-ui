@@ -116,6 +116,7 @@ export type ProjectQuota = Schemas['ProjectQuota'];
 export type QuotaSettings = Schemas['QuotaSettings'];
 export type NoteChange = Schemas['NoteChange'];
 export type ArchivedThing = Schemas['ArchivedThing'];
+export type OpenSession = Schemas['OpenSession'];
 export type OwnSuite = Schemas['OwnSuite'];
 export type SuiteTrialRow = Schemas['SuiteTrialRow'];
 export type Suite = Schemas['Suite'];

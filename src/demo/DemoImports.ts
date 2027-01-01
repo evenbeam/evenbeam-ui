@@ -12,6 +12,35 @@ export class DemoImports {
   private readonly traces = new Map<number, TraceRecord[]>();
   private candidates: CandidateRecord[] = [];
 
+  constructor() {
+    const refunds = [
+      ['I cancelled on day 9 after 40 calls. Do I get my money back?', 'yes', 'accepted'],
+      ['Can I get a refund after three weeks?', 'no', 'accepted'],
+      ['hello', null, 'rejected'],
+      ['We used 700 calls in the first week. Is a refund possible?', 'no', 'pending'],
+      ['My plan started yesterday. Can I cancel for the full price?', null, 'pending'],
+    ] as const;
+    this.seed(1, 'traces-december.jsonl', 'jsonl', 'can', 4 * 24, 'help-questions', Array.from({ length: 120 }, (_, index) => [`How do I change setting ${index + 1}?`, `Open Settings, line ${index + 1}.`, index % 5 === 4 ? 'rejected' : 'accepted'] as const));
+    this.seed(2, 'langfuse-export.json', 'langfuse', 'lena', 2, 'refund-golden', refunds);
+  }
+
+  /** An import that somebody of the team did before the visitor came. */
+  private seed(id: number, filename: string, format: ImportDetail['format'], by: string, hours: number, dataset: string, rows: readonly (readonly [string, string | null, CandidateRecord['status']])[]): void {
+    const traces = rows.map(([input, output], index): TraceRecord => ({ trace_id: `trace-${index + 1}`, source: { input, output }, output, messages: [], metadata: {} }));
+    const fields = { question: 'source.input', label: 'source.output' };
+    this.traces.set(id, traces);
+    this.imports.unshift({
+      id, filename, format, project: DemoData.PROJECT, records: rows.length, skipped: 0, skipped_records: [], personal_data: {}, samples: traces.slice(0, 3), mapping: { fields }, paths: ['input', 'output'], datasets: [dataset],
+      counts: { pending: 0, accepted: 0, rejected: 0 }, sha256: String(id).padStart(64, '0'), created_by: by, created_at: DemoData.ago(hours),
+    });
+    this.candidates.push(
+      ...rows.map(([question, label, status], index): CandidateRecord => ({
+        id: id * 10_000 + index, import_id: id, trace_id: `trace-${index + 1}`, fields: { question, label }, missing: label === null ? ['label'] : [], status, dataset_version_id: null,
+        reviewed_by: status === 'pending' ? null : by, reviewed_at: status === 'pending' ? null : DemoData.ago(hours),
+      })),
+    );
+  }
+
   async answer(method: string, path: string, url: URL, body: Body): Promise<unknown> {
     if (path === '/api/v1/imports') return method === 'POST' ? this.add(body.file as File, url.searchParams.get('project') ?? DemoData.PROJECT) : this.imports.map((item) => this.counted(item));
     const candidate = path.match(/^\/api\/v1\/candidates\/(\d+)$/);
@@ -54,7 +83,7 @@ export class DemoImports {
     const traces: TraceRecord[] = records.map((record, index) => ({ trace_id: String(record.trace_id ?? record.id ?? `trace-${index + 1}`), source: record, output: typeof record.output === 'string' ? record.output : null, messages: [], metadata: {} }));
     const id = this.imports.length + 1;
     const detail: ImportDetail = {
-      id, project, filename: file.name, format: content.trim().startsWith('[') ? 'langfuse' : 'jsonl', records: records.length, skipped: 0, skipped_records: [], personal_data: {}, samples: traces.slice(0, 3), mapping: null,
+      id, project, filename: file.name, datasets: [], format: content.trim().startsWith('[') ? 'langfuse' : 'jsonl', records: records.length, skipped: 0, skipped_records: [], personal_data: {}, samples: traces.slice(0, 3), mapping: null,
       paths: [...new Set(records.flatMap((record) => DemoImports.paths(record)))], counts: { pending: 0, accepted: 0, rejected: 0 }, sha256: String(id).padStart(64, '0'), created_by: 'lena', created_at: new Date().toISOString(),
     };
     this.imports.unshift(detail);
@@ -93,6 +122,7 @@ export class DemoImports {
   private accept(item: ImportDetail, body: Body) {
     const ids = new Set(body.candidate_ids as number[]);
     const rows = this.candidates.filter((row) => ids.has(row.id));
+    item.datasets = [...new Set([...(item.datasets ?? []), String(DemoData.assets.find((asset) => asset.id === Number(body.dataset_id))?.name ?? (body.new_dataset_name || 'from-production'))])];
     for (const row of rows) Object.assign(row, { status: 'accepted', reviewed_by: 'lena', reviewed_at: new Date().toISOString() });
     const fields = rows.map((row) => row.fields as Body);
     const note = String(body.note || t('From the import of {0}', item.filename));

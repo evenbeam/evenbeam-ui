@@ -42,10 +42,10 @@ export class DemoApi {
     [/^\/api\/v1\/suites\/([^/]+)$/, (m) => DemoData.suite(m[1])],
     [/^\/api\/v1\/datasets$/, () => DemoData.builtIn],
     [/^\/api\/v1\/datasets\/sample$/, (_, url) => DemoData.sample(url.searchParams.get('path') ?? '')],
-    [/^\/api\/v1\/assets$/, (_, url) => DemoData.assets.filter((asset) => !url.searchParams.get('kind') || asset.kind === url.searchParams.get('kind'))],
+    [/^\/api\/v1\/assets$/, (_, url) => DemoData.assets.filter((asset) => !url.searchParams.get('kind') || asset.kind === url.searchParams.get('kind')).map((asset) => ({ ...asset, used_by: [...new Set(asset.history.flatMap((version) => version.used_by ?? []).map((ref) => ref.split('@')[0]))] }))],
     [/^\/api\/v1\/assets\/(\d+)$/, (m) => DemoData.assets.find((asset) => asset.id === Number(m[1]))],
     [/^\/api\/v1\/assets\/(\d+)\/versions\/(\d+)\/rows$/, (m) => this.rows(Number(m[1]), Number(m[2]))],
-    [/^\/api\/v1\/prompts$/, () => DemoData.prompts],
+    [/^\/api\/v1\/prompts$/, () => DemoData.prompts.map((prompt) => ({ ...prompt, uses: [...prompt.history].reverse().flatMap((version) => version.uses ?? []).reverse() }))],
     [/^\/api\/v1\/prompts\/(\d+)$/, (m) => DemoData.prompts.find((prompt) => prompt.id === Number(m[1]))],
     [/^\/api\/v1\/prompts\/(\d+)\/diff$/, (m, url) => this.promptDiff(Number(m[1]), Number(url.searchParams.get('base') ?? 1), Number(url.searchParams.get('head') ?? 2))],
     [/^\/api\/v1\/workflows$/, () => DemoData.workflows()],
@@ -53,7 +53,7 @@ export class DemoApi {
     [/^\/api\/v1\/workflows\/(\d+)\/versions\/(\d+)$/, (m) => DemoData.workflowVersion(Number(m[1]), Number(m[2]))],
     [/^\/api\/v1\/nodes$/, () => DemoData.nodes],
     [/^\/api\/v1\/models$/, () => DemoData.models],
-    [/^\/api\/v1\/runs$/, () => DemoData.runs],
+    [/^\/api\/v1\/runs$/, (_, url) => this.runs(url)],
     [/^\/api\/v1\/runs\/queue$/, () => []],
     [/^\/api\/v1\/runs\/compare$/, (_, url) => this.compareRuns(url.searchParams.get('a') ?? '', url.searchParams.get('b') ?? '')],
     [/^\/api\/v1\/runs\/([^/]+)$/, (m) => DemoData.run(m[1])],
@@ -171,13 +171,28 @@ export class DemoApi {
     );
   }
 
+  private runs(url: URL) {
+    const status = url.searchParams.get('status');
+    const workflow = url.searchParams.get('workflow_id');
+    return DemoData.runs.filter((run) => (!status || run.status === status) && (!workflow || run.workflow_id === Number(workflow)));
+  }
+
+  private static readonly AREAS: Record<string, RegExp> = {
+    releases: /^(version|agent)\./,
+    gates: /^(gate|suite|revalidation|check_service)\./,
+    access: /^(user|auth|access|team|invite|api_key|project|quota)\./,
+    providers: /^(provider|gateway|outbound|labs)\./,
+  };
+
   private audit(url: URL) {
+    const area = DemoApi.AREAS[url.searchParams.get('area') ?? ''];
+    const search = (url.searchParams.get('search') ?? '').toLowerCase();
     const before = Number(url.searchParams.get('before') ?? Infinity);
     const action = url.searchParams.get('action');
     const actor = url.searchParams.get('actor');
     const since = Date.parse(url.searchParams.get('since') ?? '') || 0;
     const until = Date.parse(url.searchParams.get('until') ?? '') || Infinity;
-    const fits = (entry: (typeof DemoData.audit)[number]) => (!action || entry.action === action) && (!actor || entry.actor === actor) && Date.parse(entry.at) >= since && Date.parse(entry.at) < until;
+    const fits = (entry: (typeof DemoData.audit)[number]) => (!area || area.test(entry.action)) && `${entry.actor ?? ''} ${entry.action} ${entry.target}`.toLowerCase().includes(search) && (!action || entry.action === action) && (!actor || entry.actor === actor) && Date.parse(entry.at) >= since && Date.parse(entry.at) < until;
     return DemoData.audit.filter((entry) => entry.id < before && fits(entry)).slice(0, Number(url.searchParams.get('limit') ?? 100));
   }
 
@@ -228,7 +243,10 @@ export class DemoApi {
       a: first,
       b: second,
       duration_s: [seconds(first), seconds(second)],
-      metrics: [{ metric: 'match', node_id: 'match', a: { value: 0.947, lower: 0.871, upper: 0.979, n: 75 }, b: { value: 0.933, lower: 0.853, upper: 0.971, n: 75 } }],
+      metrics: [{ metric: 'match', node_id: 'match', a: { value: 0.67, lower: 0.55, upper: 0.76, n: 75 }, b: { value: 0.86, lower: 0.76, upper: 0.92, n: 75 } },
+        { metric: 'latency p95 s', node_id: 'match', a: { value: 4.2 }, b: { value: 3.9 } },
+        { metric: 'tokens', node_id: 'match', a: { value: 13500 }, b: { value: 19800 } },
+      ],
       only_a: [],
       only_b: [],
       settings: [{ node_id: 'model', field: 'alias', a: 'llama3.2:3b', b: 'llama3.2:1b' }],

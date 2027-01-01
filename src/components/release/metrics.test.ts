@@ -5,8 +5,8 @@ const summary = FAILED_GATE.summary!;
 
 describe('gate metrics', () => {
   it('names rates, checks and paired comparisons', () => {
-    expect(metricLabel('json_valid')).toBe('JSON validity');
-    expect(metricLabel('vs_baseline:match')).toBe('Task accuracy vs baseline');
+    expect(metricLabel('json_valid')).toBe('Valid JSON');
+    expect(metricLabel('vs_baseline:match')).toBe('Against live');
     expect(metricLabel('custom_rate')).toBe('custom rate');
   });
 
@@ -22,11 +22,11 @@ describe('gate metrics', () => {
   });
 
   it('writes rules in words', () => {
-    expect(checkRule(summary.checks[1])).toBe('95% lower bound ≥ 70%');
-    expect(checkRule(summary.checks[2])).toBe('p95 ≤ 10 s');
-    expect(thresholdRule({ min_ci_lower: 0.85 })).toBe('95% lower bound ≥ 85%');
-    expect(thresholdRule({ alpha: 0.05 })).toContain('α = 0.05');
-    expect(thresholdRule({ margin: 0.05, alpha: 0.05 })).toBe('at most 5 points worse than the baseline at α = 0.05');
-    expect(checkRule(summary.checks[3])).toBe('at most 5 points worse (one-sided lower bound)');
+    expect(checkRule(summary.checks[1])).toBe('sure of at least 70%');
+    expect(checkRule(summary.checks[2])).toBe('p95 at most 10 s');
+    expect(thresholdRule({ min_ci_lower: 0.85 })).toBe('sure of 85%');
+    expect(thresholdRule({ alpha: 0.05 })).toBe('not worse');
+    expect(thresholdRule({ margin: 0.05, alpha: 0.05 })).toBe('at most 5 points');
+    expect(checkRule(summary.checks[3])).toBe('at most 5 points worse');
   });
 });

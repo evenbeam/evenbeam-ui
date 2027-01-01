@@ -54,17 +54,15 @@ describe('installed labs', () => {
     renderRoutes(routes, '/operate/labs');
 
     // The Labs page opens only the labs that run; the others tell how to start them.
-    expect(await screen.findByRole('link', { name: 'Open the Prompt lab' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Open the RAG lab' })).not.toBeInTheDocument());
+    expect(await screen.findByRole('link', { name: 'Open the Prompts lab' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Open the Documents lab' })).not.toBeInTheDocument());
     expect(screen.getByText('make up STACK="… lab-rag"')).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Main' });
     fireEvent.click(within(nav).getByRole('button', { name: 'Operate' }));
     expect(within(nav).getByRole('link', { name: 'Teams' })).toBeInTheDocument();
-    // A page for admins is not in the menu and not in the tabs.
+    // A page for admins is not in the menu.
     expect(within(nav).queryByRole('link', { name: 'Providers' })).not.toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Nightly checks' })).toHaveAttribute('href', '/checks');
-    const tabs = screen.getByRole('navigation', { name: 'Operate pages' });
-    expect(within(tabs).queryByRole('link', { name: 'Providers' })).not.toBeInTheDocument();
   });
 
   it('tells how to start a lab that does not run', async () => {
@@ -80,7 +78,7 @@ describe('installed labs', () => {
 });
 
 describe('providers', () => {
-  it('shows key status, changes the allowlist and saves prices', async () => {
+  it('shows key status, and saves a price', async () => {
     const stub = new FetchStub()
       .on('GET', '/api/v1/me', 200, ADMIN)
       .on('GET', '/api/v1/system/status', 200, status(LABS))
@@ -94,25 +92,30 @@ describe('providers', () => {
     const groq = (await screen.findByText('api.groq.com')).closest('tr')!;
     expect(within(groq).getByText('set in .env')).toBeInTheDocument();
     expect(screen.queryByText(/gsk_/)).not.toBeInTheDocument();
-    const tabs = screen.getByRole('navigation', { name: 'Operate pages' });
-    expect(within(tabs).getByRole('link', { name: 'Providers' })).toBeInTheDocument();
 
-    fireEvent.click(within(groq).getByRole('button', { name: 'Block groq' }));
-    await waitFor(() => expect(stub.requests.some((request) => request.method === 'PUT' && request.url.endsWith('/admin/egress'))).toBe(true));
-    const egress = stub.requests.find((request) => request.url.endsWith('/admin/egress'))!;
-    expect(await egress.clone().json()).toEqual({ allowlist: [], reason: '' });
-
-    expect(await screen.findByLabelText('groq input price')).toHaveValue(0.29);
-    fireEvent.change(screen.getByLabelText('ollama output price'), { target: { value: '1.5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save prices' }));
+    fireEvent.click(within(groq).getByRole('button', { name: /^Open/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(await dialog.findByLabelText('Price in, 1M tokens')).toHaveValue(0.29);
+    fireEvent.change(dialog.getByLabelText('Price out, 1M tokens'), { target: { value: '1.5' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(stub.requests.some((request) => request.method === 'PUT' && request.url.endsWith('/admin/prices'))).toBe(true));
     const prices = stub.requests.find((request) => request.method === 'PUT' && request.url.endsWith('/admin/prices'))!;
-    expect(await prices.clone().json()).toEqual({
-      prices: [
-        { provider: 'groq', input_per_million: 0.29, output_per_million: 0.59 },
-        { provider: 'ollama', input_per_million: 0, output_per_million: 1.5 },
-      ],
-    });
+    expect(await prices.clone().json()).toEqual({ prices: [{ provider: 'groq', input_per_million: 0.29, output_per_million: 1.5 }] });
+  });
+
+  it('blocks a provider from its window', async () => {
+    const stub = new FetchStub()
+      .on('GET', '/api/v1/me', 200, ADMIN)
+      .on('GET', '/api/v1/system/status', 200, status(LABS))
+      .on('GET', '/api/v1/admin/providers', 200, REPORT)
+      .on('GET', '/api/v1/admin/prices', 200, { prices: [] })
+      .on('PUT', '/api/v1/admin/egress', 200, { ...REPORT, allowlist: [] });
+    stub.install();
+    renderRoutes(routes, '/providers');
+    fireEvent.click(within((await screen.findByText('api.groq.com')).closest('tr')!).getByRole('button', { name: /^Open/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Block groq' }));
+    await waitFor(() => expect(stub.requests.some((request) => request.method === 'PUT' && request.url.endsWith('/admin/egress'))).toBe(true));
+    expect(await stub.requests.find((request) => request.url.endsWith('/admin/egress'))!.clone().json()).toEqual({ allowlist: [], reason: '' });
   });
 });
 
@@ -136,7 +139,7 @@ describe('speed and tokens', () => {
       .install();
     renderRoutes(routes, '/gates/7');
 
-    expect(await screen.findByText('Speed and tokens')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Speed and tokens' }));
     expect(screen.getByText('0.12 s / 0.30 s')).toBeInTheDocument();
     expect(screen.getByText('42.5')).toBeInTheDocument();
     const row = screen.getByText('groq-qwen').closest('tr')!;
@@ -160,11 +163,11 @@ describe('audit log', () => {
     stub.install();
     renderRoutes(routes, '/audit');
 
-    expect(await screen.findByText('Page 1 · entries 1–50')).toBeInTheDocument();
-    expect(screen.queryByText('user:u50')).not.toBeInTheDocument();
+    expect(await screen.findByText('Page 1')).toBeInTheDocument();
+    expect(screen.queryByText('u50')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Newer' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Older' }));
     await waitFor(() => expect(stub.requests.some((request) => request.url.includes('before=151'))).toBe(true));
-    expect(await screen.findByText('Page 2 · entries 51–100')).toBeInTheDocument();
+    expect(await screen.findByText('Page 2')).toBeInTheDocument();
   });
 });

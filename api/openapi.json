@@ -702,6 +702,12 @@
               }
             ],
             "title": "Project"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
           }
         },
         "required": [
@@ -740,6 +746,17 @@
             ],
             "title": "Archived At"
           },
+          "archived_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived By"
+          },
           "deleted_on": {
             "anyOf": [
               {
@@ -773,6 +790,11 @@
               }
             ],
             "title": "Project"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
           }
         },
         "required": [
@@ -1146,6 +1168,17 @@
         "title": "AssetVersionRecord",
         "type": "object"
       },
+      "AuditArea": {
+        "description": "The groups of the log that a person looks for.",
+        "enum": [
+          "releases",
+          "gates",
+          "access",
+          "providers"
+        ],
+        "title": "AuditArea",
+        "type": "string"
+      },
       "AuditEntry": {
         "properties": {
           "action": {
@@ -1254,6 +1287,18 @@
           "kind": {
             "$ref": "#/components/schemas/AssetKind"
           },
+          "rules": {
+            "anyOf": [
+              {
+                "maxLength": 200000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules"
+          },
           "suite": {
             "anyOf": [
               {
@@ -1308,6 +1353,30 @@
             "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$",
             "title": "Name",
             "type": "string"
+          },
+          "repairs": {
+            "anyOf": [
+              {
+                "maxLength": 1000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repairs"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "maxLength": 200000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules"
           },
           "suite": {
             "anyOf": [
@@ -1812,6 +1881,26 @@
         "title": "DatasetSummary",
         "type": "object"
       },
+      "DayTokens": {
+        "description": "The tokens of all people on one day (UTC).",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "tokens"
+        ],
+        "title": "DayTokens",
+        "type": "object"
+      },
       "Decision": {
         "description": "The latest stage change of a version, from the audit log.",
         "properties": {
@@ -1943,6 +2032,14 @@
               "type": "string"
             },
             "title": "Pieces",
+            "type": "array"
+          },
+          "scores": {
+            "default": [],
+            "items": {
+              "type": "number"
+            },
+            "title": "Scores",
             "type": "array"
           }
         },
@@ -2416,6 +2513,16 @@
             "title": "Fields",
             "type": "array"
           },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "rows": {
             "anyOf": [
               {
@@ -2446,6 +2553,14 @@
               }
             ],
             "title": "Text"
+          },
+          "wrong_rows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NumberedRow"
+            },
+            "title": "Wrong Rows",
+            "type": "array"
           }
         },
         "title": "FileCheck",
@@ -3429,6 +3544,14 @@
             ],
             "title": "Created By"
           },
+          "datasets": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
           "filename": {
             "title": "Filename",
             "type": "string"
@@ -3540,6 +3663,14 @@
             ],
             "title": "Created By"
           },
+          "datasets": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
           "duplicates": {
             "title": "Duplicates",
             "type": "integer"
@@ -3620,6 +3751,14 @@
               }
             ],
             "title": "Created By"
+          },
+          "datasets": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Datasets",
+            "type": "array"
           },
           "filename": {
             "title": "Filename",
@@ -6180,6 +6319,26 @@
         "title": "NoteTarget",
         "type": "string"
       },
+      "NumberedRow": {
+        "description": "One row of a file with its number, from 1.",
+        "properties": {
+          "fields": {
+            "additionalProperties": true,
+            "title": "Fields",
+            "type": "object"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "fields"
+        ],
+        "title": "NumberedRow",
+        "type": "object"
+      },
       "ObservabilityReport": {
         "description": "Platform admins and auditors read the whole platform. Another user\nreads the use of the projects that they can open, and nothing of others.",
         "properties": {
@@ -6364,6 +6523,36 @@
           "this_computer"
         ],
         "title": "OllamaServer",
+        "type": "object"
+      },
+      "OpenSession": {
+        "description": "A browser where the user is signed in.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "here": {
+            "title": "Here",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "device",
+          "created_at",
+          "here"
+        ],
+        "title": "OpenSession",
         "type": "object"
       },
       "OperationChange": {
@@ -7079,6 +7268,14 @@
       "PersonLimits": {
         "description": "Everybody's daily tokens (platform admin).",
         "properties": {
+          "days": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DayTokens"
+            },
+            "title": "Days",
+            "type": "array"
+          },
           "people": {
             "items": {
               "$ref": "#/components/schemas/PersonLimit"
@@ -9158,6 +9355,51 @@
         "title": "RunCounts",
         "type": "object"
       },
+      "RunFigure": {
+        "description": "The first rate that the gate node of a run checked.",
+        "properties": {
+          "lower": {
+            "title": "Lower",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "proportion": {
+            "title": "Proportion",
+            "type": "number"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          },
+          "upper": {
+            "title": "Upper",
+            "type": "number"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "verdict",
+          "proportion",
+          "lower",
+          "upper"
+        ],
+        "title": "RunFigure",
+        "type": "object"
+      },
       "RunRecord": {
         "properties": {
           "answered": {
@@ -9191,6 +9433,16 @@
               }
             ],
             "title": "Error"
+          },
+          "figure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunFigure"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "finished_at": {
             "anyOf": [
@@ -9231,6 +9483,17 @@
             "title": "Params",
             "type": "object"
           },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
           "project": {
             "anyOf": [
               {
@@ -9241,6 +9504,17 @@
               }
             ],
             "title": "Project"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By"
           },
           "started_from": {
             "anyOf": [
@@ -9403,6 +9677,16 @@
             "title": "Created At",
             "type": "string"
           },
+          "figure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunFigure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "finished_at": {
             "anyOf": [
               {
@@ -9430,6 +9714,17 @@
             "title": "Id",
             "type": "string"
           },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
           "project": {
             "anyOf": [
               {
@@ -9440,6 +9735,17 @@
               }
             ],
             "title": "Project"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By"
           },
           "started_from": {
             "anyOf": [
@@ -10901,6 +11207,18 @@
             "default": false,
             "title": "Is Auditor",
             "type": "boolean"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
           },
           "two_step": {
             "default": false,
@@ -14417,7 +14735,7 @@
         ]
       },
       "post": {
-        "description": "Upload a JSONL dataset or a PDF/DOCX/TXT corpus as version 1 into\n``?project=`` (default: the user's personal project). With ``suite``,\nevery row must have the fields of that suite. ``fields`` names them\ndirectly, for the questions of one agent.",
+        "description": "Upload a JSONL dataset or a PDF/DOCX/TXT corpus as version 1 into\n``?project=`` (default: the user's personal project). With ``suite``,\nevery row must have the fields of that suite. ``fields`` names them\ndirectly, for the questions of one agent. ``rules`` is JSON of\nFieldRules: every row must fit. ``repairs`` is JSON of RowRepairs.",
         "operationId": "create_api_v1_assets_post",
         "parameters": [
           {
@@ -14477,7 +14795,7 @@
     },
     "/api/v1/assets/check": {
       "post": {
-        "description": "The checks of an upload without the upload: the first rows or the\nfirst text, or what is wrong. Nothing is stored.",
+        "description": "The checks of an upload without the upload: the first rows or the\nfirst text, or what is wrong. ``rules`` is JSON of FieldRules to try\non the rows. Nothing is stored.",
         "operationId": "check_api_v1_assets_check_post",
         "parameters": [
           {
@@ -15280,6 +15598,39 @@
                 }
               ],
               "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "area",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AuditArea"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Area"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
             }
           }
         ],
@@ -16880,6 +17231,68 @@
           }
         },
         "summary": "Links Seen",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/me/sessions": {
+      "get": {
+        "description": "The browsers where you are signed in, this one first.",
+        "operationId": "sessions_api_v1_me_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpenSession"
+                  },
+                  "title": "Response Sessions Api V1 Me Sessions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sessions",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/me/sessions/{session_id}": {
+      "delete": {
+        "description": "Sign one of your browsers out.",
+        "operationId": "end_session_api_v1_me_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Session",
         "tags": [
           "auth"
         ]
@@ -19557,6 +19970,22 @@
                 }
               ],
               "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RunStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
             }
           }
         ],

@@ -1,7 +1,7 @@
-import { Archive } from 'lucide-react';
+import { Archive, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { useArchive, type ThingRef } from '../api/archive';
-import { Button, Modal, useToast } from '../components/ui';
+import { Button, InfoBox, Modal, TextField, useToast, WindowFoot } from '../components/ui';
 import { t } from '../i18n';
 
 interface ArchiveButtonProps {
@@ -9,17 +9,21 @@ interface ArchiveButtonProps {
   name: string;
   /** Only the icon, for a row of a list. */
   small?: boolean;
+  /** What stops working. Then the user writes the name first. */
+  warning?: string;
   onDone?: () => void;
 }
 
 /** Asks once, then puts the thing away. It comes back on the page Archive. */
-export function ArchiveButton({ thing, name, small = false, onDone }: ArchiveButtonProps) {
+export function ArchiveButton({ thing, name, small = false, warning, onDone }: ArchiveButtonProps) {
   const archive = useArchive();
   const toast = useToast();
   const [asking, setAsking] = useState(false);
+  const [written, setWritten] = useState('');
+  const [reason, setReason] = useState('');
   const confirm = () =>
     archive.mutate(
-      { ...thing, archived: true },
+      { ...thing, archived: true, reason: reason.trim() },
       {
         onSuccess: () => {
           toast(t('{0} is archived.', name), 'success');
@@ -31,21 +35,29 @@ export function ArchiveButton({ thing, name, small = false, onDone }: ArchiveBut
     );
   return (
     <>
-      <Button size="sm" variant="ghost" onClick={() => setAsking(true)} aria-label={t('Archive {0}', name)} title={t('Archive {0}', name)}>
+      <Button size="sm" variant={small ? 'ghost' : 'secondary'} onClick={() => setAsking(true)} aria-label={t('Archive {0}', name)} title={t('Archive {0}', name)}>
         <Archive aria-hidden className="size-4" />
-        {!small && t('Archive')}
+        {!small && t('Archive it')}
       </Button>
       {asking && (
-        <Modal title={t('Archive {0}?', name)} onClose={() => setAsking(false)}>
-          <p className="text-sm text-ink-soft">{t('It leaves the lists. Old results stay, and you can bring it back in Data, Archive until its day there.')}</p>
-          <div className="mt-4 flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setAsking(false)}>
-              {t('Cancel')}
-            </Button>
-            <Button variant="primary" busy={archive.isPending} onClick={confirm}>
-              {t('Archive')}
-            </Button>
-          </div>
+        <Modal size="md" title={t('Archive {0}?', name)} onClose={() => setAsking(false)}>
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              confirm();
+            }}
+          >
+            {warning && <p className="text-sm text-ink-soft">{warning}</p>}
+            <InfoBox Icon={Undo2}>{t('Nothing is deleted. You can bring it back from the archive until its day there.')}</InfoBox>
+            <TextField label={t('Why (optional)')} value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} />
+            {warning && <TextField label={t('Write the name to continue')} placeholder={name} value={written} onChange={(event) => setWritten(event.target.value)} />}
+            <WindowFoot onCancel={() => setAsking(false)}>
+              <Button type="submit" variant={warning ? 'secondary' : 'primary'} busy={archive.isPending} disabled={Boolean(warning) && written.trim() !== name}>
+                <Archive aria-hidden className="size-4" /> {t('Archive {0}', name)}
+              </Button>
+            </WindowFoot>
+          </form>
         </Modal>
       )}
     </>

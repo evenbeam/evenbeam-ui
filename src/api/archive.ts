@@ -30,7 +30,7 @@ export function useDeleteForGood() {
 export function useArchive() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ archived, ...thing }: ThingRef & { archived: boolean }): Promise<ArchivedThing> => (await api.PUT('/api/v1/archive', { body: { ...thing, archived } })).data!,
+    mutationFn: async ({ archived, reason = '', ...thing }: ThingRef & { archived: boolean; reason?: string }): Promise<ArchivedThing> => (await api.PUT('/api/v1/archive', { body: { ...thing, archived, reason } })).data!,
     onSuccess: () => void queryClient.invalidateQueries(),
   });
 }

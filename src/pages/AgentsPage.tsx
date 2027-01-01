@@ -1,23 +1,31 @@
-import { PanelsTopLeft, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { AgentOverview } from '../agent/AgentOverview';
-import { useAgents, useOpenWork } from '../api/queries';
-import { useWritableProjects } from '../projects/ProjectContext';
-import { Button, Card, EmptyState, ErrorState, Mono, PageHeader, Pager, SearchBox, Spinner, StateChip } from '../components/ui';
-import { Page } from '../layout/AppShell';
-import { RegisterAgent } from './AgentForms';
+import { useSearchParams } from 'react-router';
+import { AgentCard } from '../agent/AgentCard';
+import { useAgents, useFleet, useOpenWork } from '../api/queries';
+import type { Agent, AgentType } from '../api/types';
+import { Button, Card, Chips, EmptyState, ErrorState, PageHeader, Pager, SearchBox, Select, Spinner } from '../components/ui';
+import { AgentRelease } from '../fleet/AgentRelease';
+import { ReleaseStep } from '../fleet/ReleaseStep';
 import { t } from '../i18n';
+import { Page } from '../layout/AppShell';
+import { useSelectedProject, useWritableProjects } from '../projects/ProjectContext';
+import { RegisterAgent } from './AgentForms';
 
 const PAGE = 24;
+type Order = 'work' | 'name' | 'newest';
 
+/** All agents as cards, the ones that need you first (canvas: Agents). */
 export function AgentsPage() {
   const { data: agents = [], isPending, error } = useAgents();
+  const releases = AgentRelease.fromFleet(useFleet().data ?? []);
   const work = useOpenWork().data ?? [];
   const writable = useWritableProjects('agent.create');
+  const showProject = useSelectedProject() === null;
   const [search, setSearch] = useState('');
+  const [type, setType] = useState<AgentType | 'all'>('all');
+  const [order, setOrder] = useState<Order>('work');
   const [offset, setOffset] = useState(0);
-  const [glance, setGlance] = useState<{ project: string; slug: string } | null>(null);
   const [params, setParams] = useSearchParams();
   // The Try page opens the form with its model.
   const adding = writable.length > 0 && (params.has('new') || params.has('model'));
@@ -26,14 +34,28 @@ export function AgentsPage() {
       <Plus aria-hidden className="size-4" /> {t('New agent')}
     </Button>
   );
+  const keyOf = (agent: Agent) => `${agent.project}/${agent.slug}`;
+  const byKey = new Map(releases.map((release) => [release.key, release]));
+  const places = new Map(ReleaseStep.byWork(releases).map((release, index) => [release.key, index]));
+  const place = (agent: Agent) => places.get(keyOf(agent)) ?? releases.length;
+  const sorters: Record<Order, (a: Agent, b: Agent) => number> = {
+    work: (a, b) => place(a) - place(b) || a.slug.localeCompare(b.slug),
+    name: (a, b) => a.slug.localeCompare(b.slug),
+    newest: (a, b) => (byKey.get(keyOf(b))?.newest.gate?.created_at ?? '').localeCompare(byKey.get(keyOf(a))?.newest.gate?.created_at ?? ''),
+  };
   const wanted = search.trim().toLowerCase();
-  const shown = agents.filter((agent) => [agent.project, agent.slug, agent.type, agent.owner, agent.description].join(' ').toLowerCase().includes(wanted));
+  const found = agents.filter((agent) => [keyOf(agent), agent.type, agent.owner, agent.description].join(' ').toLowerCase().includes(wanted));
+  const shown = found.filter((agent) => type === 'all' || agent.type === type).sort(sorters[order]);
+  const types = [...new Set(agents.map((agent) => agent.type))].sort();
+  const filter = (change: () => void) => {
+    change();
+    setOffset(0);
+  };
 
   return (
     <Page>
-      <PageHeader title={t('Agents')} description={t('The agents of the selected project, with their production and latest version.')} actions={writable.length > 0 && agents.length > 0 && add} />
+      <PageHeader title={t('Agents')} actions={writable.length > 0 && agents.length > 0 && add} />
       {adding && <RegisterAgent key={writable[0].slug} projects={writable} onClose={() => setParams({}, { replace: true })} />}
-      {glance && <AgentOverview project={glance.project} agent={glance.slug} onClose={() => setGlance(null)} />}
       {error ? (
         <ErrorState error={error} />
       ) : isPending ? (
@@ -47,67 +69,30 @@ export function AgentsPage() {
         </Card>
       ) : (
         <>
-          <SearchBox
-            label={t('Find an agent')}
-            value={search}
-            onChange={(text) => {
-              setSearch(text);
-              setOffset(0);
-            }}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchBox label={t('Find an agent')} value={search} onChange={(text) => filter(() => setSearch(text))} />
+            {types.length > 1 && (
+              <Chips
+                label={t('Type')}
+                value={type}
+                onChange={(value) => filter(() => setType(value))}
+                options={[{ value: 'all', label: t('All {0}', found.length) }, ...types.map((value) => ({ value, label: t(value) }))]}
+              />
+            )}
+            <label className="ml-auto flex items-center gap-2 text-[13px] text-ink-muted">
+              {t('Sort')}
+              <Select label={t('Sort')} value={order} onChange={(event) => filter(() => setOrder(event.target.value as Order))} className="h-9 rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink">
+                <option value="work">{t('Needs you first')}</option>
+                <option value="newest">{t('Newest gate first')}</option>
+                <option value="name">{t('By name')}</option>
+              </Select>
+            </label>
+          </div>
           {shown.length === 0 && <p className="text-sm text-ink-muted">{t('No agent matches the search.')}</p>}
-          <ul aria-label={t('Agents')} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <ul aria-label={t('Agents')} className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {shown.slice(offset, offset + PAGE).map((agent) => (
-              <li key={`${agent.project}/${agent.slug}`} className="relative">
-                <Link
-                  to={`/agents/${agent.project}/${agent.slug}`}
-                  className="group eb-enter flex h-full flex-col gap-3 rounded-[14px] border border-line bg-surface px-5 py-[18px] backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lg"
-                >
-                  <div className="flex items-start gap-3">
-                    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-well text-[13px] font-bold text-strong uppercase">
-                      {agent.slug.slice(0, 2)}
-                    </span>
-                    <div className="min-w-0 flex-1 pr-24">
-                      <Mono className="block truncate text-[15px] font-semibold text-strong group-hover:text-link">
-                        {agent.project}/{agent.slug}
-                      </Mono>
-                      <p className="text-xs text-ink-muted">{agent.type}</p>
-                    </div>
-                  </div>
-                  {work
-                    .filter((item) => item.agent === `${agent.project}/${agent.slug}`)
-                    .slice(0, 1)
-                    .map((item) => (
-                      <p key={item.run.id} className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
-                        <StateChip tone={item.state.tone}>{item.state.text}</StateChip>
-                        {item.title} · {item.progress}
-                      </p>
-                    ))}
-                  {agent.description && <p className="line-clamp-2 text-sm text-ink-soft">{agent.description}</p>}
-                  <dl className="mt-auto grid grid-cols-2 gap-2 border-t border-line pt-3 text-xs">
-                    <div>
-                      <dt className="text-ink-muted">{t('Production')}</dt>
-                      <dd className="mt-0.5">{agent.production ? <Mono className="text-ink">v{agent.production}</Mono> : <span className="text-ink-muted">{t('none')}</span>}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-ink-muted">{t('Latest')}</dt>
-                      <dd className="mt-0.5">{agent.latest ? <Mono className="text-ink">v{agent.latest}</Mono> : <span className="text-ink-muted">{t('none')}</span>}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-ink-muted">{t('Owner')}</dt>
-                      <dd className="mt-0.5 text-ink-soft">{agent.owner ?? <span className="text-ink-muted">{t('none')}</span>}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-ink-muted">{t('On call')}</dt>
-                      <dd className="mt-0.5 text-ink-soft">{agent.on_call || <span className="text-ink-muted">{t('none')}</span>}</dd>
-                    </div>
-                  </dl>
-                </Link>
-                {agent.latest && (
-                  <Button size="sm" className="absolute top-[18px] right-5" aria-label={t('Overview of {0}', agent.slug)} onClick={() => setGlance(agent)}>
-                    <PanelsTopLeft aria-hidden className="size-4" /> {t('Overview')}
-                  </Button>
-                )}
+              <li key={keyOf(agent)}>
+                <AgentCard agent={agent} release={byKey.get(keyOf(agent))} work={work.find((item) => item.agent === keyOf(agent))} showProject={showProject} />
               </li>
             ))}
           </ul>

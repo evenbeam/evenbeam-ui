@@ -1,8 +1,9 @@
 import { OpenWork } from '../agent/OpenWork';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { projectSelection } from '../projects/selection';
 import { api } from './client';
 import type {
+  FieldRule,
   NightReport,
   NightSummary,
   PendingChange,
@@ -98,7 +99,7 @@ export const keys = {
   gatePage: (filter: GateQuery) => ['gates', 'page', filter] as const,
   gate: (id: number) => ['gates', id] as const,
   run: (id: string) => ['runs', id] as const,
-  runs: (workflowId: number | null, offset: number, limit: number) => ['runs', 'list', workflowId ?? 'all', offset, limit] as const,
+  runs: (workflowId: number | null, offset: number, limit: number, status: string | null = null) => ['runs', 'list', workflowId ?? 'all', offset, limit, status ?? 'all'] as const,
   runComparison: (a: string, b: string) => ['runs', 'compare', a, b] as const,
   versionSpecDraft: (runId: string) => ['runs', runId, 'version-spec'] as const,
   gateComparison: (a: number, b: number) => ['gates', 'compare', a, b] as const,
@@ -303,6 +304,20 @@ export function useVersionGates(project: string, agent: string, number: number |
           params: { path: { agent, number: number ?? 0 }, query: { project } },
         })
       ).data ?? [],
+    refetchInterval: (query) => whileRunning(query.state.data),
+  });
+}
+
+/** The newest gates of one agent, of all its versions. */
+export function useAgentGates(project: string, agent: string) {
+  return useQuery({
+    queryKey: [...keys.gates, 'agent', project, agent],
+    enabled: agent !== '',
+    queryFn: async (): Promise<GateRun[]> => {
+      const gates = (await api.GET('/api/v1/gates', { params: { query: { project, agent, limit: 200 } } })).data ?? [];
+      // The filter of the server also finds names that only contain this one.
+      return gates.filter((gate) => gate.version.startsWith(`${project}/${agent}@`));
+    },
     refetchInterval: (query) => whileRunning(query.state.data),
   });
 }
@@ -519,19 +534,30 @@ export interface AssetUpload {
   suite?: string;
   /** Each row must have these. */
   fields?: string[];
+  /** What each field holds; every row must fit. */
+  rules?: FieldRule[];
+  /** New values for rows of the file; null leaves the row out. */
+  repairs?: RowRepair[];
+}
+
+export interface RowRepair {
+  row: number;
+  fields: Record<string, unknown> | null;
 }
 
 /** Uploads a dataset or corpus as version 1 (multipart form). */
 export function useCreateAsset() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ kind, name, file, description = '', suite, fields = [] }: AssetUpload): Promise<AssetDetail> => {
+    mutationFn: async ({ kind, name, file, description = '', suite, fields = [], rules, repairs }: AssetUpload): Promise<AssetDetail> => {
       const form = new FormData();
       form.set('kind', kind);
       form.set('name', name);
       form.set('description', description);
       if (suite) form.set('suite', suite);
       for (const field of fields) form.append('fields', field);
+      if (rules) form.set('rules', JSON.stringify({ rules }));
+      if (repairs?.length) form.set('repairs', JSON.stringify({ repairs }));
       form.set('file', file);
       return (
         await api.POST('/api/v1/assets', {
@@ -604,9 +630,8 @@ export function useAppendAssetRows() {
   });
 }
 
-export function useGateSettings(project: string, agent: string, enabled = true) {
-  return useQuery({
-    enabled,
+export const gateSettingsQuery = (project: string, agent: string) =>
+  queryOptions({
     queryKey: keys.gateSettings(project, agent),
     retry: false,
     queryFn: async (): Promise<GateSettingsView> =>
@@ -616,6 +641,9 @@ export function useGateSettings(project: string, agent: string, enabled = true) 
         })
       ).data!,
   });
+
+export function useGateSettings(project: string, agent: string, enabled = true) {
+  return useQuery({ ...gateSettingsQuery(project, agent), enabled });
 }
 
 export function useSaveGateSettings(project: string, agent: string) {
@@ -765,11 +793,11 @@ export interface RunPageData {
 }
 
 /** One page of the newest runs; with ``workflowId``, of one saved workflow. */
-export function useRuns(workflowId: number | null, offset: number, limit: number) {
+export function useRuns(workflowId: number | null, offset: number, limit: number, status: Run['status'] | null = null) {
   return useQuery({
-    queryKey: keys.runs(workflowId, offset, limit),
+    queryKey: keys.runs(workflowId, offset, limit, status),
     queryFn: async (): Promise<RunPageData> => {
-      const { data, response } = await api.GET('/api/v1/runs', { params: { query: { limit, offset, workflow_id: workflowId } } });
+      const { data, response } = await api.GET('/api/v1/runs', { params: { query: { limit, offset, workflow_id: workflowId, status } } });
       const runs = data ?? [];
       return { runs, total: Number(response.headers.get('X-Total-Count') ?? runs.length) };
     },

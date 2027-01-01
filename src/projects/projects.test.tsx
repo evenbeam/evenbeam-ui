@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import type { Me, Project } from '../api/types';
 import { AppShell } from '../layout/AppShell';
-import { AgentDatasetsCard } from '../pages/AgentDatasetsCard';
 import { ProjectsPage } from '../pages/ProjectsPage';
 import { TeamsPage } from '../pages/TeamsPage';
 import { ME, PROJECTS } from '../test/fixtures';
@@ -112,6 +111,14 @@ describe('project frame', () => {
     expect(mounts).toBe(1);
   });
 
+  it('a user without a project sees a page that reads the projects itself', async () => {
+    stub().on('GET', '/api/v1/projects', 200, []).install();
+    renderRoutes(routes, '/projects');
+    expect(await screen.findByRole('heading', { name: 'Projects' })).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(screen.getByRole('heading', { name: 'Projects' })).toBeInTheDocument();
+  });
+
   it('a last choice that does not exist any more gives the personal project', async () => {
     window.localStorage.setItem('evenbeam.project.lead', 'gone');
     stub().install();
@@ -134,17 +141,17 @@ describe('projects page', () => {
     fetch.install();
     const { router } = renderRoutes(routes, '/projects?new=1');
 
-    expect(await screen.findByText(/lead \(personal\) ·/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText(/Slug/), 'docs-rag');
-    await userEvent.type(screen.getByLabelText('Name'), 'Docs RAG');
-    await userEvent.selectOptions(screen.getByLabelText('Owner'), 'support');
-    await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await userEvent.type(await screen.findByLabelText('Name'), 'Docs RAG');
+    // The address follows the name.
+    expect(screen.getByLabelText('Address')).toHaveValue('docs-rag');
+    await userEvent.selectOptions(screen.getByLabelText('Team'), 'support');
+    await userEvent.click(screen.getByRole('button', { name: 'Create the project' }));
 
     expect(await screen.findByText('Project Docs RAG created.')).toBeInTheDocument();
     const post = fetch.requests.find((request) => request.method === 'POST')!;
     expect(await post.clone().json()).toMatchObject({ slug: 'docs-rag', name: 'Docs RAG', team: 'support' });
     await vi.waitFor(() => expect(router.state.location.search).toBe('?project=docs-rag'));
-    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument());
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Create the project' })).not.toBeInTheDocument());
   });
 });
 
@@ -158,59 +165,9 @@ describe('teams page', () => {
       .install();
     renderRoutes(routes, '/teams');
 
-    const ops = await screen.findByRole('button', { name: /^Ops.*NO LEAD$/ });
+    const list = await screen.findByRole('combobox', { name: 'Team' });
     expect(screen.queryByText(/Nobody of the team can approve/)).not.toBeInTheDocument();
-    await userEvent.click(ops);
+    await userEvent.selectOptions(list, screen.getByRole('option', { name: 'Ops, no lead' }));
     expect(screen.getByText(/Nobody of the team can approve/)).toBeInTheDocument();
-  });
-});
-
-describe('agent datasets card', () => {
-  const AGENT = { project: 'support', team: 'support', slug: 'refund-bot', type: 'chat' as const, description: '', owner: null, on_call: '', production: 1, latest: 2 };
-  const SHA = 'c3'.repeat(32);
-
-  const SETTINGS = { suite: 'chat@1', settings: { suite: 'chat', rates: { match: 0.8 } }, suite_rates: {}, suite_p95_max_s: null, required_fields: [], dataset: null as string | null, dataset_rows: null as number | null, min_rows: 30 };
-  const ASSETS = [{ id: 4, project: 'support', kind: 'dataset', name: 'sorular', description: '', created_at: '2026-12-15T10:00:00Z', versions: 1, latest: { id: 1, number: 1, sha256: SHA, rows: 8, fields: ['question', 'label'], created_at: '2026-12-15T10:00:00Z' } }];
-
-  it('shows each dataset version with its gates; a sample file has no verdict', async () => {
-    stub()
-      .on('GET', '/api/v1/agents/refund-bot/datasets', 200, {
-        agent: 'refund-bot',
-        project: 'support',
-        suite: 'chat',
-        min_rows: 30,
-        versions: [
-          { sha256: SHA, source: 'uploaded', label: 'golden@2', asset_id: 4, number: 2, rows: 40, current: true, gates: 3, last_gate_id: 9, last_verdict: 'PASS', last_at: '2026-12-15T10:00:00Z' },
-          { sha256: 'd4'.repeat(32), source: 'suite', label: 'chat.jsonl', current: false, gates: 1, last_gate_id: 2, last_verdict: 'FAIL', last_at: '2026-12-10T10:00:00Z' },
-        ],
-      })
-      .on('GET', '/api/v1/agents/refund-bot/gate-settings', 200, { ...SETTINGS, dataset: 'golden@2', dataset_rows: 40 })
-      .on('GET', '/api/v1/assets', 200, [])
-      .install();
-    renderRoutes([{ path: '/agent', element: <AgentDatasetsCard agent={AGENT} /> }], '/agent');
-
-    expect(await screen.findByRole('link', { name: 'golden@2' })).toHaveAttribute('href', '/datasets/4?v=2');
-    expect(screen.getByText(/current: the next gate reads it/)).toBeInTheDocument();
-    expect(screen.getByText('sample questions, not of this agent')).toBeInTheDocument();
-    expect(screen.getByText('PASS')).toBeInTheDocument();
-    expect(screen.queryByText('FAIL')).not.toBeInTheDocument();
-    expect(screen.queryByText(/A gate/)).not.toBeInTheDocument();
-  });
-
-  it('says that the agent has no questions, and takes a dataset of the project', async () => {
-    const fetch = stub()
-      .on('GET', '/api/v1/agents/refund-bot/datasets', 200, { agent: 'refund-bot', project: 'support', suite: 'chat', min_rows: 30, versions: [] })
-      .on('GET', '/api/v1/agents/refund-bot/gate-settings', 200, SETTINGS)
-      .on('GET', '/api/v1/assets', 200, ASSETS)
-      .on('PUT', '/api/v1/agents/refund-bot/gate-settings', 200, { ...SETTINGS, dataset: 'sorular@1', dataset_rows: 8 });
-    fetch.install();
-    renderRoutes([{ path: '/agent', element: <AgentDatasetsCard agent={AGENT} /> }], '/agent');
-
-    expect(await screen.findByText(/this agent has no questions/)).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole('button', { name: 'Use these questions' }));
-
-    expect(await screen.findByText('8 of 30 questions. With so few, the gate does not start. Add 22 more.')).toBeInTheDocument();
-    const put = fetch.requests.find((request) => request.method === 'PUT')!;
-    expect(await put.clone().json()).toEqual({ suite: 'chat', rates: { match: 0.8 }, dataset: 'sorular', dataset_version_id: null });
   });
 });

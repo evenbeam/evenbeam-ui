@@ -11,13 +11,6 @@ export function formatCost(cost: number): string {
   return cost >= 1 ? cost.toFixed(2) : cost.toPrecision(2);
 }
 
-/** One line for a run: tokens in and out, and the cost when a price is set. */
-export function usageLine(usage: RunUsage): string {
-  const parts = [`${tokens.format(usage.prompt_tokens)} tokens in`, `${tokens.format(usage.completion_tokens)} out`];
-  if (usage.cost != null) parts.push(`cost ${formatCost(usage.cost)}`);
-  return parts.join(' · ');
-}
-
 /** Speed of the candidate and the tokens of each model of a gate run. */
 export function UsageCard({ latency, usage }: { latency?: LatencySummary | null; usage?: RunUsage | null }) {
   if (!latency && !usage) return null;

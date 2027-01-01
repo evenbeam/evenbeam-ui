@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Workflow } from 'lucide-react';
+import { ShieldCheck, Workflow } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import { keys, useAsset, useAssets, usePrompt, usePrompts } from '../api/queries';
 import type { Agent, AgentType, Project, PromptVersion, VersionSpec } from '../api/types';
-import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Card, CardHeader, Modal, SelectField, StepForm, type FormStep, TextAreaField, TextField, useToast } from '../components/ui';
+import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Button, Card, CardHeader, ErrorState, InfoBox, Modal, SelectField, StepForm, type FormStep, TextAreaField, TextField, useToast, WindowFoot } from '../components/ui';
 import { ModelSelect } from '../labs/ModelSelect';
 import { AssetOptions } from '../data/AssetOptions';
 import { PromptOptions } from '../prompts/PromptOptions';
@@ -17,86 +17,84 @@ interface TypeChoice {
   value: AgentType;
   label: string;
   what: string;
+  gate: string;
 }
 
 const TYPES: TypeChoice[] = [
-  { value: 'chat', label: t('Answers questions'), what: t('The gate compares each answer with the expected one. Suite: chat.') },
-  { value: 'extraction', label: t('Takes fields out of a text'), what: t('The gate checks the JSON and each field. Suite: extraction.') },
-  { value: 'rag', label: t('Answers from documents'), what: t('It searches your documents first. Suite: rag.') },
-  { value: 'code', label: t('Reviews code'), what: t('The gate counts the real problems that it finds. Suite: code.') },
+  { value: 'chat', label: t('Chat'), what: t('answers a question'), gate: t('Its gate is chat: accuracy, same answer twice, speed, and not worse than live.') },
+  { value: 'extraction', label: t('Extraction'), what: t('text to fields'), gate: t('Its gate is extraction: valid JSON, every field there, and the right values.') },
+  { value: 'rag', label: t('Documents'), what: t('searches documents first'), gate: t('Its gate is rag: accuracy on questions about your documents, and speed.') },
+  { value: 'code', label: t('Code'), what: t('reviews code'), gate: t('Its gate is code: how many real problems it finds, and how many of its findings are right.') },
 ];
+const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 
-/** Registers an agent in a project where the user may: the selected project first. */
+/** Registers an agent in a project where the user may: the selected project first (canvas: New agent). */
 export function RegisterAgent({ projects, onClose }: { projects: Project[]; onClose: () => void }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const toast = useToast();
-  const [at, setAt] = useState(0);
   const [project, setProject] = useState(projects[0]?.slug ?? '');
   const [slug, setSlug] = useState('');
   const [type, setType] = useState<AgentType>('chat');
   const [description, setDescription] = useState('');
+  const model = params.get('model');
   const create = useMutation({
     mutationFn: async () => (await api.POST('/api/v1/agents', { params: { query: { project } }, body: { slug, type, description, on_call: '' } })).data!,
     onSuccess: (agent) => {
-      toast(t('Agent {0}/{1} registered. Next: add a version.', agent.project, agent.slug), 'success');
+      toast(t('Agent {0} created. Next: its first version.', agent.slug), 'success');
       void queryClient.invalidateQueries({ queryKey: keys.agents });
+      const ref = `${agent.project}/${agent.slug}`;
       // The Try page sends its model and instructions along for the first version.
       const draft = new URLSearchParams([...params].filter(([key]) => key !== 'new'));
-      navigate(`/agents/${agent.project}/${agent.slug}${params.has('model') ? `?${draft}` : ''}`);
+      navigate(model ? `/agents/${ref}?${draft}` : `/studio/flow?agent=${ref}`);
     },
   });
-  const steps: FormStep[] = [
-    {
-      title: t('What does it do?'),
-      why: t('This decides what its gate checks. You cannot change it later.'),
-      ready: true,
-      content: (
-        <div role="radiogroup" aria-label={t('Type')} className="grid gap-3 sm:grid-cols-2">
-          {TYPES.map((item) => (
-            <label key={item.value} className={cn('flex cursor-pointer gap-3 rounded-xl border bg-well p-4', type === item.value ? 'border-primary-500' : 'border-line hover:border-line-strong')}>
-              <input type="radio" name="type" value={item.value} checked={type === item.value} onChange={() => setType(item.value)} className="mt-1 accent-[#f59e0b]" />
-              <span className="flex flex-col gap-1">
-                <span className="text-sm font-semibold text-strong">{item.label}</span>
-                <span className="text-xs text-ink-muted">{item.what}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      ),
-    },
-    {
-      title: t('Name it'),
-      why: params.has('model') ? t('Its first version starts with the model {0}.', params.get('model')) : t('Apps and gates find the agent by this name.'),
-      ready: Boolean(project && slug.trim()),
-      content: (
-        <>
-          <TextField
-            label={t('Agent name')}
-            required
-            pattern="[a-z0-9][a-z0-9\-]*"
-            value={slug}
-            onChange={(event) => setSlug(event.target.value)}
-            hint={t('Lowercase letters, digits and dashes, for example return-bot.')}
-          />
-          {projects.length > 1 && (
-            <SelectField label={t('Project')} value={project} onChange={(event) => setProject(event.target.value)}>
-              {projects.map((item) => (
-                <option key={item.slug} value={item.slug}>
-                  {item.name}
-                </option>
-              ))}
-            </SelectField>
-          )}
-          <TextField label={t('Description (optional)')} value={description} onChange={(event) => setDescription(event.target.value)} />
-        </>
-      ),
-    },
-  ];
+  const wrong = slug !== '' && !SLUG.test(slug);
   return (
-    <Modal wide title={t('New agent')} onClose={onClose}>
-      <StepForm label={t('New agent')} steps={steps} at={at} onStep={setAt} onCancel={onClose} finish={t('Register')} onFinish={() => create.mutate()} busy={create.isPending} error={create.error} />
+    <Modal size="md" title={t('New agent')} note={model ? t('Its first version starts with the model {0}.', model) : undefined} onClose={onClose}>
+      <form
+        className="flex flex-col gap-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          create.mutate();
+        }}
+      >
+        <TextField label={t('Name')} required autoFocus value={slug} placeholder="return-bot" onChange={(event) => setSlug(event.target.value)} hint={t('Small letters, numbers and “-”.')} error={wrong ? t('Small letters, numbers and “-”.') : undefined} />
+        <div className="flex flex-col gap-2">
+          <span id="agent-type" className="text-[13px] text-ink-muted">
+            {t('What does it do?')}
+          </span>
+          <div role="radiogroup" aria-labelledby="agent-type" className="grid gap-2.5 sm:grid-cols-2">
+            {TYPES.map((item) => (
+              <label key={item.value} className={cn('flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3', type === item.value ? 'border-primary-500' : 'border-line-strong')}>
+                <input type="radio" name="type" value={item.value} checked={type === item.value} onChange={() => setType(item.value)} className="mt-1 accent-primary-500" />
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-sm font-semibold text-strong">{item.label}</span>
+                  <span className="text-xs text-ink-muted">{item.what}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+        {projects.length > 1 && (
+          <SelectField label={t('Project')} value={project} onChange={(event) => setProject(event.target.value)}>
+            {projects.map((item) => (
+              <option key={item.slug} value={item.slug}>
+                {item.name}
+              </option>
+            ))}
+          </SelectField>
+        )}
+        <TextField label={t('One line about it (optional)')} value={description} onChange={(event) => setDescription(event.target.value)} />
+        <InfoBox Icon={ShieldCheck}>{TYPES.find((item) => item.value === type)!.gate}</InfoBox>
+        {create.error && <ErrorState error={create.error} />}
+        <WindowFoot onCancel={onClose}>
+          <Button type="submit" variant="primary" busy={create.isPending} disabled={!project || !SLUG.test(slug)}>
+            {model ? t('Create') : t('Create and open Studio')}
+          </Button>
+        </WindowFoot>
+      </form>
     </Modal>
   );
 }

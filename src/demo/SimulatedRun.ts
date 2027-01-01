@@ -116,6 +116,14 @@ export class SimulatedRun {
     } as Run;
   }
 
+  /** The answers of a node so far, as the run page reads them. */
+  answersOf(nodeId: string, after: number): { id: number; item_id: string; rerun: number; row: Record<string, unknown> }[] {
+    const part = this.parts.find((item) => item.node.id === nodeId);
+    if (!part) return [];
+    const rows = ((SampleRun.outputs(part.node, this.figures) as { predictions?: { rows: { item_id: string }[] } } | null)?.predictions?.rows ?? []).slice(0, this.answers(part));
+    return rows.map((row, index) => ({ id: index + 1, item_id: row.item_id, rerun: 0, row: { ...row } })).filter((answer) => answer.id > after);
+  }
+
   private get elapsed(): number {
     return (this.stoppedAt ?? this.pausedAt ?? Date.now()) - this.started - this.held;
   }

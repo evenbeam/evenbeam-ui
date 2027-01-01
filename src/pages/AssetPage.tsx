@@ -1,4 +1,5 @@
-import { FileUp, Pencil } from 'lucide-react';
+import { FileUp, Plus } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useDescribe, useRenameAsset } from '../api/edits';
 import { useAsset, useMarkOfficial, useProjects } from '../api/queries';
@@ -13,7 +14,8 @@ import { DataShell } from '../data/DataShell';
 import { DetailsForm } from '../data/DetailsForm';
 import { DocumentContent } from '../data/DocumentContent';
 import { DocumentPieces } from '../data/DocumentPieces';
-import { RowsView } from '../data/RowsView';
+import { useFields, useRows } from '../data/api';
+import { RowsWorkbench } from '../data/RowsWorkbench';
 import { t } from '../i18n';
 import { formatDate } from '../lib/format';
 import { cn } from '../lib/utils';
@@ -27,7 +29,10 @@ export function AssetPage({ kind }: { kind: AssetKind }) {
   const [params, setParams] = useSearchParams();
   const detail = useAsset(id);
   const canWrite = useCanWrite('asset.write');
+  // ?add=1: the page opens with a new row.
+  const [added, setAdded] = useState(params.get('add') ? 1 : 0);
   const dataset = kind === 'dataset';
+  const fields = useFields(id, kind === 'dataset');
   const back = { to: DataPath.list(kind), label: dataset ? t('Datasets') : t('Documents') };
   const asset = detail.data;
   if (!asset) {
@@ -42,8 +47,8 @@ export function AssetPage({ kind }: { kind: AssetKind }) {
   const version = asset.history.find((item) => item.number === number);
   const uses = [...new Set(asset.history.flatMap((item) => item.used_by ?? []))];
   const tabs: TabItem<Tab>[] = [
-    { value: 'content', label: dataset ? t('Rows') : t('Content') },
-    dataset ? { value: 'fields', label: t('Fields') } : { value: 'pieces', label: t('Pieces') },
+    { value: 'content', label: dataset ? t('Rows') : t('Content'), count: dataset ? (version?.rows ?? undefined) : undefined },
+    dataset ? { value: 'fields', label: t('Fields'), count: fields.data?.fields.length } : { value: 'pieces', label: t('Pieces') },
     { value: 'versions', label: t('Versions'), count: asset.history.length },
     { value: 'uses', label: t('Used by'), count: uses.length },
     { value: 'settings', label: t('Settings') },
@@ -58,7 +63,7 @@ export function AssetPage({ kind }: { kind: AssetKind }) {
   const line = [
     dataset ? t('{0} rows', version?.rows ?? 0) : t('{0} KB', Math.ceil((version?.size_bytes ?? 0) / 1024)),
     number === newest ? t('version {0}', number) : t('version {0}, the newest is {1}', number, newest),
-    uses.length ? t('used by {0}', uses.join(', ')) : t('no agent uses it'),
+    uses.length ? t('used by {0}', [...new Set(uses.map((ref) => ref.split('/').at(-1)!.split('@')[0]))].join(', ')) : t('no agent uses it'),
   ].join(' · ');
   return (
     <DataShell
@@ -73,19 +78,26 @@ export function AssetPage({ kind }: { kind: AssetKind }) {
               <FileUp aria-hidden className="size-4" /> {t('New version from a file')}
             </Link>
             {dataset && (
-              <Link to={`/datasets/${asset.id}/edit?v=${number}`} className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.primary)}>
-                <Pencil aria-hidden className="size-4" /> {t('Edit rows')}
-              </Link>
+              <Button
+                onClick={() => {
+                  if (tab !== 'content') go({ tab: 'content' });
+                  setAdded(added + 1);
+                }}
+              >
+                <Plus aria-hidden className="size-4" /> {t('Add a row')}
+              </Button>
             )}
           </>
         )
       }
     >
-      {asset.description && <p className="-mt-2 max-w-3xl text-sm text-ink-soft">{asset.description}</p>}
-      <Card className="flex flex-col gap-4 p-5">
-        <Tabs pills label={t('Sections')} items={tabs} value={tab} onChange={(value) => go({ tab: value })} />
-        <div key={`${tab}-${number}`} role="tabpanel" aria-label={tabs.find((item) => item.value === tab)?.label} className="eb-enter flex flex-col gap-4">
-          {tab === 'content' && (dataset ? <RowsView id={asset.id} number={number} /> : <DocumentContent id={asset.id} number={number} />)}
+      <Card className="overflow-hidden">
+        <div className="px-[18px] pt-4">
+          <Tabs pills label={t('Sections')} items={tabs} value={tab} onChange={(value) => go({ tab: value })} />
+        </div>
+        {dataset && tab === 'content' && <DatasetRows key={number} asset={asset} number={number} newest={newest} canWrite={canWrite} find={params.get('find') ?? ''} added={added} />}
+        <div key={`${tab}-${number}`} role="tabpanel" aria-label={tabs.find((item) => item.value === tab)?.label} className={cn('eb-enter flex flex-col gap-4 p-[18px]', dataset && tab === 'content' && 'hidden')}>
+          {tab === 'content' && !dataset && <DocumentContent id={asset.id} number={number} />}
           {tab === 'fields' && <DatasetFields id={asset.id} canWrite={canWrite} />}
           {tab === 'pieces' && <DocumentPieces id={asset.id} number={number} />}
           {tab === 'versions' && <Versions asset={asset} shown={number} onShow={(v) => go({ v, tab: 'content' })} />}
@@ -95,6 +107,24 @@ export function AssetPage({ kind }: { kind: AssetKind }) {
       </Card>
     </DataShell>
   );
+}
+
+interface DatasetRowsProps {
+  asset: AssetDetail;
+  number: number;
+  newest: number;
+  canWrite: boolean;
+  find: string;
+  added: number;
+}
+
+function DatasetRows({ asset, number, ...rest }: DatasetRowsProps) {
+  const rows = useRows(asset.id, number);
+  const fields = useFields(asset.id);
+  if (rows.error) return <ErrorState error={rows.error} />;
+  // Without the rules the rows still open for writing.
+  if (!rows.data || fields.isPending) return <Spinner />;
+  return <RowsWorkbench asset={asset} number={number} initial={rows.data} rules={fields.data?.fields.map((field) => field.rule) ?? []} {...rest} />;
 }
 
 function Versions({ asset, shown, onShow }: { asset: AssetDetail; shown: number; onShow: (number: number) => void }) {

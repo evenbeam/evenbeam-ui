@@ -1,6 +1,6 @@
 import { Pencil } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Button, ErrorState, Modal, SelectField, TextAreaField, TextField, useToast } from '../components/ui';
+import { Button, ErrorState, Modal, SelectField, TextAreaField, TextField, useToast, WindowFoot } from '../components/ui';
 import { t } from '../i18n';
 
 export interface EditField {
@@ -24,23 +24,25 @@ interface EditButtonProps {
   onSave: (changed: Record<string, string>) => Promise<unknown>;
   /** Only the icon, for a row of a list. */
   small?: boolean;
+  /** A plain button with this text, for a row of settings. */
+  text?: string;
 }
 
 /** A pencil that opens a small form for the details of one thing. */
-export function EditButton({ name, fields, onSave, small = false }: EditButtonProps) {
+export function EditButton({ name, fields, onSave, small = false, text }: EditButtonProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" variant="ghost" onClick={() => setOpen(true)} aria-label={t('Edit {0}', name)} title={t('Edit {0}', name)}>
-        <Pencil aria-hidden className="size-4" />
-        {!small && t('Edit')}
+      <Button size="sm" variant={text ? 'secondary' : 'ghost'} onClick={() => setOpen(true)} aria-label={t('Edit {0}', name)} title={t('Edit {0}', name)}>
+        {!text && <Pencil aria-hidden className="size-4" />}
+        {text ?? (!small && t('Edit'))}
       </Button>
       {open && <EditForm name={name} fields={fields} onSave={onSave} onDone={() => setOpen(false)} />}
     </>
   );
 }
 
-function EditForm({ name, fields, onSave, onDone }: Omit<EditButtonProps, 'small'> & { onDone: () => void }) {
+function EditForm({ name, fields, onSave, onDone }: Omit<EditButtonProps, 'small' | 'text'> & { onDone: () => void }) {
   const toast = useToast();
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((field) => [field.key, field.value])));
   const [busy, setBusy] = useState(false);
@@ -79,14 +81,11 @@ function EditForm({ name, fields, onSave, onDone }: Omit<EditButtonProps, 'small
           return <TextField key={key} {...common} maxLength={max ?? 200} onChange={(event) => set(key, event.target.value)} />;
         })}
         {error !== null && <ErrorState error={error} />}
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onDone}>
-            {t('Cancel')}
-          </Button>
+        <WindowFoot onCancel={onDone}>
           <Button type="submit" variant="primary" busy={busy} disabled={Object.keys(changed).length === 0}>
             {t('Save')}
           </Button>
-        </div>
+        </WindowFoot>
       </form>
     </Modal>
   );

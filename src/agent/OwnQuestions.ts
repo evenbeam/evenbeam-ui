@@ -73,7 +73,7 @@ export class OwnQuestions {
 
   private static readonly usual = 30;
   /** 0.95 ** 59 is the first power under 5%. */
-  private static readonly inTime = 59;
+  static readonly inTime = 59;
   private static readonly Z2 = 1.959964 ** 2;
 
   /** The questions that the highest limit needs. */

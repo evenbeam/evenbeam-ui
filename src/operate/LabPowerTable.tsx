@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { useSetLabPower } from '../api/platform';
 import type { LabMode, LabPower, LabPowerReport, SystemStatus } from '../api/types';
-import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Card, CardHeader, Mono, SelectField, StateBar, StateChip, Table, Td, Th, useToast, Button } from '../components/ui';
+import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Card, Mono, Segmented, StateBar, StateChip, Table, Td, Th, useToast, Button } from '../components/ui';
 import { t } from '../i18n';
 import { LABS } from '../layout/navigation';
 import { cn } from '../lib/utils';
@@ -45,12 +45,28 @@ export function LabPowerView({ report, status }: { report: LabPowerReport; statu
           label={t('State')}
           state={t('{0} RUN', running)}
           tone="good"
-          line={memory > 0 ? t('of {0} labs, with about {1} GB. The model needs its own memory.', labs.length, gigabytes(memory)) : t('of {0} labs. A stopped lab keeps its data.', labs.length)}
-        />
+          line={memory > 0 ? t('{0} GB in use. A sleeping lab wakes by itself.', gigabytes(memory)) : t('A sleeping lab wakes by itself and keeps its data.')}
+        >
+          <span className="text-ink-muted">{t('For')}</span>
+          <Segmented
+            label={t('Who uses this Evenbeam')}
+            value={all('always') ? 'always' : all('needed') ? 'needed' : 'mixed'}
+            options={[
+              { value: 'needed', label: <span title={t('Labs sleep when you do not use them.')}>{t('Just me')}</span> },
+              { value: 'always', label: <span title={t('Labs stay on, so nobody waits for the first answer.')}>{t('A team')}</span> },
+            ]}
+            onChange={(mode) => mode !== 'mixed' && put({ modes: Object.fromEntries(movable.map(({ state }) => [state.name, mode])) })}
+          />
+          <span className="text-ink-muted">{t('Sleep after')}</span>
+          <Segmented
+            label={t('Sleep after')}
+            value={String(report.sleep_after_min)}
+            options={[...new Set([5, 15, 60, report.sleep_after_min])].sort((a, b) => a - b).map((minutes) => ({ value: String(minutes), label: minutes === 60 ? t('1 hour') : t('{0} min', minutes) }))}
+            onChange={(minutes) => put({ sleep_after_min: Number(minutes) })}
+          />
+        </StateBar>
       )}
-      <div className="grid items-start gap-3.5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Card className="overflow-hidden">
-          <CardHeader title={t('Labs')} note={t('a lab that sleeps keeps its data')} />
           <Table aria-label={t('Labs')}>
             <thead>
               <tr>
@@ -106,52 +122,7 @@ export function LabPowerView({ report, status }: { report: LabPowerReport; statu
               ))}
             </tbody>
           </Table>
-          <p className="border-t border-line px-[18px] py-3 text-[13px] text-ink-muted">
-            {t('Open a lab, run a workflow or start a gate that needs it: a sleeping lab wakes by itself. The first answer waits until it is up. The nightly check wakes it too.')}
-          </p>
         </Card>
-        <div className="flex min-w-0 flex-col gap-3.5">
-          <Card>
-            <CardHeader title={t('Who uses this Evenbeam')} />
-            <div className="grid gap-3 border-t border-line p-[18px]">
-              <div className="flex flex-wrap gap-2">
-                {[
-                  { mode: 'needed' as const, label: t('Just me') },
-                  { mode: 'always' as const, label: t('A team') },
-                ].map(({ mode, label }) => (
-                  <Button
-                    key={mode}
-                    aria-pressed={all(mode)}
-                    variant={all(mode) ? 'primary' : 'secondary'}
-                    disabled={movable.length === 0}
-                    busy={save.isPending}
-                    onClick={() => put({ modes: Object.fromEntries(movable.map(({ state }) => [state.name, mode])) })}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
-              <p className="text-xs text-ink-muted">
-                {all('always') ? t('Labs stay on, so nobody waits for the first answer.') : t('“Just me”: labs sleep when you do not use them. “A team”: labs stay on, so nobody waits.')}
-              </p>
-            </div>
-          </Card>
-          <Card>
-            <CardHeader title={t('Sleep')} />
-            <div className="border-t border-line p-[18px]">
-              <SelectField label={t('After no use for')} value={report.sleep_after_min} disabled={save.isPending} onChange={(event) => put({ sleep_after_min: Number(event.target.value) })}>
-                {[...new Set([5, 15, 60, report.sleep_after_min])]
-                  .sort((a, b) => a - b)
-                  .map((minutes) => (
-                    <option key={minutes} value={minutes}>
-                      {minutes === 60 ? t('1 h') : t('{0} min', minutes)}
-                    </option>
-                  ))}
-              </SelectField>
-            </div>
-          </Card>
-        </div>
-      </div>
     </>
   );
 }

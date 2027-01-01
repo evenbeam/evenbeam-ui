@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ModelName } from '../agent/ModelPlace';
 import type { ModelTokenReport, ModelTokens as Row } from '../api/types';
-import { Button, Card, CardHeader, EmptyState, ErrorState, Progress, SearchBox, Spinner, Table, Td, Th } from '../components/ui';
+import { Button, Card, CardHeader, EmptyState, ErrorState, Progress, Spinner, Table, Td, Th } from '../components/ui';
 import { t } from '../i18n';
 import { useModelTokens } from './api';
 import { ModelLimitWindow } from './ModelLimitWindow';
@@ -11,14 +11,13 @@ const COLOURS = ['bg-emerald-400', 'bg-violet-400', 'bg-sky-400', 'bg-amber-400'
 const WIDE = 5;
 
 /** What each model used today and what its limits still give, for the platform admin. */
-export function ModelTokens() {
+export function ModelTokens({ search }: { search: string }) {
   const report = useModelTokens();
   if (report.error) return <ErrorState error={report.error} />;
-  return report.data ? <Report report={report.data} /> : <Spinner />;
+  return report.data ? <Report report={report.data} search={search} /> : <Spinner />;
 }
 
-function Report({ report }: { report: ModelTokenReport }) {
-  const [search, setSearch] = useState('');
+function Report({ report, search }: { report: ModelTokenReport; search: string }) {
   const [editing, setEditing] = useState<string | null>(null);
   const shown = report.models.filter((row) => nameOf(row.model).toLowerCase().includes(search.trim().toLowerCase()));
   return (
@@ -27,12 +26,10 @@ function Report({ report }: { report: ModelTokenReport }) {
       <Card className="overflow-hidden">
         <CardHeader
           title={t('Models')}
-          note={t('Resets at 00:00 UTC.')}
           actions={
-            <>
-              <SearchBox label={t('Find a model')} value={search} onChange={setSearch} />
-              <Button onClick={() => setEditing('')}>{t('Set a limit')}</Button>
-            </>
+            <Button size="sm" onClick={() => setEditing('')}>
+              {t('Set a limit')}
+            </Button>
           }
         />
         {shown.length === 0 ? (
@@ -43,7 +40,7 @@ function Report({ report }: { report: ModelTokenReport }) {
               <tr>
                 <Th>{t('Model')}</Th>
                 <Th>{t('Used today')}</Th>
-                <Th>{t('Left today')}</Th>
+                <Th>{t('Left of our limit')}</Th>
                 <Th>{t('Requests')}</Th>
                 <Th>
                   <span className="sr-only">{t('Actions')}</span>

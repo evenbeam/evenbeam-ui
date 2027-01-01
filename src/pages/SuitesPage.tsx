@@ -1,35 +1,55 @@
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { StepBar } from '../agent/StepBar';
 import { useAgents, useSuite, useSuites } from '../api/queries';
 import type { SuiteDetail } from '../api/types';
 import { metricLabel, thresholdRule } from '../components/release';
-import { Card, CardHeader, Chips, EmptyState, ErrorState, Mono, PageHeader, Spinner, StateChip } from '../components/ui';
+import { Button, Card, CardHeader, Chips, EmptyState, ErrorState, PageHeader, Spinner, type Fact, Facts } from '../components/ui';
 import { CheckPicture } from '../gates/CheckPicture';
 import { CHECKS } from '../gates/checks';
-import { GateSteps, STEP_NAMES } from '../gates/GateSteps';
+import { Limits } from '../gates/Limits';
+import { NewSuiteWindow } from '../gates/NewSuiteWindow';
 import { OwnSuites } from '../gates/OwnSuites';
+import { t } from '../i18n';
 import { Page } from '../layout/AppShell';
 import { cn } from '../lib/utils';
-import { t } from '../i18n';
+import { useWritableProjects } from '../projects/ProjectContext';
 
-/** The gate catalog: the order of a gate, the checks of each suite and the own gates (canvas: Suites). */
+/** The gate catalog: the order of a gate, the checks of each suite and the own gates (canvas: Gate catalog). */
 export function SuitesPage() {
   const [params, setParams] = useSearchParams();
   const suites = useSuites();
   const name = params.get('name') ?? suites.data?.[0] ?? null;
   const detail = useSuite(name);
+  const writable = useWritableProjects('version.create');
+  const [making, setMaking] = useState(false);
   return (
     <Page>
       <PageHeader
-        crumb={<Link to="/gates" className="hover:text-link">{t('Gates')}</Link>}
+        crumb={
+          <>
+            <Link to="/gates" className="hover:text-ink">
+              {t('Gates')}
+            </Link>{' '}
+            / <span className="text-ink">{t('Catalog')}</span>
+          </>
+        }
         title={t('Gate catalog')}
-        description={t('A suite is the list of checks that a gate runs. The type of the agent chooses it.')}
         actions={
-          suites.data && suites.data.length > 0 && name ? (
-            <Chips label={t('Suite')} value={name} onChange={(value) => setParams({ name: value })} options={suites.data.map((item) => ({ value: item, label: item }))} />
-          ) : undefined
+          <>
+            {suites.data && suites.data.length > 0 && name && (
+              <Chips label={t('Suite')} value={name} onChange={(value) => setParams({ name: value })} options={suites.data.map((item) => ({ value: item, label: item }))} />
+            )}
+            {writable.length > 0 && detail.data && (
+              <Button variant="primary" onClick={() => setMaking(true)}>
+                <Plus aria-hidden className="size-4" /> {t('Make your own from {0}', detail.data.name)}
+              </Button>
+            )}
+          </>
         }
       />
+      {making && detail.data && <NewSuiteWindow detail={detail.data} projects={writable} onClose={() => setMaking(false)} />}
       {suites.error ? (
         <ErrorState error={suites.error} />
       ) : suites.isPending ? (
@@ -55,125 +75,64 @@ function SuiteView({ detail }: { detail: SuiteDetail }) {
   const checks = Object.entries(suite.checks).filter(([, value]) => value !== null && value !== undefined) as [string, Record<string, unknown>][];
   const [picked, setPicked] = useState<string | undefined>((checks.find(([key]) => key === 'match') ?? checks[0])?.[0]);
   const chosen = checks.find(([key]) => key === picked);
+  const named = `${suite.name}@${suite.version}`;
+  const fields = [...(suite.dataset.fields ?? []), ...(suite.dataset.expected_field ? [suite.dataset.expected_field] : [])].join(', ');
+  const facts: Fact[] = [
+    { name: t('Dataset fields'), value: suite.scorer ? t('{0}, scored by {1}', fields, suite.scorer.name) : fields },
+    { name: t('Fewest rows'), value: t('{0} for a gate with these limits', Limits.rows(Limits.of(suite, null))) },
+    { name: t('At the same time'), value: suite.concurrency === 1 ? t('1 call') : t('{0} calls', suite.concurrency) },
+  ];
   return (
     <>
-      <section aria-label={t('Suite')} className="flex min-h-[62px] flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-line bg-surface px-5 py-3 text-[13px]">
-            <Mono className="text-strong" title={detail.suite_hash}>{`${suite.name}@${suite.version}`}</Mono>
-            <StateChip tone="none">{t('BUILT IN')}</StateChip>
-            <span className="min-w-40 flex-1 text-ink-soft">
-              {agents.length > 0 ? t('runs for every {0} agent, for example {1}', suite.name, agents[0].slug) : t('runs for every {0} agent', suite.name)}
-            </span>
-      </section>
-      <GateSteps
-        cards
-        title={t('The order of a gate')}
-        steps={[
-          t('Questions with known answers, from the dataset of the agent.'),
-          suite.reruns > 1 ? t('The version answers each row {0} times. The live version too, to compare.', suite.reruns) : t('The new version answers each row. The live version too, to compare.'),
-          t('{0} checks read the same answers. No check waits for another.', checks.length),
-          t('All checks pass: PASS. One fails: FAIL. Fewer than {0} rows: NOT ENOUGH DATA.', suite.min_n.rate),
-        ].map((what, index) => ({ name: STEP_NAMES[index], what, state: 'waits' }))}
-      />
-      <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="flex min-w-0 flex-col gap-3.5">
-          <Card className="overflow-hidden">
-            <CardHeader title={t('Step 3: the checks')} note={t('the order in this list does not matter')} />
-            <ul aria-label={t('Checks')}>
-              {checks.map(([key, value]) => (
-                <li key={key} className="border-t border-line">
-                  <button
-                    type="button"
-                    aria-pressed={key === picked}
-                    onClick={() => setPicked(key)}
-                    className={cn('flex min-h-[55px] w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-[18px] py-2 text-left hover:bg-raised/45', key === picked && 'bg-amber-soft/45')}
-                  >
-                    <span aria-hidden className={cn('size-[9px] shrink-0 rounded-full', key === picked ? 'bg-primary-500' : 'bg-line-strong')} />
-                    <span className="flex min-w-48 flex-1 flex-col gap-px">
-                      <span className="text-sm font-semibold text-strong">{metricLabel(key)}</span>
-                      {CHECKS[key] && <span className="text-[13px] text-ink-muted">{CHECKS[key].ask}</span>}
-                    </span>
-                    <span className="font-mono text-xs text-link">{thresholdRule(value)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Card>
-          <OwnSuites detail={detail} />
-          <p className="px-1 text-[13px] text-ink-muted">{t('Only stricter limits or other rows for one agent? Open the agent, then Settings.')}</p>
-        </div>
-        <div className="flex min-w-0 flex-col gap-3.5">
-          {chosen && <CheckDetail key={chosen[0]} name={chosen[0]} threshold={chosen[1]} />}
-          <Card>
-            <CardHeader title={t('What it uses')} />
-            <dl className="grid grid-cols-[104px_1fr] gap-x-4 gap-y-2 border-t border-line px-[18px] py-3.5 text-[13px]">
-              <Item label={t('Dataset')}>
-                {t('of the agent, with the fields')} <Mono>{[...(suite.dataset.fields ?? []), ...(suite.dataset.expected_field ? [suite.dataset.expected_field] : [])].join(', ')}</Mono>
-              </Item>
-              <Item label={t('Scorer')}>
-                {suite.scorer ? (
-                  <Mono>
-                    {suite.scorer.name}
-                    {suite.scorer.field ? `(${suite.scorer.field})` : ''}
-                  </Mono>
-                ) : (
-                  t('none')
-                )}
-              </Item>
-              <Item label={t('Reruns for determinism')}>{suite.reruns}</Item>
-              <Item label={t('Minimum samples')}>
-                {t('rate')} {suite.min_n.rate} {t('· paired')} {suite.min_n.paired} {t('· latency')} {suite.min_n.latency}
-              </Item>
-              <Item label={t('Concurrency')}>{suite.concurrency}</Item>
-              <Item label={t('Agents that use it')}>
-                {agents.length === 0
-                  ? t('none in this project')
-                  : agents.slice(0, 8).map((agent) => (
-                      <Link key={`${agent.project}/${agent.slug}`} to={`/agents/${agent.project}/${agent.slug}?tab=settings`} className="mr-2 text-link hover:underline">
-                        {agent.slug}
-                      </Link>
-                    ))}
-                {agents.length > 8 && t('and {0} more', agents.length - 8)}
-              </Item>
-            </dl>
-          </Card>
-        </div>
-      </div>
-      {suite.json_schema && (
-        <Card>
-          <CardHeader title={t('JSON Schema of the output')} />
-          <pre className="overflow-x-auto border-t border-line px-[18px] py-3.5 font-mono text-xs text-ink-soft">{JSON.stringify(suite.json_schema, null, 2)}</pre>
+      <Card className="px-5 py-[18px]">
+        <StepBar
+          label={t('The order of a gate')}
+          steps={[
+            { name: t('Rows'), note: t('questions with known answers'), tone: 'done' },
+            { name: t('Answers'), note: suite.reruns > 1 ? t('each row {0} times', suite.reruns) : t('each row once'), tone: 'done' },
+            { name: t('Checks'), note: t('{0} read the same answers', checks.length), tone: 'done' },
+            { name: t('Verdict'), note: t('all pass: PASS'), tone: 'done' },
+          ]}
+        />
+      </Card>
+      <div className="grid items-stretch gap-3.5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Card className="overflow-hidden">
+          <CardHeader title={t('Checks of {0}', named)} note={agents.length > 0 ? t('built in, used by {0}', agents.slice(0, 3).map((agent) => agent.slug).join(', ')) : t('built in')} />
+          <ul aria-label={t('Checks')}>
+            {checks.map(([key, value]) => (
+              <li key={key} className="border-t border-line">
+                <button type="button" aria-pressed={key === picked} onClick={() => setPicked(key)} className={cn('flex min-h-[55px] w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-[18px] py-2 text-left', key === picked ? 'bg-raised/70' : 'hover:bg-raised/40')}>
+                  <span className="flex min-w-48 flex-1 flex-col gap-px">
+                    <span className="text-sm font-semibold text-strong">{metricLabel(key)}</span>
+                    {CHECKS[key] && <span className="text-[13px] text-ink-muted">{CHECKS[key].ask}</span>}
+                  </span>
+                  <span className="font-mono text-xs text-link">{thresholdRule(value)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </Card>
-      )}
-    </>
-  );
-}
-
-/** One check: an example of what it looks at, what it reads, when it passes and fails. */
-function CheckDetail({ name, threshold }: { name: string; threshold: Record<string, unknown> }) {
-  const info = CHECKS[name];
-  return (
-    <Card className="eb-enter flex flex-col gap-4 p-5" aria-label={metricLabel(name)}>
-      <div>
-        <h2 className="text-base font-semibold text-strong">{metricLabel(name)}</h2>
-        {info && <p className="text-sm text-ink-soft">{info.ask}</p>}
+        {chosen && (
+          <Card key={chosen[0]} role="region" aria-label={metricLabel(chosen[0])} className="flex flex-col gap-4 px-[18px] py-[15px]">
+            <h2 className="text-sm font-semibold text-strong">{metricLabel(chosen[0])}</h2>
+            <CheckPicture name={chosen[0]} limit={typeof chosen[1].min_ci_lower === 'number' ? chosen[1].min_ci_lower : undefined} />
+            {CHECKS[chosen[0]] && <p className="text-[13px] text-ink-muted">{CHECKS[chosen[0]].fails}</p>}
+          </Card>
+        )}
       </div>
-      <CheckPicture name={name} limit={typeof threshold.min_ci_lower === 'number' ? threshold.min_ci_lower : undefined} />
-      <dl className="grid grid-cols-[72px_1fr] gap-x-4 gap-y-2 text-[13px]">
-        {info && <Item label={t('Reads')}>{info.needs}</Item>}
-        <Item label={t('Passes')}>
-          <span className="font-mono text-xs text-link">{thresholdRule(threshold)}</span>
-        </Item>
-        {info && <Item label={t('Fails')}>{info.fails}</Item>}
-      </dl>
-    </Card>
-  );
-}
-
-function Item({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <>
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className="min-w-0 text-ink">{children}</dd>
+      <Card className="overflow-hidden">
+        <CardHeader title={t('What {0} uses', named)} />
+        <div className="border-t border-line">
+          <Facts plain facts={facts} />
+        </div>
+        {suite.json_schema && (
+          <details className="border-t border-line px-[18px] py-3 text-[13px]">
+            <summary className="cursor-pointer text-ink">{t('JSON Schema of the output')}</summary>
+            <pre className="mt-2 overflow-x-auto font-mono text-xs text-ink-soft">{JSON.stringify(suite.json_schema, null, 2)}</pre>
+          </details>
+        )}
+      </Card>
+      <OwnSuites />
     </>
   );
 }

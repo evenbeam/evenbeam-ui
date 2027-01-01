@@ -66,6 +66,11 @@ export function SelectField({ label, hint, error, className, children, ...rest }
   );
 }
 
+/** A list to choose from inside a table, where the column has the label. */
+export function SelectInput({ label, className, ...rest }: { label: string } & SelectHTMLAttributes<HTMLSelectElement>) {
+  return <Select label={label} aria-label={label} className={cn(CONTROL, 'h-9 min-w-32 text-[13px]', className)} {...rest} />;
+}
+
 export function TextAreaField({ label, hint, error, className, ...rest }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const id = useId();
   return (

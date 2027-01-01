@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, NavLink, useParams } from 'react-router';
 import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Card, GLOSSARY, Mono, PageHeader, SearchBox, type TermKey } from '../components/ui';
 import { OrderDemo } from '../gates/OrderDemo';
-import { BandDemo, DoorDemo, NodesDemo } from '../help/Demos';
+import { BandDemo, DoorDemo, NodesDemo, WhatDemo } from '../help/Demos';
 import { HELP, TOPICS, type HelpDemo, type HelpTopic } from '../help/pages';
 import { useInstalledLabs } from '../labs/installed';
 import { Page } from '../layout/AppShell';
@@ -25,7 +25,7 @@ export function HelpPage() {
     <Page>
       <div className="grid gap-[22px] lg:grid-cols-[256px_1fr]">
         <Folders topic={topic} />
-        <article key={topic.id} className="flex max-w-[610px] min-w-0 flex-col gap-5">
+        <article key={topic.id} className="flex max-w-[860px] min-w-0 flex-col gap-5">
           <PageHeader crumb={`${t('Help')} / ${folder?.title}`} title={topic.title} />
           <p className="text-[15px] leading-[1.65] text-ink">{topic.lead}</p>
           {topic.demo && <Example demo={topic.demo} />}
@@ -99,6 +99,8 @@ function Folders({ topic }: { topic: HelpTopic }) {
 
 function Example({ demo }: { demo: HelpDemo }) {
   switch (demo) {
+    case 'what':
+      return <WhatDemo />;
     case 'band':
       return <BandDemo />;
     case 'door':

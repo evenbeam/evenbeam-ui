@@ -16,6 +16,7 @@ const routes = [
     element: <AppShell />,
     children: [
       { path: '/agents', element: <AgentsPage /> },
+      { path: '/studio/flow', element: <p>the studio</p> },
       { path: '/agents/:project/:agent', element: <AgentDetailPage /> },
     ],
   },
@@ -30,7 +31,7 @@ function stub(me: Me = ENGINEER): FetchStub {
 }
 
 describe('register an agent', () => {
-  it('posts the agent and opens its page', async () => {
+  it('posts the agent and opens the Studio for its first version', async () => {
     const fetch = stub()
       .on('GET', '/api/v1/agents', 200, [])
       .on('POST', '/api/v1/agents', 201, AGENT)
@@ -40,13 +41,18 @@ describe('register an agent', () => {
     renderRoutes(routes, '/agents');
 
     await userEvent.click(await screen.findByRole('button', { name: /New agent/ }));
-    await userEvent.click(screen.getByRole('button', { name: /Next/ }));
-    await userEvent.type(screen.getByLabelText('Agent name'), 'refund-bot');
-    await userEvent.click(screen.getByRole('button', { name: /Register/ }));
+    // A name that an address cannot hold is refused before the server sees it.
+    await userEvent.type(screen.getByLabelText('Name'), 'Refund bot');
+    expect(screen.getByRole('button', { name: 'Create and open Studio' })).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText('Name'));
+    await userEvent.type(screen.getByLabelText('Name'), 'refund-bot');
+    await userEvent.click(screen.getByRole('radio', { name: /Extraction/ }));
+    expect(screen.getByText(/Its gate is extraction/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Create and open Studio' }));
 
-    expect(await screen.findByText('Next step: create the first version below.')).toBeInTheDocument();
+    expect(await screen.findByText('the studio')).toBeInTheDocument();
     const post = fetch.requests.find((request) => request.method === 'POST')!;
-    expect(await post.clone().json()).toMatchObject({ slug: 'refund-bot', type: 'chat' });
+    expect(await post.clone().json()).toMatchObject({ slug: 'refund-bot', type: 'extraction' });
   });
 
   it('is hidden from a viewer', async () => {

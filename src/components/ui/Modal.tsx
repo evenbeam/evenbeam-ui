@@ -8,7 +8,7 @@ import { t } from '../../i18n';
  * A pop-up window over the page. It is in document.body, so no card hides it.
  * Escape, the close button and a click on the dark backdrop close it.
  */
-export function Modal({ title, onClose, children, wide = false, size, bare = false }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; size?: 'md' | 'xl'; bare?: boolean }) {
+export function Modal({ title, note, onClose, children, wide = false, size, bare = false }: { title: ReactNode; /** One line under the title. */ note?: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; size?: 'md' | 'xl'; bare?: boolean }) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -71,6 +71,7 @@ export function Modal({ title, onClose, children, wide = false, size, bare = fal
                 <X aria-hidden className="size-4" />
               </button>
             </div>
+            {note && <p className="-mt-1.5 px-5 pb-3 text-[13px] text-ink-muted">{note}</p>}
             <div className="px-5 pb-5">{children}</div>
           </>
         )}

@@ -11,6 +11,7 @@ export function nodeTag(category: string): { label: string; colour: string } {
     case 'check':
     case 'stats':
     case 'decide':
+    case 'output':
       return { label: category === 'check' ? t('Check') : category === 'stats' ? t('Stats') : t('Decide'), colour: 'var(--eb-pass-bar)' };
     default:
       return { label: category.charAt(0).toUpperCase() + category.slice(1), colour: 'var(--eb-text-muted)' };

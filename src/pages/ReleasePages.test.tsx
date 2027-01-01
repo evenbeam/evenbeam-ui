@@ -49,11 +49,10 @@ describe('gate run', () => {
     stub().on('GET', '/api/v1/gates/7', 200, FAILED_GATE).on('GET', '/api/v1/runs/run-7', 200, RUN).install();
     renderRoutes(routes, '/gates/7');
 
-    expect(await screen.findByText(/2 of 4 checks did not pass: Task accuracy, Task accuracy vs baseline/)).toBeInTheDocument();
-    const check = screen.getByText('95% lower bound ≥ 70%').closest('tr')!;
+    expect(await screen.findByText(/Not passed: Accuracy, Against live/)).toBeInTheDocument();
+    const check = screen.getByText('sure of at least 70%').closest('tr')!;
     expect(within(check).getByText('FAIL')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Re-run/ })).toBeEnabled();
-    expect(await screen.findByText('Workflow nodes (1)')).toBeInTheDocument();
   });
 
   it('shows the non-inferiority check and the resolved inputs', async () => {
@@ -78,8 +77,11 @@ describe('gate run', () => {
     stub().on('GET', '/api/v1/gates/7', 200, gate).on('GET', '/api/v1/runs/run-7', 200, RUN).install();
     renderRoutes(routes, '/gates/7');
 
-    expect(await screen.findByText('at most 5 points worse (one-sided lower bound)')).toBeInTheDocument();
-    expect(screen.getByText('Observed difference -1.0 points · about 140 items would decide')).toBeInTheDocument();
+    expect(await screen.findByText('at most 5 points worse')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('at most 5 points worse'));
+    expect(await screen.findByText('about 140 questions')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('tab', { name: 'Inputs' }));
     const candidate = screen.getByRole('cell', { name: 'Candidate' }).closest('tr')!;
     expect(within(candidate).getByText('llama3.2:3b')).toBeInTheDocument();
     expect(within(candidate).getByText('sha256:a80c4f17acd5')).toBeInTheDocument();

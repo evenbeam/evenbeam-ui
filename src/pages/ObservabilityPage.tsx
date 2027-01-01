@@ -2,7 +2,7 @@ import { ModelName } from '../agent/ModelPlace';
 import { useObservability } from '../api/queries';
 import type { LatencyRow, ObservabilityReport } from '../api/types';
 import { Kpi } from '../components/release';
-import { Card, EmptyState, ErrorState, Eyebrow, Mono, PageHeader, Spinner, Table, Td, Term, Th } from '../components/ui';
+import { Card, CardHeader, EmptyState, ErrorState, Facts, Mono, PageHeader, Spinner, Table, Td, Th } from '../components/ui';
 import { Page } from '../layout/AppShell';
 import { HourBars } from '../operate/HourBars';
 import { formatSeconds } from '../lib/format';
@@ -17,17 +17,13 @@ function seconds(value: number | null | undefined): string {
 /** Gateway figures as cards and bars (canvas: Observability). */
 export function ObservabilityPage() {
   const report = useObservability();
+  const hours = report.data?.hours ?? [];
   return (
     <Page>
       <PageHeader
-        title={t('Observability')}
-        description={
-          report.data && !report.data.platform
-            ? t('The model calls of your projects in the last {0} days.', report.data.days)
-            : report.data?.reachable
-            ? t('Every model call goes through the gateway. Figures {0}.', t(report.data.window))
-            : t('Every model call goes through the gateway. Latency is shown as percentiles with n. Means are not shown.')
-        }
+        title={t('Usage')}
+        description={report.data && !report.data.platform ? t('The model calls of your projects in the last {0} days.', report.data.days) : undefined}
+        actions={report.data?.platform && report.data.reachable && <span className="text-[13px] text-ink-muted">{report.data.window === '24h' ? t('last 24 hours') : report.data.window}</span>}
       />
       {report.error ? (
         <ErrorState error={report.error} />
@@ -49,41 +45,31 @@ export function ObservabilityPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
-            <Kpi label={t('Requests')} value={report.data.totals.n.toLocaleString()} hint={t(report.data.window)} />
-            <Kpi label="p50" value={seconds(report.data.totals.p50_s)} hint={t('all models')} />
-            <Kpi label="p95" value={seconds(report.data.totals.p95_s)} hint={t('95% of calls are faster')} help="p95" />
-            <Kpi label={t('Tokens')} value={compact(report.data.rows.reduce((sum, row) => sum + row.tokens, 0))} hint={t('{0} key and model pairs', report.data.rows.length)} />
-            <Kpi label={t('Rejected')} value={report.data.totals.rejected} hint={t('limits and quotas')} />
+            <Kpi label={t('Requests')} value={report.data.totals.n.toLocaleString()} hint={<Spark values={hours.map((hour) => hour.requests)} />} />
+            <Kpi label={t('Usual time, p50')} value={seconds(report.data.totals.p50_s)} hint={t('half of the calls are faster')} />
+            <Kpi label={t('Slow, p95')} value={seconds(report.data.totals.p95_s)} hint={t('95% of the calls are faster')} help="p95" />
+            <Kpi label={t('Tokens')} value={compact(report.data.rows.reduce((sum, row) => sum + row.tokens, 0))} hint={<Spark values={hours.map((hour) => hour.tokens)} />} />
+            <Kpi label={t('Refused')} value={report.data.totals.rejected} hint={report.data.rejections.length ? report.data.rejections.map((item) => `${item.reason} (${item.key})`).join(', ') : t('nothing was refused')} />
           </div>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card className="flex flex-col gap-3 px-5 py-[18px]">
-              <h2 className="text-[15px] font-semibold text-strong">{t('Gateway and queue')}</h2>
-              <dl className="flex flex-col gap-2 text-[13px]">
-                <Line label={<Term name="overhead">{t('Gateway overhead p95')}</Term>} value={seconds(report.data.totals.overhead_p95_s)} />
-                <Line label={t('Queue wait p95')} value={seconds(report.data.totals.queue_wait_p95_s)} />
-                {report.data.runs && <Line label={t('Runs')} value={t('{0} running · {1} waiting', report.data.runs.running, report.data.runs.waiting)} />}
-              </dl>
-              <Eyebrow className="mt-2">{t('Rejections')}</Eyebrow>
-              {report.data.rejections.length === 0 ? (
-                <p className="text-[13px] text-ink-muted">{t('none')}</p>
-              ) : (
-                <ul className="flex flex-col gap-1.5 text-[13px]">
-                  {report.data.rejections.map((item) => (
-                    <li key={`${item.key}-${item.reason}`}>{`${item.count} ${item.reason} (${item.key})`}</li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-            <Card className="flex flex-col gap-2.5 px-5 py-[18px]">
-              <h2 className="text-[15px] font-semibold text-strong">{t('Latency by key and model')}</h2>
-              {report.data.rows.length === 0 ? (
-                <EmptyState title={t('No model calls yet.')}>{t('Run a gate or a lab: each call through the gateway is counted here.')}</EmptyState>
-              ) : (
-                <LatencyBars rows={report.data.rows} />
-              )}
+          <div className="grid items-stretch gap-3.5 lg:grid-cols-[3fr_2fr]">
+            <HourBars hours={report.data.hours} />
+            <Card className="overflow-hidden">
+              <CardHeader title={t('Gateway and queue')} />
+              <div className="px-[18px] pb-[18px]">
+                <Facts
+                  facts={[
+                    { name: t('Gateway adds'), value: t('{0}, p95', seconds(report.data.totals.overhead_p95_s)) },
+                    { name: t('Wait in the queue'), value: t('{0}, p95', seconds(report.data.totals.queue_wait_p95_s)) },
+                    ...(report.data.runs ? [{ name: t('Runs'), value: t('{0} running, {1} waiting', report.data.runs.running, report.data.runs.waiting) }] : []),
+                  ]}
+                />
+              </div>
             </Card>
           </div>
-          <HourBars hours={report.data.hours} />
+          <Card className="overflow-hidden">
+            <CardHeader title={t('By key and model')} />
+            {report.data.rows.length === 0 ? <EmptyState title={t('No model calls yet.')}>{t('Run a gate or a lab: each call through the gateway is counted here.')}</EmptyState> : <Keys rows={report.data.rows} />}
+          </Card>
           <ProjectUse report={report.data} />
         </>
       )}
@@ -124,42 +110,58 @@ function ProjectUse({ report }: { report: ObservabilityReport }) {
   );
 }
 
-function Line({ label, value }: { label: React.ReactNode; value: string }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className="font-mono">{value}</dd>
-    </div>
-  );
-}
-
 function compact(value: number): string {
   return value >= 1000 ? `${(value / 1000).toFixed(value >= 100_000 ? 0 : 1)} k` : String(value);
 }
 
-/** p50 in amber and the rest up to p95 in grey, on one scale for every row. */
-function LatencyBars({ rows }: { rows: LatencyRow[] }) {
+/** The times of each key with each model; the bar is the p95, on one scale for every row. */
+function Keys({ rows }: { rows: LatencyRow[] }) {
   const top = Math.max(...rows.map((row) => row.p95_s ?? 0), 0.001);
-  const width = (value: number | null | undefined) => `${((value ?? 0) / top) * 100}%`;
   return (
-    <ul className="flex flex-col">
-      {rows.map((row) => (
-        <li key={`${row.key}-${row.model}`} className="flex flex-col gap-1.5 py-2">
-          <div className="flex flex-wrap gap-2.5 text-[13px]">
-            <Mono className="font-semibold text-strong">{row.key || '—'}</Mono>
-            <ModelName name={row.model} className="text-ink-muted" />
-            <span className="flex-1" />
-            <Mono className="text-xs">
-              p50 {seconds(row.p50_s)} · p95 {seconds(row.p95_s)} · p99 {seconds(row.p99_s)} · <Term name="n">n</Term> {row.n.toLocaleString()}
-              {row.ttft_p95_s !== null && row.ttft_p95_s !== undefined && t(' · TTFT p95 {0}', seconds(row.ttft_p95_s))}
-            </Mono>
-          </div>
-          <div role="img" aria-label={`${row.key} ${row.model}: p50 ${seconds(row.p50_s)}, p95 ${seconds(row.p95_s)}`} className="relative h-1.5 rounded-[3px] bg-track">
-            <div className="absolute left-0 h-1.5 rounded-[3px] bg-line-strong" style={{ width: width(row.p95_s) }} />
-            <div className="absolute left-0 h-1.5 rounded-[3px] bg-primary-500" style={{ width: width(row.p50_s) }} />
-          </div>
-        </li>
-      ))}
-    </ul>
+    <Table aria-label={t('By key and model')}>
+      <thead>
+        <tr>
+          <Th>{t('Key')}</Th>
+          <Th>{t('Model')}</Th>
+          <Th>{t('Requests')}</Th>
+          <Th>p50</Th>
+          <Th className="w-1/3">p95</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={`${row.key}-${row.model}`} title={t('p99 {0}, first token {1}', seconds(row.p99_s), seconds(row.ttft_p95_s))}>
+            <Td>
+              <Mono>{row.key || '–'}</Mono>
+            </Td>
+            <Td>
+              <ModelName name={row.model} />
+            </Td>
+            <Td className="tabular-nums">{row.n.toLocaleString()}</Td>
+            <Td className="whitespace-nowrap tabular-nums">{seconds(row.p50_s)}</Td>
+            <Td>
+              <span className="flex items-center gap-3">
+                <span aria-hidden className="h-1.5 flex-1 rounded-[3px] bg-track">
+                  <span className="eb-art-grow block h-1.5 rounded-[3px] bg-primary-500" style={{ width: `${((row.p95_s ?? 0) / top) * 100}%` }} />
+                </span>
+                <span className="w-16 text-right whitespace-nowrap tabular-nums">{seconds(row.p95_s)}</span>
+              </span>
+            </Td>
+          </tr>
+        ))}
+      </tbody>
+    </Table>
+  );
+}
+
+/** The hours of the day as a small line. */
+function Spark({ values }: { values: number[] }) {
+  const most = Math.max(...values, 0);
+  if (values.length < 2 || most === 0) return null;
+  const points = values.map((value, at) => `${(at / (values.length - 1)) * 120},${22 - (value / most) * 20}`).join(' ');
+  return (
+    <svg aria-hidden viewBox="0 0 120 24" preserveAspectRatio="none" className="mt-1 h-6 w-full text-primary-500">
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 }

@@ -25,7 +25,7 @@ export function Pager({ offset, limit, total, onChange }: { offset: number; limi
   if (total <= limit && offset === 0) return null;
   return (
     <nav aria-label={t('Pages')} className="flex items-center justify-end gap-2 text-[13px] text-ink-muted">
-      <span role="status">{t('{0}–{1} of {2}', Math.min(offset + 1, total), Math.min(offset + limit, total), total)}</span>
+      <span role="status">{t('{0} to {1} of {2}', Math.min(offset + 1, total), Math.min(offset + limit, total), total)}</span>
       <Button size="sm" aria-label={t('Previous page')} disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit))}>
         <ChevronLeft aria-hidden className="size-4" />
       </Button>

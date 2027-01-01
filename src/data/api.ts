@@ -27,10 +27,11 @@ export function useRows(id: number, number: number | null) {
 /** What the server reads in a file. Nothing is saved. */
 export function useCheckFile() {
   return useMutation({
-    mutationFn: async ({ kind, file, fields = [] }: { kind: AssetKind; file: File; fields?: string[] }): Promise<FileCheck> => {
+    mutationFn: async ({ kind, file, fields = [], rules }: { kind: AssetKind; file: File; fields?: string[]; rules?: FieldRule[] }): Promise<FileCheck> => {
       const form = new FormData();
       form.set('kind', kind);
       for (const field of fields) form.append('fields', field);
+      if (rules) form.set('rules', JSON.stringify({ rules }));
       form.set('file', file);
       return (await api.POST('/api/v1/assets/check', { body: {} as never, bodySerializer: () => form })).data!;
     },
@@ -58,8 +59,9 @@ export function usePieces(id: number, number: number) {
 const fieldsKey = (id: number) => ['assets', 'detail', id, 'fields'];
 
 /** The rules of a dataset, checked against its newest rows. */
-export function useFields(id: number) {
+export function useFields(id: number, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: fieldsKey(id),
     queryFn: async (): Promise<DatasetFields> => (await api.GET('/api/v1/assets/{asset_id}/fields', { params: { path: { asset_id: id } } })).data!,
   });

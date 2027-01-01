@@ -100,12 +100,12 @@ export class DemoData {
   ];
 
   static readonly users: User[] = [
-    { id: 1, username: 'admin', display_name: 'Admin', is_active: true, is_admin: true, is_auditor: false, two_step: false },
-    { id: 2, username: 'lena', display_name: 'Lena (lead)', is_active: true, is_admin: true, is_auditor: false, two_step: false },
-    { id: 3, username: 'can', display_name: 'Can (engineer)', is_active: true, is_admin: false, is_auditor: false, two_step: false },
-    { id: 4, username: 'ece', display_name: 'Ece (engineer)', is_active: true, is_admin: false, is_auditor: false, two_step: false },
-    { id: 5, username: 'vic', display_name: 'Vic (viewer)', is_active: true, is_admin: false, is_auditor: false, two_step: false },
-    { id: 6, username: 'ali', display_name: 'Ali (viewer)', is_active: true, is_admin: false, is_auditor: false, two_step: false },
+    { id: 1, username: 'admin', display_name: 'Admin', is_active: true, is_admin: true, is_auditor: false, two_step: false, last_seen_at: DemoData.ago(26) },
+    { id: 2, username: 'lena', display_name: 'Lena (lead)', is_active: true, is_admin: true, is_auditor: false, two_step: false, last_seen_at: DemoData.ago(0) },
+    { id: 3, username: 'can', display_name: 'Can (engineer)', is_active: true, is_admin: false, is_auditor: false, two_step: false, last_seen_at: DemoData.ago(5) },
+    { id: 4, username: 'ece', display_name: 'Ece (engineer)', is_active: true, is_admin: false, is_auditor: false, two_step: false, last_seen_at: DemoData.ago(0.2) },
+    { id: 5, username: 'vic', display_name: 'Vic (viewer)', is_active: true, is_admin: false, is_auditor: false, two_step: false, last_seen_at: DemoData.ago(146) },
+    { id: 6, username: 'ali', display_name: 'Ali (viewer)', is_active: true, is_admin: false, is_auditor: false, two_step: false, last_seen_at: DemoData.ago(50) },
   ];
 
   static readonly members: ProjectMember[] = [
@@ -188,6 +188,10 @@ export class DemoData {
     return `${number}a7d3e9f0c4b18265d9e0f7a3c6b2d1e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9`.slice(0, 64);
   }
 
+  private static get GATE_SETS(): Record<string, string> {
+    return { 'refund-bot': 'refund-golden@2', 'ticket-triage': 'triage-tickets@1', 'docs-qa': 'help-questions@1', 'code-reviewer': 'review-cases@1' };
+  }
+
   private static gate(
     id: number, agent: string, number: number, suite: string, trigger: GateRun['trigger'], by: string | null, hours: number,
     rates: RateSummary[], thresholds: number[], latency: { p50: number; p95: number }, baseline: string | null = null,
@@ -214,6 +218,7 @@ export class DemoData {
       created_at: DemoData.ago(hours),
       reused: false,
       own_data: true,
+      dataset: DemoData.GATE_SETS[agent],
       can_continue: false,
       trigger,
       summary: { rates, checks, latency: { n: rates[0].n, p50: latency.p50, p95: latency.p95, ttft_n: rates[0].n, ttft_p50: latency.p50 / 3, ttft_p95: latency.p95 / 3, tokens_per_s: 62, load_s: 0 }, cut_answers: 0, steps: DemoSteps.summaries(DemoData.versions[agent][number - 1].spec, rates[0].n, rates[0].n - rates[0].k, latency.p95) },
@@ -274,7 +279,8 @@ export class DemoData {
       dataset_samples: own?.latest?.rows ?? null,
       counts_lines: suite === 'code',
       strictest: Math.max(0, ...Object.values(rates)),
-      min_rows: detail?.suite.min_n.rate ?? 30,
+      // The margin of 5 points against the live version needs 73 questions; a code gate has no such check.
+      min_rows: detail?.suite.checks.vs_baseline ? 73 : 59,
       required_fields: detail?.suite.dataset.fields ?? [],
       settings: { suite },
       suite_rates: rates,
@@ -444,13 +450,14 @@ export class DemoData {
   static readonly gateWorkflow: Workflow = {
     name: 'refund-gate',
     nodes: [
-      { id: 'golden', type: 'dataset_loader', config: { name: 'refund-golden', version: 2, expected_field: 'label', fields: ['question'] } },
-      { id: 'model', type: 'model_ref', config: { alias: 'llama3.2:3b', temperature: 0 } },
+      { id: 'golden', type: 'dataset_loader', config: { path: '', sha256: DemoData.assetSha(2), name: 'refund-golden', version: '2', expected_field: 'label', fields: ['question'] } },
+      { id: 'model', type: 'model_ref', config: { alias: 'llama3.2:3b', temperature: 0, max_tokens: 512 } },
       { id: 'prompt', type: 'prompt_template', config: { name: 'refund-answer', version: '2', system: DemoData.REFUND_V2, template: '{question}' } },
       { id: 'answers', type: 'generate', config: { reruns: 2, concurrency: 4 } },
-      { id: 'match', type: 'match_scorer', config: { name: 'match' } },
+      { id: 'match', type: 'match_scorer', config: { name: 'match', scorer: { name: 'label_set', labels: ['yes', 'no'] } } },
+      { id: 'twice', type: 'determinism_check', config: {} },
       { id: 'latency', type: 'latency_profile', config: {} },
-      { id: 'gate', type: 'gate', config: { rates: { match: 0.7 }, p95_max_s: 10, confidence: 0.95 } },
+      { id: 'gate', type: 'gate', config: { rates: { match: 0.7, determinism: 0.8 }, p95_max_s: 10, confidence: 0.95 } },
       { id: 'report', type: 'report', config: {} },
     ],
     edges: [
@@ -459,23 +466,24 @@ export class DemoData {
       { source: 'prompt', source_port: 'prompt', target: 'answers', target_port: 'prompt' },
       { source: 'answers', source_port: 'predictions', target: 'match', target_port: 'predictions' },
       { source: 'answers', source_port: 'predictions', target: 'latency', target_port: 'predictions' },
+      { source: 'answers', source_port: 'predictions', target: 'twice', target_port: 'predictions' },
       { source: 'match', source_port: 'rate', target: 'gate', target_port: 'rates' },
+      { source: 'twice', source_port: 'rate', target: 'gate', target_port: 'rates' },
       { source: 'latency', source_port: 'latency', target: 'gate', target_port: 'latency' },
       { source: 'gate', source_port: 'verdict', target: 'report', target_port: 'verdict' },
-      { source: 'match', source_port: 'rate', target: 'report', target_port: 'rates' },
-      { source: 'latency', source_port: 'latency', target: 'report', target_port: 'latency' },
     ],
   };
 
   static readonly gateLayout: Record<string, { x: number; y: number }> = {
     golden: { x: 0, y: 0 },
-    model: { x: 0, y: 165 },
-    prompt: { x: 0, y: 330 },
-    answers: { x: 260, y: 165 },
-    match: { x: 520, y: 60 },
-    latency: { x: 520, y: 260 },
-    gate: { x: 780, y: 60 },
-    report: { x: 1040, y: 160 },
+    model: { x: 0, y: 166 },
+    prompt: { x: 0, y: 332 },
+    answers: { x: 292, y: 146 },
+    match: { x: 584, y: -10 },
+    twice: { x: 584, y: 176 },
+    latency: { x: 584, y: 342 },
+    gate: { x: 876, y: 146 },
+    report: { x: 1156, y: 166 },
   };
 
   static readonly ragWorkflow: Workflow = {
@@ -515,10 +523,10 @@ export class DemoData {
   }
 
   static readonly runs: RunSummary[] = [
-    { id: 'c41f2a9e-5b7d-4f0a-9e21-7d3b8a6c1f02', workflow_name: 'refund-gate', workflow_id: 1, workflow_version: 'v1', project: 'support', status: 'succeeded', created_at: DemoData.ago(3), finished_at: DemoData.ago(2.97) },
-    { id: '8e0b7d13-2c4a-4b6e-8f19-3a5c7e9d0b24', workflow_name: 'help-center-chunking', workflow_id: 2, workflow_version: 'v1', project: 'support', status: 'succeeded', created_at: DemoData.ago(25), finished_at: DemoData.ago(24.9) },
-    { id: '5a9c3e71-0f2b-4d8a-b6c4-e1f7a3d5b908', workflow_name: 'refund-gate', workflow_id: 1, workflow_version: 'v1', project: 'support', status: 'failed', created_at: DemoData.ago(27), finished_at: DemoData.ago(26.99) },
-    { id: 'f2d6b8a0-7e3c-4a1f-9b5d-0c8e2a4f6d13', workflow_name: 'refund-gate', workflow_id: 1, workflow_version: 'v1', project: 'support', status: 'succeeded', created_at: DemoData.ago(49), finished_at: DemoData.ago(48.95) },
+    { id: 'c41f2a9e-5b7d-4f0a-9e21-7d3b8a6c1f02', workflow_name: 'refund-gate', workflow_id: 1, workflow_version: 'refund-gate@v1', project: 'support', status: 'succeeded', created_at: DemoData.ago(3), finished_at: DemoData.ago(2.97), started_by: 'lena', figure: { name: 'match', verdict: 'PASS', proportion: 0.95, lower: 0.87, upper: 0.98, threshold: 0.7 }, verdict: 'PASS' },
+    { id: '8e0b7d13-2c4a-4b6e-8f19-3a5c7e9d0b24', workflow_name: 'help-center-chunking', workflow_id: 2, workflow_version: 'help-center-chunking@v1', project: 'support', status: 'succeeded', created_at: DemoData.ago(25), finished_at: DemoData.ago(24.9), started_by: 'can' },
+    { id: '5a9c3e71-0f2b-4d8a-b6c4-e1f7a3d5b908', workflow_name: 'refund-gate', workflow_id: 1, workflow_version: 'refund-gate@v1', project: 'support', status: 'failed', created_at: DemoData.ago(27), finished_at: DemoData.ago(26.99), started_by: 'can', problem: 'the model server did not answer' },
+    { id: 'f2d6b8a0-7e3c-4a1f-9b5d-0c8e2a4f6d13', workflow_name: 'refund-gate', workflow_id: 1, workflow_version: 'refund-gate@v1', project: 'support', status: 'succeeded', created_at: DemoData.ago(49), finished_at: DemoData.ago(48.95), started_by: 'can', figure: { name: 'match', verdict: 'FAIL', proportion: 0.67, lower: 0.55, upper: 0.76, threshold: 0.7 }, verdict: 'FAIL' },
   ];
 
   /** The run of a sample gate: its graph and its figures. */
@@ -638,7 +646,7 @@ export class DemoData {
     DemoData.entry(34, 30, 'can', 'version.create', 'support/refund-bot@v2', ''),
     DemoData.entry(33, 47, 'ece', 'gate.run', 'support/docs-qa@v1', ''),
     DemoData.entry(32, 50, 'lena', 'gateway.egress', 'api.groq.com', 'Groq for the judge model'),
-    DemoData.entry(31, 96, 'lena', 'dataset.official', 'refund-golden v2', 'Edge cases reviewed'),
+    DemoData.entry(31, 96, 'lena', 'asset.official', 'refund-golden v2', 'Edge cases reviewed'),
     DemoData.entry(30, 24 * 9 - 1, 'lena', 'version.stage', 'support/refund-bot@v1', 'production'),
   ];
 
@@ -647,7 +655,7 @@ export class DemoData {
   }
 
   private static entry(id: number, hours: number, actor: string | null, action: string, target: string, reason: string): AuditEntry {
-    return { id, at: DemoData.ago(hours), actor, action, target, reason, detail: {} };
+    return { id, at: DemoData.ago(hours), actor, action, target, reason, detail: action === 'version.stage' ? { to: reason === 'production' ? 'production' : 'candidate' } : {} };
   }
 
   static night: NightReport = {

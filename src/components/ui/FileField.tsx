@@ -32,19 +32,26 @@ export function FileField({ label, hint, accept, file, onFile }: FileFieldProps)
       </label>
       <div
         className={cn(
-          'relative flex min-h-14 items-center gap-3 rounded-lg border px-3 py-2 text-sm transition focus-within:border-primary-400',
-          file ? 'border-pass bg-pass-bg/45' : 'border-dashed border-line-strong bg-canvas hover:border-primary-400',
+          'relative flex gap-3 rounded-xl border text-sm transition focus-within:border-primary-400',
+          file ? 'min-h-14 items-center border-pass bg-pass-bg/45 px-3 py-2' : 'min-h-36 flex-col items-center justify-center border-dashed border-line-strong bg-canvas px-4 py-5 text-center hover:border-primary-400',
         )}
       >
         {file ? <FileCheck2 aria-hidden className="size-5 shrink-0 text-pass" /> : <FileUp aria-hidden className="size-5 shrink-0 text-ink-muted" />}
-        <span role="status" className="min-w-0 flex-1">
+        <span role="status" className={cn('min-w-0', file && 'flex-1')}>
           {file ? (
             <span key={file.name} className="eb-pop block">
               <span className="block truncate font-semibold text-strong">{file.name}</span>
               <span className="block text-xs text-ink-muted">{t('{0} · ready to upload', size(file.size))}</span>
             </span>
           ) : (
-            <span className="text-ink-soft">{t('Choose a file or drop it here')}</span>
+            <>
+              <span className="block font-semibold text-strong">{t('Drop a file here or choose one')}</span>
+              {hint && (
+                <span id={`${id}-hint`} className="mt-1 block text-xs text-ink-muted">
+                  {hint}
+                </span>
+              )}
+            </>
           )}
         </span>
         {file && (
@@ -63,7 +70,7 @@ export function FileField({ label, hint, accept, file, onFile }: FileFieldProps)
           className="absolute inset-0 size-full cursor-pointer opacity-0"
         />
       </div>
-      {hint && (
+      {hint && file && (
         <p id={`${id}-hint`} className="text-xs text-ink-muted">
           {hint}
         </p>

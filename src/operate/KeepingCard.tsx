@@ -1,8 +1,9 @@
 import { useKeeping, useSaveKeeping } from '../api/accounts';
 import type { KeepingSettings } from '../api/types';
-import { Card, CardHeader, SelectField, useToast } from '../components/ui';
+import { CardHeader, SelectInput, useToast } from '../components/ui';
 import { t } from '../i18n';
 import { formatDate } from '../lib/format';
+import { SettingLine } from './SettingLine';
 
 type Name = 'archived_days' | 'run_days' | 'audit_days';
 
@@ -25,24 +26,24 @@ export function KeepingCard() {
     );
   const waits = settings?.starts_at && new Date(settings.starts_at) > new Date();
   return (
-    <Card>
+    <>
       <CardHeader title={t('Delete old data after')} />
-      <div className="grid gap-4 border-t border-line p-[18px]">
         {ROWS.map(([name, label, hint, days]) => {
           const value = settings?.[name];
           const options = value === undefined || days.includes(value) ? days : [value, ...days];
           return (
-            <SelectField key={name} label={label} hint={hint} value={value ?? ''} disabled={!settings || save.isPending} onChange={(event) => change(settings!, name, Number(event.target.value))}>
+            <SettingLine key={name} label={label} hint={hint}>
+            <SelectInput label={label} className="w-full" value={value ?? ''} disabled={!settings || save.isPending} onChange={(event) => change(settings!, name, Number(event.target.value))}>
               {options.map((count) => (
                 <option key={count} value={count}>
                   {count === 0 ? t('never') : t('{0} days', count)}
                 </option>
               ))}
-            </SelectField>
+            </SelectInput>
+            </SettingLine>
           );
         })}
-        {waits && <p className="text-xs text-ink-muted">{t('Nothing is deleted before {0}.', formatDate(settings.starts_at!))}</p>}
-      </div>
-    </Card>
+        {waits && <p className="border-t border-line px-[18px] py-3 text-xs text-ink-muted">{t('Nothing is deleted before {0}.', formatDate(settings.starts_at!))}</p>}
+    </>
   );
 }

@@ -5,13 +5,14 @@ import { t } from '../i18n';
 import { EditButton } from './EditButton';
 
 /** The owner, the on-call contact and the description of an agent. */
-export function EditAgent({ agent }: { agent: Agent }) {
+export function EditAgent({ agent, text }: { agent: Agent; text?: string }) {
   const update = useUpdateAgent(agent);
   const team = useTeams().data?.find((item) => item.slug === agent.team);
   const people = [...new Set([...(agent.owner ? [agent.owner] : []), ...Object.keys(team?.members ?? {})])].sort();
   return (
     <EditButton
       name={agent.slug}
+      text={text}
       onSave={(change) => update.mutateAsync(change)}
       fields={[
         { key: 'owner', label: t('Owner'), value: agent.owner ?? '', options: agent.owner ? people : ['', ...people] },

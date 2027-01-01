@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import { ME_KEY } from '../auth/session';
 import { keys } from './queries';
-import type { KeepingChange, KeepingSettings, Me, PasswordLinkRecord, RecoveryCodes, SecurityAlert, Team, TwoStepStart } from './types';
+import type { KeepingChange, KeepingSettings, Me, OpenSession, PasswordLinkRecord, RecoveryCodes, SecurityAlert, Team, TwoStepStart } from './types';
 
 /** Platform admin: close or open an account. A closed one cannot sign in. */
 export function useSetUserActive() {
@@ -160,4 +160,21 @@ export function useSaveKeeping() {
 /** What an admin should look at, from the audit log of seven days. */
 export function useSecurityAlerts(enabled = true) {
   return useQuery({ queryKey: ['audit', 'alerts'], enabled, queryFn: async (): Promise<SecurityAlert[]> => (await api.GET('/api/v1/audit/alerts')).data ?? [] });
+}
+
+const SESSIONS_KEY = ['me', 'sessions'];
+
+/** The browsers where the user is signed in, this one first. */
+export function useMySessions() {
+  return useQuery({ queryKey: SESSIONS_KEY, queryFn: async (): Promise<OpenSession[]> => (await api.GET('/api/v1/me/sessions')).data ?? [] });
+}
+
+export function useEndSession() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await api.DELETE('/api/v1/me/sessions/{session_id}', { params: { path: { session_id: id } } });
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: SESSIONS_KEY }),
+  });
 }
