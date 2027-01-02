@@ -46,6 +46,8 @@ test.beforeAll(async () => {
 
 async function giveQuestions(page: Page, name: string, content: string): Promise<void> {
   await new DemoSession(page).addFile(`/datasets/new?for=${PROJECT}/${AGENT}&project=${PROJECT}`, name, { name: `${name}.jsonl`, mimeType: 'application/jsonl', buffer: Buffer.from(content) });
+  // The page of the agent opens when its gates ask the new questions.
+  await expect(page).toHaveURL(new RegExp(`/agents/${PROJECT}/${AGENT}`));
 }
 
 test('from a new project to an answer of the live address', async ({ page, request }) => {

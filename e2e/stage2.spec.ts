@@ -268,8 +268,7 @@ test.describe('stage 2 acceptance', () => {
       await expect(saved.getByRole('link', { name: new RegExp(`^${PROMPT}( |$)`) })).toHaveCount(1);
       await (await new MainNav(page).link('Workflow Studio')).click();
       await page.getByRole('link', { name: 'Test workflow' }).click();
-      await page.getByRole('button', { name: 'More', exact: true }).click();
-      await page.getByRole('menuitem', { name: 'Open' }).click();
+      await page.getByRole('button', { name: 'Open', exact: true }).click();
       const dialog = page.getByRole('dialog', { name: 'Open' });
       await expect(dialog.getByText(FLOW_A, { exact: true })).toHaveCount(project === personal ? 1 : 0);
       await page.keyboard.press('Escape');

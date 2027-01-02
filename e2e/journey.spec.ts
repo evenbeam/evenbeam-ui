@@ -78,7 +78,8 @@ test('the first hour of a new user', async ({ page }) => {
     await page.getByRole('link', { name: 'Agent flow' }).click();
     await page.getByRole('link', { name: 'Test workflow' }).click();
     await expect(page.locator('.react-flow__node')).toHaveCount(3);
-    await page.getByRole('button', { name: 'New workflow' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'New workflow' }).click();
     await expect(start).toBeVisible();
   });
   await user.close();

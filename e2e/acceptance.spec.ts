@@ -80,7 +80,7 @@ test.describe('stage 1 acceptance', () => {
     const status = await new Api(page.request, page).get('/api/v1/system/status');
     const labs = Object.fromEntries(status.labs.map((lab: { name: string; installed: boolean }) => [lab.name, lab.installed]));
     const labsPage = await new MainNav(page).labsPage();
-    for (const [name, link] of [['rag', 'RAG'], ['prompt', 'Prompt'], ['review', 'Review']] as const) {
+    for (const [name, link] of [['rag', 'Documents'], ['prompt', 'Prompts'], ['review', 'Code review']] as const) {
       await expect(labsPage.getByRole('link', { name: `Open the ${link} lab` })).toHaveCount(labs[name] ? 1 : 0);
     }
 

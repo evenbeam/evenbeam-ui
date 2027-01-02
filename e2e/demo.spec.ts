@@ -88,8 +88,8 @@ test.describe('demo script', () => {
       await page.getByLabel('Dataset', { exact: true }).selectOption({ label: reading });
       await page.getByRole('button', { name: 'Score 1 prompt' }).click();
       await session.spend();
-      // The judge cannot read the echo of the mock model (CI).
-      await expect(MODEL === 'mock' ? page.getByText('No scores yet.').or(page.getByRole('alert')).first() : page.getByText('1 question', { exact: true })).toBeVisible({ timeout: LAB_TIMEOUT_MS });
+      // The mock model (CI) is no judge: an answer without a score counts as 0.
+      await expect(page.getByRole('listitem').filter({ hasText: 'My text, not saved' }).getByText(MODEL === 'mock' ? '0%' : /^\d+%$/, { exact: true })).toBeVisible({ timeout: LAB_TIMEOUT_MS });
 
       await session.open('Schema lab', 'Schema lab');
       await session.selectModel(MODEL);

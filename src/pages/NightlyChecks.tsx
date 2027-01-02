@@ -193,11 +193,12 @@ function NightReportCard({ id, onEarlier }: { id: number; onEarlier?: () => void
 }
 
 function EntryRow({ entry }: { entry: RevalidationEntry }) {
-  const allProjects = useSelectedProject() === null;
+  // A check can hold versions of other projects: those keep the name of their project.
+  const here = entry.version.startsWith(`${useSelectedProject()}/`);
   return (
     <tr>
       <Td className="py-3 pl-[18px]">
-        <Mono title={entry.version}>{allProjects ? entry.version : entry.version.split('/').at(-1)}</Mono>
+        <Mono title={entry.version}>{here ? entry.version.split('/').at(-1) : entry.version}</Mono>
       </Td>
       <Td className={OUTCOME[entry.outcome]}>{t(entry.outcome)}</Td>
       <Td>{t(entry.reason)}</Td>
