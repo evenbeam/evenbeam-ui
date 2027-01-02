@@ -2,6 +2,7 @@
   "name": "evenbeam-ui",
   "description": "Evenbeam UI: the web interface of Evenbeam, the open-source platform to build, evaluate and safely ship LLM agents.",
   "license": "Apache-2.0",
+  "author": "Muhammet Ali Varlık <iletisim.muhammetalivarlik@gmail.com>",
   "private": true,
   "version": "1.1.0",
   "type": "module",
