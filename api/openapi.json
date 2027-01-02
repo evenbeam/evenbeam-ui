@@ -4994,7 +4994,7 @@
           "code": {
             "anyOf": [
               {
-                "maxLength": 20,
+                "maxLength": 40,
                 "type": "string"
               },
               {
@@ -11160,7 +11160,7 @@
       "TwoStepCode": {
         "properties": {
           "code": {
-            "maxLength": 20,
+            "maxLength": 40,
             "minLength": 6,
             "title": "Code",
             "type": "string"

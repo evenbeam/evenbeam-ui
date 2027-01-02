@@ -114,7 +114,8 @@ describe('project frame', () => {
   it('a user without a project sees a page that reads the projects itself', async () => {
     stub().on('GET', '/api/v1/projects', 200, []).install();
     renderRoutes(routes, '/projects');
-    expect(await screen.findByRole('heading', { name: 'Projects' })).toBeInTheDocument();
+    // The page can draw its heading again while it loads: look at it after that.
+    await screen.findByRole('heading', { name: 'Projects' });
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(screen.getByRole('heading', { name: 'Projects' })).toBeInTheDocument();
   });

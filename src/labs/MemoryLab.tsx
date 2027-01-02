@@ -32,8 +32,10 @@ interface Turn {
   rating?: 1 | -1;
 }
 
+/** A name that nobody guesses and no other conversation has. */
 function newSession(): string {
-  return `sess_${Math.random().toString(16).slice(2, 6)}`;
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return `sess_${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 }
 
 export function MemoryLab() {

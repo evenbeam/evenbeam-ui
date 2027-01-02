@@ -140,5 +140,5 @@ function TurnOff({ onDone }: { onDone: () => void }) {
 
 /** A code of the app, or a spare code. */
 export function CodeField({ value, onChange, error, hint }: { value: string; onChange: (code: string) => void; error?: string; hint?: string }) {
-  return <TextField label={t('Code')} required autoFocus autoComplete="one-time-code" maxLength={20} value={value} onChange={(event) => onChange(event.target.value)} error={error} hint={hint} />;
+  return <TextField label={t('Code')} required autoFocus autoComplete="one-time-code" maxLength={40} value={value} onChange={(event) => onChange(event.target.value)} error={error} hint={hint} />;
 }
