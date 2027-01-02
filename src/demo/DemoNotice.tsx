@@ -4,7 +4,7 @@ import { t } from '../i18n';
 
 const ScenarioPlayer = lazy(async () => ({ default: (await import('./ScenarioPlayer')).ScenarioPlayer }));
 
-/** The strip over the top bar of the demo build: what it is, and the recorded runs. */
+/** The strip over the top bar of the demo build: what it is, and the scenarios. */
 export function DemoNotice() {
   const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).has('play'));
   const [first] = useState(() => new URLSearchParams(window.location.search).get('play') ?? undefined);
@@ -13,7 +13,7 @@ export function DemoNotice() {
       <div role="note" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-amber-soft px-4 py-1.5 text-center text-xs text-link">
         <span className="font-semibold">{t('Demo in your browser')}</span>
         <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full bg-primary-500 px-3 font-semibold text-on-primary">
-          <Play aria-hidden className="size-3" /> {t('Watch a real run')}
+          <Play aria-hidden className="size-3" /> {t('Try a scenario')}
         </button>
         <span>{t('What you run here gives sample answers. A reload starts again.')}</span>
       </div>

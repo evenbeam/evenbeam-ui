@@ -99,7 +99,7 @@ export class DemoWorkshop {
     ['GET', /^\/api\/v1\/live\/([^/]+)\/([^/]+)\/use$/, (m) => this.liveUse(m[1], m[2])],
     ['GET', /^\/api\/v1\/projects\/([^/]+)\/quota$/, (m) => this.quota(m[1])],
     ['GET', /^\/api\/v1\/projects\/[^/]+\/model-tokens$/, () => DemoTokens.ofPerson(DemoData.me.username)],
-    ['POST', /^\/api\/v1\/estimates$/, (_, body) => DemoTokens.estimate(body)],
+    ['POST', /^\/api\/v1\/estimates$/, (_, body) => DemoTokens.estimate(body, this.asked(body))],
     ['GET', /^\/api\/v1\/admin\/model-tokens$/, () => DemoTokens.models()],
     ['PUT', /^\/api\/v1\/admin\/model-tokens$/, (_, body) => DemoTokens.limitModel(body)],
     ['GET', /^\/api\/v1\/admin\/person-tokens$/, () => DemoTokens.people()],
@@ -135,6 +135,7 @@ export class DemoWorkshop {
 
   answer(method: string, path: string, url: URL, body: Body): unknown {
     this.settle();
+    DemoTokens.spent = this.answers() * DemoTokens.ANSWER;
     for (const [verb, pattern, answer] of this.routes) {
       const match = verb === method ? path.match(pattern) : null;
       if (match) return answer(match, body, url);
@@ -142,9 +143,30 @@ export class DemoWorkshop {
     return NOT_KEPT;
   }
 
+  /** The run that started last. */
+  get newest(): SimulatedRun | undefined {
+    return [...this.runs.values()].at(-1);
+  }
+
+  /** Ends what still runs, so a guide starts on a quiet page. */
+  calm(): void {
+    for (const run of this.runs.values()) run.stop();
+    this.settle();
+  }
+
   /** The run that the live events follow. */
   live(id: string): SimulatedRun | undefined {
     return this.runs.get(id);
+  }
+
+  /** The answers that the runs of this visit got. */
+  private answers(project?: string): number {
+    return [...this.runs.values()].filter((run) => !project || run.about.project === project).reduce((sum, run) => sum + run.answered - run.kept, 0);
+  }
+
+  /** How many answers the tokens that are left allow. */
+  private get most(): number {
+    return DemoTokens.left === null ? Infinity : Math.floor(DemoTokens.left / DemoTokens.ANSWER);
   }
 
   // Agents and versions ---------------------------------------------------
@@ -265,11 +287,19 @@ export class DemoWorkshop {
       resolved: { candidate: { name: model, provider: remote ? 'groq' : 'ollama', digest: remote ? null : `sha256:${hash(model).slice(0, 12)}`, upstream: model }, dataset_sha256: dataset.sha256, prompt_ref: version.spec.prompt_ref ?? null },
     };
     const kept = before?.run_id ? (this.runs.get(before.run_id)?.answered ?? 0) : 0;
-    this.runs.set(done.run_id!, new SimulatedRun(done.run_id!, SampleRun.graph(version, suite), { project: agent.project, workflow_id: null, workflow_version: null }, done, rows, kept));
+    this.runs.set(done.run_id!, new SimulatedRun(done.run_id!, SampleRun.graph(version, suite), { project: agent.project, workflow_id: null, workflow_version: null }, done, rows, kept, this.most));
     const started: GateRun = { ...done, verdict: null, summary: null, usage: null };
     DemoData.gates.unshift(started);
     this.log('gate.run', version.ref, before ? t('continues gate #{0}', before.id) : '');
     return started;
+  }
+
+  /** The questions of a gate, or the ones that a stopped run did not ask. */
+  private asked({ gate, rest_of: id }: Body): number | undefined {
+    const agent = (gate as { agent?: string } | undefined)?.agent;
+    if (agent) return this.rowsOf(this.slug(agent));
+    const run = typeof id === 'string' ? this.runs.get(id) : undefined;
+    return run && run.rows - run.answered;
   }
 
   private continueGate(id: number): unknown {
@@ -320,7 +350,7 @@ export class DemoWorkshop {
     // The figures of a run have the shape of a gate; no version belongs to them.
     const end = { ...DemoData.gates[0], id: 0, version: '', suite: `${suite}@1`, run_id: id, ...figures } as GateRun;
     const about = { project: saved?.project ?? this.project(url), workflow_id: saved?.id ?? null, workflow_version: saved ? `${saved.name}@v${number}` : null, started_from: before?.about.started_from ?? (text(body.started_from) || null) };
-    const run = new SimulatedRun(id, workflow, about, end, rows, before?.answered ?? 0);
+    const run = new SimulatedRun(id, workflow, about, end, rows, before?.answered ?? 0, this.most);
     this.runs.set(id, run);
     const { workflow_name, status, created_at, finished_at } = run.record();
     DemoData.runs.unshift({ id, ...about, started_by: ME, workflow_name, status, created_at, finished_at });
@@ -576,10 +606,10 @@ export class DemoWorkshop {
 
   private quota(project: string): ProjectQuota {
     const used = project === DemoData.PROJECT;
-    // Each answer of a run in the demo uses the tokens of a short question.
-    const asked = [...this.runs.values()].filter((run) => run.about.project === project).reduce((sum, run) => sum + run.answered - run.kept, 0);
-    const tokens = (used ? 96_300 : 0) + asked * 206;
-    const person = { tokens_today: (used ? 31_000 : 0) + asked * 206, tokens_per_day: DemoTokens.mostOf(DemoData.me.username) };
+    const asked = this.answers(project);
+    const tokens = (used ? 96_300 : 0) + asked * DemoTokens.ANSWER;
+    // The tokens of a person count in all projects together.
+    const person = { tokens_today: DemoTokens.usedToday, tokens_per_day: DemoTokens.mostOf(DemoData.me.username) };
     return { project, day: now().slice(0, 10), person, requests_today: (used ? 412 : 0) + asked, tokens_today: tokens, requests_per_day: used ? 2000 : null, tokens_per_day: used ? 200_000 : null, ...this.quotas.get(project) };
   }
 

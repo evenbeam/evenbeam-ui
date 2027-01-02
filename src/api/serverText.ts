@@ -35,6 +35,7 @@ export class ServerText {
     [/^there is no model '(.+)'$/, 'The model {0} cannot be used now. Choose another one.'],
     [/^the project used its daily limit: (\S+) of (\S+) (model requests|tokens)\. It resets.*$/, 'The project used its daily limit: {0} of {1} {2}. It starts again at 00:00 UTC.'],
     [/^the project used its daily limit: (\S+) of (\S+) (model requests|tokens)\. The answers so far stay.*$/, 'The project used its daily limit: {0} of {1} {2}. The answers so far stay. Continue after 00:00 UTC.'],
+    [/^you have (\S+) of (\S+) tokens left today\. They come back at 00:00 UTC$/, 'You have {0} of {1} tokens left today. They come back at 00:00 UTC.'],
     [/^all (\d+) requests failed\. First: (?:\w+: )?(?:\w+ lab \S+: )?(?:HTTP \d+: )?(?:\{"detail":")?(.*?)(?:"\})?$/s, 'None of the {0} questions got an answer. The first one: {1}'],
     [/^The model answer is not a review in the expected JSON shape.*$/s, 'The model did not answer in the form of a code review. Try another model.'],
     [/^(?:NotAskedError: )?(\d+) of (\d+) calls have an answer, then the provider stopped: (.*)$/s, '{0} of {1} questions have an answer. Then the provider stopped: {2}'],

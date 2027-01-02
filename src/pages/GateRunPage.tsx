@@ -119,7 +119,7 @@ export function GateRunPage() {
               />
               {summary.latency && <AnswerTimes latency={summary.latency} run={run.data} />}
             </div>
-            <div ref={questions} className="flex scroll-mt-20 flex-col gap-3.5">
+            <div ref={questions} data-part="wrong" className="flex scroll-mt-20 flex-col gap-3.5">
               <WrongQuestions gate={gate.data} run={run.data} studio={studio} dataset={asset ? `/datasets/${asset.id}?v=${datasetVersion ?? ''}` : null} />
             </div>
           </>
@@ -167,7 +167,7 @@ function StateCard({ gate, run, live, studio }: { gate: GateRun; run: Run | unde
         ? { text: run?.status === 'queued' ? t('QUEUED') : t('RUNNING'), tone: 'wait' as const }
         : { text: t(gate.verdict.replaceAll('_', ' ')), tone: TONES[gate.verdict] ?? ('none' as const) };
   return (
-    <Card role="region" aria-label={t('State')} className="flex flex-col gap-4 px-5 py-[18px]">
+    <Card role="region" data-state aria-label={t('State')} className="flex flex-col gap-4 px-5 py-[18px]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
         <StateChip tone={state.tone}>{state.text}</StateChip>
         <span role="status" className="min-w-52 flex-1 text-sm text-strong">
@@ -304,6 +304,7 @@ function GateActions({ gate, status, left, studio }: { gate: GateRun; status: Ru
         <SpendButton
           project={project}
           work={() => ({ rest_of: gate.run_id! })}
+          data-go="rest"
           title={t('Continue the gate')}
                     variant="primary"
           busy={resume.isPending}

@@ -43,6 +43,8 @@ export class Recording {
   private static readonly GATES = recorded as unknown as RecordedGate[];
   /** Keeps the numbers of the recorded gates apart from the sample ones. */
   private static readonly FIRST_ID = 100;
+  /** The questions that a gate asked for when these ran. */
+  private static readonly LEAST = 30;
   private static readonly STEP_MS = 300;
   /** A node that took longer than this many seconds plays for LONG_MS. */
   private static readonly LONG_S = 5;
@@ -299,7 +301,7 @@ export class Recording {
 
   private settings(agent: Agent): GateSettingsView {
     const own = agent.slug === 'support-bot';
-    return { ...DemoData.gateSettings(agent), dataset: `${own ? 'golden' : `${agent.slug}-questions`}@1`, dataset_rows: this.rows(agent) };
+    return { ...DemoData.gateSettings(agent), dataset: `${own ? 'golden' : `${agent.slug}-questions`}@1`, dataset_rows: this.rows(agent), dataset_samples: this.rows(agent), min_rows: Recording.LEAST };
   }
 
   private datasets(agent: Agent): AgentDatasets {

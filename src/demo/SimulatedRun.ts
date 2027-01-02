@@ -12,6 +12,8 @@ interface Part {
 
 /** A run of the demo: its nodes go on with the clock of the page. */
 export class SimulatedRun {
+  /** The words of the server. */
+  private static readonly NO_TOKENS = 'you have 0 of 100000 tokens left today. They come back at 00:00 UTC';
   private static readonly STEP_MS = 450;
   private static readonly ASK_MS = 16_000;
   /** The nodes that ask a model for each row. */
@@ -33,6 +35,8 @@ export class SimulatedRun {
     readonly rows: number,
     /** Answers of the run that this one continues. */
     readonly kept = 0,
+    /** The answers that the tokens of the person allow; then the run stops. */
+    private readonly most = Infinity,
   ) {
     let at = 0;
     this.parts = SimulatedRun.order(workflow).map((node) => {
@@ -44,7 +48,7 @@ export class SimulatedRun {
   }
 
   get status(): Run['status'] {
-    if (this.stoppedAt !== null) return 'stopped';
+    if (this.stoppedAt !== null || this.outOfTokens) return 'stopped';
     if (this.pausedAt !== null) return 'paused';
     return this.elapsed >= (this.parts.at(-1)?.end ?? 0) ? 'succeeded' : 'running';
   }
@@ -81,7 +85,7 @@ export class SimulatedRun {
 
   record(): Run {
     const { status } = this;
-    const over = this.stoppedAt ?? this.started + this.held + (this.parts.at(-1)?.end ?? 0);
+    const over = this.endedAt ?? this.started + this.held + (this.parts.at(-1)?.end ?? 0);
     const time = (ms: number) => new Date(this.started + ms).toISOString();
     return {
       id: this.id,
@@ -92,7 +96,7 @@ export class SimulatedRun {
       status,
       created_at: time(0),
       finished_at: status === 'running' || status === 'paused' ? null : new Date(over).toISOString(),
-      error: status === 'stopped' ? 'stopped by lena' : null,
+      error: status !== 'stopped' ? null : this.outOfTokens ? SimulatedRun.NO_TOKENS : 'stopped by lena',
       usage: status === 'succeeded' ? this.figures.usage : null,
       can_continue: this.canContinue && !this.figures.version,
       nodes: this.parts.map((part) => {
@@ -124,13 +128,29 @@ export class SimulatedRun {
     return rows.map((row, index) => ({ id: index + 1, item_id: row.item_id, rerun: 0, row: { ...row } })).filter((answer) => answer.id > after);
   }
 
+  /** When the tokens end, on the clock of the run. */
+  private get limitAt(): number {
+    const first = this.parts.find((part) => part.asks);
+    const open = this.rows - this.kept;
+    return !first || this.most >= open ? Infinity : first.start + ((first.end - first.start) * this.most) / open;
+  }
+
+  private get outOfTokens(): boolean {
+    return this.stoppedAt === null && (this.pausedAt ?? Date.now()) - this.started - this.held >= this.limitAt;
+  }
+
+  /** When the run ended before its last node; null: it did not. */
+  private get endedAt(): number | null {
+    return this.stoppedAt ?? (this.outOfTokens ? this.started + this.held + this.limitAt : null);
+  }
+
   private get elapsed(): number {
-    return (this.stoppedAt ?? this.pausedAt ?? Date.now()) - this.started - this.held;
+    return (this.endedAt ?? this.pausedAt ?? Date.now()) - this.started - this.held;
   }
 
   private state(part: Part): Status {
     if (this.elapsed >= part.end) return 'succeeded';
-    if (this.stoppedAt !== null) return 'skipped';
+    if (this.endedAt !== null) return 'skipped';
     return this.elapsed >= part.start && this.pausedAt === null ? 'running' : 'pending';
   }
 
