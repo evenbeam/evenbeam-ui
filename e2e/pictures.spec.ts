@@ -25,6 +25,7 @@ const PAGES: [string, string][] = [
   ['providers', '/providers'],
   ['labs', '/operate/labs'],
   ['settings', '/settings'],
+  ['help', '/help/ex-search'],
 ];
 
 test.skip(process.env.E2E_PICTURES !== '1', 'Set E2E_PICTURES=1 to take the pictures of a release.');
@@ -32,6 +33,8 @@ test.use({ colorScheme: 'dark', video: { mode: process.env.E2E_WALK === '1' ? 'o
 
 /** The demo needs no sign-in; an open dialog of the first visit closes. */
 async function openDemo(page: Page): Promise<void> {
+  // The strip of the demo is not a part of the app.
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '[role=note]:has(button){display:none!important}' }))));
   await page.goto('/fleet');
   await expect(page.getByRole('heading', { level: 1, name: 'Fleet' })).toBeVisible();
   const close = page.getByRole('dialog').getByRole('button', { name: /^(Skip|Close)$/ }).first();
@@ -59,6 +62,8 @@ async function fillFlow(page: Page): Promise<void> {
   await page.waitForTimeout(800);
   await page.getByRole('button', { name: 'Try', exact: true }).click();
   await expect(page.getByText(/^\d+ pieces?:/).first()).toBeVisible();
+  // The steps light up one after another: the picture shows the end.
+  await page.waitForTimeout(2500);
 }
 
 for (const [name, address] of PAGES) {

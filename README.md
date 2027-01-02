@@ -13,7 +13,13 @@ _Formerly LLMOps Studio._
 
 **The web interface: the fleet of agent versions, release gates with their statistics, and a workflow canvas.**
 
-> This README uses ASD-STE100 Simplified Technical English.
+[Try the demo with sample data](https://evenbeam.github.io/evenbeam-ui/)
+
+![Agent flow: a question, a document search and a model, with one tried question](docs/screenshots/flow.png)
+
+| Gate run | Help |
+|---|---|
+| [![Gate run: each check with its 95% interval](docs/screenshots/gate-run.png)](docs/screenshots/gate-run.png) | [![Help: an example step by step](docs/screenshots/help.png)](docs/screenshots/help.png) |
 
 ## Contents
 
@@ -43,7 +49,7 @@ _Formerly LLMOps Studio._
 | Change of model | A copy of the live version with another model, a gate against the live version, then live in one click and back in one click. |
 | Workflow Studio | A canvas with a palette from the node catalog, typed ports, config forms from JSON Schema, live validation, runs with live status, and YAML import and export. |
 | Labs | One frame for the five labs: the Studio node, the standalone mode, the API docs. Each lab does one job with a model from the gateway. |
-| Help | A ? button in the top bar with help for the page (also the ? key), ? icons on the statistical terms, a getting-started checklist that ticks steps from real data, and documentation in folders with examples to try. |
+| Help | A ? button in the top bar with help for the page (also the ? key), ? icons on the statistical terms, a getting-started checklist that ticks steps from real data, and a manual: nine examples from an empty project to a live agent, with files to download, and pages for the words, the data, the operation and the usual problems. |
 | Access | Sign-in with a session cookie and CSRF protection. Sign-up with a team invite link. API keys. Users, teams and the audit log for admins. |
 | Layout | A top bar with menu groups, dark theme (default) and light theme. Under 1280 px the menu groups go into a menu button. |
 | Typed API | The client types come from the OpenAPI document of studio-core. |
@@ -71,7 +77,11 @@ _Formerly LLMOps Studio._
 | `/checks`, `/operate/labs`, `/providers`, `/access`, `/audit`, `/teams` | Operate | The nightly checks, the state of the labs, the providers, People (users and API keys, for all your projects or for one project with a role), the audit log with filters for person, action and days, teams and their invite links. An admin can switch the nightly check off. The Providers page also sets the projects that can use each provider. |
 | `/profile` | My profile | Your name, your roles and your password. The password links that an admin made for you. |
 | `/password/{token}` | Set a password | A link of an admin opens it. You set your own password. The old password works until you save. |
-| `/help/{topic}` | Documentation | Folders with one page for each topic, with examples to try. |
+| `/help/{topic}` | Help | The manual: examples step by step, and one page for each topic. A test checks that each button that it names is in the app. |
+| `/studio/flow` | Agent flow | The steps of an agent: a document search, another model, the answer. One question shows what each step gave. |
+| `/try` | Try models | One question to some models, with the time and the tokens. |
+| `/tokens` | Tokens | Who used which model, and the daily limits. |
+| `/settings` | Settings | The rules of the deployment: the days that data stays, the two-step sign-in. |
 
 The top bar shows the project, the gateway status and the egress mode.
 
@@ -185,7 +195,7 @@ E2E_BASE_URL=http://localhost:5173 E2E_REAL=1 \
 
 ## Demo on GitHub Pages
 
-The workflow `.github/workflows/pages.yml` builds the UI with sample data and publishes it on GitHub Pages. The demo needs no server: `src/demo/DemoApi.ts` answers the API calls in the browser. Reads work. A change gets HTTP 403 with a short note. No model runs. The sign-in page has an **Open the demo** button: the demo needs no username or password.
+The workflow `.github/workflows/pages.yml` builds the UI with sample data and publishes it on GitHub Pages. The demo needs no server: `src/demo/DemoApi.ts` answers the API calls in the browser. You can try the flows: a gate, a trial and a comment give sample answers, and a reload starts again. No model runs, and the demo needs no username or password. **Try a scenario** shows a flow step by step.
 
 To build the demo on your computer:
 
@@ -240,3 +250,7 @@ api/openapi.json  # API document of studio-core
 ## License
 
 Evenbeam is licensed under the Apache License 2.0. Versions released before 2026-12-21 were published under the MIT License. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Trademarks
+
+The Evenbeam name and logo are not licensed under Apache 2.0 and may not be used to endorse or name derived products without permission.
