@@ -5,6 +5,7 @@
 Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 
 ### Added
+- A manual in the help: nine examples step by step with files to download, and pages for agents with steps, data, operation and the usual problems.
 - New pages and windows in one look: one job on each screen, a window in the middle in place of a panel at the side, and the whole width of a large screen. This is true for the agents, the gates, the data, Workflow Studio, the labs and Operate.
 - The page of an agent has one line that says where the version is and what comes next, with the buttons for it. A chart shows the accuracy from version to version.
 - A gate page shows the wrong questions and which step broke them, with a way to fix this step.
