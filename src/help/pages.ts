@@ -1,12 +1,26 @@
 import { t } from '../i18n';
+import type { ExampleFile } from './ExampleFiles';
+import { AGENTS_WITH_STEPS, DATA, EXAMPLES, OPERATE, PROBLEMS } from './manual';
 
 export type HelpDemo = 'what' | 'band' | 'door' | 'order' | 'nodes' | 'words' | 'roles' | 'keys' | 'ci' | 'labs';
+
+/** One step of an example: what to do, what to write, and what the reader then sees. */
+export interface HelpStep {
+  text: string;
+  values?: [field: string, value: string][];
+  code?: string;
+  see?: string;
+}
 
 export interface HelpTopic {
   id: string;
   title: string;
   lead: string;
   demo?: HelpDemo;
+  /** Files to download for this example. */
+  files?: ExampleFile[];
+  steps?: HelpStep[];
+  code?: string;
   sections: [title: string, text: string][];
   /** The page of the app where the reader does it. */
   open?: { to: string; label: string };
@@ -45,6 +59,7 @@ export const HELP: HelpFolder[] = [
       { id: 'words', title: t('Words'), lead: t('The words that the pages use.'), demo: 'words', sections: [] },
     ],
   },
+  { title: t('Examples, step by step'), topics: EXAMPLES },
   {
     title: t('Releases'),
     topics: [
@@ -133,8 +148,9 @@ export const HELP: HelpFolder[] = [
     ],
   },
   {
-    title: t('Build'),
+    title: t('Agents with steps'),
     topics: [
+      AGENTS_WITH_STEPS[0],
       {
         id: 'steps',
         title: t('Steps of an agent'),
@@ -146,6 +162,12 @@ export const HELP: HelpFolder[] = [
         ],
         open: { to: '/studio/flow', label: t('Open the agent flow') },
       },
+      ...AGENTS_WITH_STEPS.slice(1),
+    ],
+  },
+  {
+    title: t('Build'),
+    topics: [
       {
         id: 'nodes',
         title: t('Nodes'),
@@ -168,6 +190,7 @@ export const HELP: HelpFolder[] = [
       { id: 'keys', title: t('Keys'), lead: t('You can do everything with the mouse. These keys are faster.'), demo: 'keys', sections: [] },
     ],
   },
+  { title: t('Data'), topics: DATA },
   {
     title: t('Team and API'),
     topics: [
@@ -193,6 +216,8 @@ export const HELP: HelpFolder[] = [
       },
     ],
   },
+  { title: t('Operate'), topics: OPERATE },
+  { title: t('When something is wrong'), topics: PROBLEMS },
 ];
 
 export const TOPICS: HelpTopic[] = HELP.flatMap((folder) => folder.topics);

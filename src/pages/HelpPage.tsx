@@ -1,9 +1,12 @@
-import { ChevronRight, Folder } from 'lucide-react';
+import { ChevronRight, Download, Folder } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useParams } from 'react-router';
-import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Card, GLOSSARY, Mono, PageHeader, SearchBox, type TermKey } from '../components/ui';
+import { Button, BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Card, GLOSSARY, Mono, PageHeader, SearchBox, type TermKey } from '../components/ui';
 import { OrderDemo } from '../gates/OrderDemo';
 import { BandDemo, DoorDemo, NodesDemo, WhatDemo } from '../help/Demos';
+import { ExampleFiles } from '../help/ExampleFiles';
+import { HelpCode, HelpSteps } from '../help/HelpSteps';
+import { Marked } from '../help/Marked';
 import { HELP, TOPICS, type HelpDemo, type HelpTopic } from '../help/pages';
 import { useInstalledLabs } from '../labs/installed';
 import { Page } from '../layout/AppShell';
@@ -12,7 +15,7 @@ import { RoleTable } from '../teams/TeamRules';
 import { t } from '../i18n';
 
 /** These folders are open at the start; the folder of the topic always is. */
-const OPEN_AT_START = 2;
+const OPEN_AT_START = 3;
 
 /** The documentation: folders at the side, one topic with its example (canvas: Help). */
 export function HelpPage() {
@@ -27,14 +30,31 @@ export function HelpPage() {
         <Folders topic={topic} />
         <article key={topic.id} className="flex max-w-[860px] min-w-0 flex-col gap-5">
           <PageHeader crumb={`${t('Help')} / ${folder?.title}`} title={topic.title} />
-          <p className="text-[15px] leading-[1.65] text-ink">{topic.lead}</p>
+          <p className="text-[15px] leading-[1.65] text-ink">
+            <Marked>{topic.lead}</Marked>
+          </p>
           {topic.demo && <Example demo={topic.demo} />}
+          {topic.files && (
+            <div className="flex flex-wrap gap-2.5">
+              {topic.files.map((file) => (
+                <Button key={file} onClick={() => ExampleFiles.save(file)}>
+                  <Download aria-hidden className="size-4" /> {ExampleFiles.nameOf(file)}
+                </Button>
+              ))}
+            </div>
+          )}
+          {topic.steps && <HelpSteps steps={topic.steps} />}
           {topic.sections.map(([title, text]) => (
             <section key={title} className="flex flex-col gap-1">
-              <h2 className="text-base font-semibold text-strong">{title}</h2>
-              <p className="text-[15px] leading-[1.65] text-ink-soft">{text}</p>
+              <h2 className="text-base font-semibold text-strong">
+                <Marked>{title}</Marked>
+              </h2>
+              <p className="text-[15px] leading-[1.65] text-ink-soft">
+                <Marked>{text}</Marked>
+              </p>
             </section>
           ))}
+          {topic.code && <HelpCode>{topic.code}</HelpCode>}
           <div className="flex flex-wrap items-center gap-2.5">
             {next && (
               <Link to={`/help/${next.id}`} className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.secondary, 'text-link')}>
@@ -56,7 +76,9 @@ export function HelpPage() {
 /** The text that the search reads; the topic with the words has them all. */
 function textOf(topic: HelpTopic): string {
   const words = topic.demo === 'words' ? Object.entries(GLOSSARY).flat() : [];
-  return [topic.title, topic.lead, ...topic.sections.flat(), ...words].join(' ').toLowerCase();
+  const steps = topic.steps?.flatMap((step) => [step.text, step.see ?? '', step.code ?? '']) ?? [];
+  const text = [topic.title, topic.lead, ...topic.sections.flat(), ...steps, ...words].join(' ');
+  return text.replace(/\[\[(.+?)\]\]/g, (_, name: string) => t(name)).toLowerCase();
 }
 
 function Folders({ topic }: { topic: HelpTopic }) {
