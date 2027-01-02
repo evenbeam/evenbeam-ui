@@ -3,17 +3,19 @@ import { useToast } from '../components/ui';
 import { t } from '../i18n';
 import { Marked } from './Marked';
 import type { HelpStep } from './pages';
+import type { ScenePiece } from './Scene';
+import { SceneView } from './SceneView';
 
 /** The steps of an example: what to do, what to write, and what the reader then sees. */
-export function HelpSteps({ steps }: { steps: HelpStep[] }) {
+export function HelpSteps({ steps, scenes = [] }: { steps: HelpStep[]; scenes?: ScenePiece[][] }) {
   return (
     <ol className="flex flex-col gap-3">
       {steps.map((step, index) => (
-        <li key={step.text} className="flex gap-4 rounded-xl border border-line bg-surface px-5 py-4">
+        <li key={step.text} className="flex gap-4 rounded-xl border border-line bg-surface px-5 py-4 max-md:flex-wrap">
           <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-chip text-[13px] font-semibold text-chip-ink">
             {index + 1}
           </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-3 max-md:min-w-[70%]">
             <p className="text-[15px] leading-[1.65] text-ink">
               <Marked>{step.text}</Marked>
             </p>
@@ -39,6 +41,7 @@ export function HelpSteps({ steps }: { steps: HelpStep[] }) {
               </p>
             )}
           </div>
+          {scenes[index] && <SceneView pieces={scenes[index]} />}
         </li>
       ))}
     </ol>

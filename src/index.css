@@ -328,6 +328,13 @@
 @keyframes eb-art-grow { from { transform: scaleX(0); } to { transform: none; } }
 @keyframes eb-art-rise { from { transform: scaleY(0); } to { transform: none; } }
 @keyframes eb-art-pop { 0% { opacity: 0; transform: scale(.3); } 60% { opacity: 1; transform: scale(1.15); } 100% { opacity: 1; transform: none; } }
+/* The scenes of the help: text that is written, a pointer that comes, a button that is pressed. */
+@keyframes eb-art-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes eb-art-go { from { transform: translate(var(--dx), var(--dy)); } to { transform: none; } }
+@keyframes eb-art-press { 0%, 100% { transform: none; box-shadow: none; } 40% { transform: scale(.92); box-shadow: 0 0 0 5px rgb(245 158 11 / .35); } }
+.eb-art-play .eb-art-type { animation: eb-art-type .7s steps(18) both; }
+.eb-art-play .eb-art-go { animation: eb-art-go .8s ease-in-out both; }
+.eb-art-play .eb-art-press { animation: eb-art-press .45s ease-out both; }
 .eb-art-grow { transform-origin: left; }
 .eb-art-rise { transform-origin: bottom; }
 :is(.eb-art-play, .eb-art-host:hover, .eb-art-host:focus-visible) .eb-art-in { animation: eb-art-in .5s ease-out both; }

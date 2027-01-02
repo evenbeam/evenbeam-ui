@@ -7,6 +7,8 @@ import { BandDemo, DoorDemo, NodesDemo, WhatDemo } from '../help/Demos';
 import { ExampleFiles } from '../help/ExampleFiles';
 import { HelpCode, HelpSteps } from '../help/HelpSteps';
 import { Marked } from '../help/Marked';
+import { SceneView } from '../help/SceneView';
+import { STEP_SCENES, TOPIC_SCENES } from '../help/scenes';
 import { HELP, TOPICS, type HelpDemo, type HelpTopic } from '../help/pages';
 import { useInstalledLabs } from '../labs/installed';
 import { Page } from '../layout/AppShell';
@@ -28,12 +30,13 @@ export function HelpPage() {
     <Page>
       <div className="grid gap-[22px] lg:grid-cols-[256px_1fr]">
         <Folders topic={topic} />
-        <article key={topic.id} className="flex max-w-[860px] min-w-0 flex-col gap-5">
+        <article key={topic.id} className="flex max-w-[960px] min-w-0 flex-col gap-5">
           <PageHeader crumb={`${t('Help')} / ${folder?.title}`} title={topic.title} />
           <p className="text-[15px] leading-[1.65] text-ink">
             <Marked>{topic.lead}</Marked>
           </p>
           {topic.demo && <Example demo={topic.demo} />}
+          {TOPIC_SCENES[topic.id] && <SceneView large pieces={TOPIC_SCENES[topic.id]} />}
           {topic.files && (
             <div className="flex flex-wrap gap-2.5">
               {topic.files.map((file) => (
@@ -43,7 +46,7 @@ export function HelpPage() {
               ))}
             </div>
           )}
-          {topic.steps && <HelpSteps steps={topic.steps} />}
+          {topic.steps && <HelpSteps steps={topic.steps} scenes={STEP_SCENES[topic.id]} />}
           {topic.sections.map(([title, text]) => (
             <section key={title} className="flex flex-col gap-1">
               <h2 className="text-base font-semibold text-strong">

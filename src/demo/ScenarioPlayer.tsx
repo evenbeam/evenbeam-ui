@@ -1,8 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Pause, Play, RotateCcw, SkipForward, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Button, VerdictBadge } from '../components/ui';
+import { ME_KEY } from '../auth/session';
+import { Button, Segmented, VerdictBadge } from '../components/ui';
 import { t } from '../i18n';
 import { cn } from '../lib/utils';
 import { GuideLight } from './GuideLight';
@@ -27,6 +28,11 @@ function readingTime(scenario: Scenario, index: number): number {
   return 1500 + say.length * 42 + (answers?.length ?? 0) * 1300;
 }
 
+/** New data for the pages. The session stays: without it the page, with this player in it, starts again. */
+function freshData(queries: QueryClient): Promise<void> {
+  return queries.resetQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] });
+}
+
 function find(label: string): HTMLElement | undefined {
   return GuideTarget.find({ press: label }) ?? undefined;
 }
@@ -35,6 +41,7 @@ function find(label: string): HTMLElement | undefined {
 export function ScenarioPlayer({ onClose, first }: { onClose: () => void; first?: string }) {
   const [scenario, setScenario] = useState<Scenario | null>(() => SCENARIOS.find((item) => item.key === first) ?? null);
   const [guide, setGuide] = useState<Guide | null>(() => GUIDES.find((item) => item.key === first) ?? null);
+  const [list, setList] = useState<'do' | 'watch'>('do');
   const [index, setIndex] = useState(0);
   const [round, setRound] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -48,7 +55,7 @@ export function ScenarioPlayer({ onClose, first }: { onClose: () => void; first?
   const start = useCallback(
     (next: Scenario) => {
       recording.reset(next.gates);
-      void queries.resetQueries();
+      void freshData(queries);
       setPaused(false);
       setIndex(0);
       setRound((current) => current + 1);
@@ -116,7 +123,7 @@ export function ScenarioPlayer({ onClose, first }: { onClose: () => void; first?
 
   const open = (next: Guide) => {
     next.before();
-    void queries.resetQueries();
+    void freshData(queries);
     setGuide(next);
   };
   if (guide) return <GuideLight key={guide.key} guide={guide} onEnd={() => setGuide(null)} onClose={onClose} />;
@@ -135,6 +142,17 @@ export function ScenarioPlayer({ onClose, first }: { onClose: () => void; first?
           </Button>
         </header>
         {!scenario && (
+          <Segmented
+            label={t('Scenarios')}
+            value={list}
+            onChange={setList}
+            options={[
+              { value: 'do', label: t('Do it yourself') },
+              { value: 'watch', label: t('Watch a run that really happened') },
+            ]}
+          />
+        )}
+        {!scenario && list === 'do' && (
           <ul className="grid gap-2 sm:grid-cols-2">
             {GUIDES.map((item) => (
               <li key={item.key}>
@@ -146,13 +164,14 @@ export function ScenarioPlayer({ onClose, first }: { onClose: () => void; first?
             ))}
           </ul>
         )}
-        {!scenario && <h3 className="text-[13px] font-semibold text-ink-soft">{t('Or watch a run that really happened')}</h3>}
-        {!scenario && (
+        {!scenario && list === 'watch' && (
           <ul className="grid gap-2 sm:grid-cols-2">
             {SCENARIOS.map((item) => (
               <li key={item.key}>
                 <button type="button" onClick={() => start(item)} className="flex h-full w-full cursor-pointer flex-col items-start gap-2 rounded-xl border border-line-strong bg-well p-3.5 text-left hover:border-primary-500">
-                  <span className="text-sm font-semibold text-strong">{item.title}</span>
+                  <span className="flex items-center gap-2 text-sm font-semibold text-strong">
+                    <Play aria-hidden className="size-4 text-link" /> {item.title}
+                  </span>
                   <VerdictBadge verdict={item.verdict.replaceAll(' ', '_')} />
                   <span className="text-xs text-ink-muted">{item.source}</span>
                 </button>
