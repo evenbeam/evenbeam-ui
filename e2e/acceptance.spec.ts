@@ -68,7 +68,6 @@ class Api {
   }
 }
 
-test.describe.configure({ mode: 'serial' });
 
 test.describe('stage 1 acceptance', () => {
   test.skip(!ADMIN_PASSWORD, 'Set E2E_PASSWORD to the password of the studio admin.');
@@ -143,7 +142,8 @@ test.describe('stage 1 acceptance', () => {
     expect(run.usage.models.some((model: { calls: number }) => model.calls >= QUESTIONS.length)).toBe(true);
 
     await page.goto(`/studio?run=${accepted.run_id}`);
-    await expect(page.getByText(/tokens in/)).toBeVisible();
+    await page.getByRole('tab', { name: 'Times' }).click();
+    await expect(page.getByRole('list', { name: 'Times' }).getByRole('listitem').first()).toBeVisible();
   });
 
   test('M8: a code reviewer passes or fails the code gate on its snippets', async ({ page }) => {

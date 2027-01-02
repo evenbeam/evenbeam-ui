@@ -37,7 +37,6 @@ def get_user(name):
     return conn.execute(q).fetchall()
 `;
 
-test.describe.configure({ mode: 'serial' });
 
 test.describe('demo script', () => {
   test.skip(!ADMIN_PASSWORD, 'Set E2E_PASSWORD to the password of the studio admin.');
@@ -129,6 +128,7 @@ test.describe('demo script', () => {
       await page.getByLabel('Document', { exact: true }).fill('A full refund is possible until day 14. After day 14 there is no refund.');
       await page.getByLabel('Questions, one on each line').fill('Until which day is a refund possible?');
       await page.getByLabel('Piece size, letters').fill('200');
+      await page.getByLabel('Overlap, letters').fill('0');
       await page.getByRole('button', { name: 'Run 1 way' }).click();
       await session.spend();
       await expect(page.getByText('Best', { exact: true }).first()).toBeVisible({ timeout: LAB_TIMEOUT_MS });

@@ -156,7 +156,7 @@ class ImportSteps {
     await this.page.getByRole('radio', { name: format, exact: true }).check();
     await this.page.getByLabel('File', { exact: true }).setInputFiles({ name: filename, mimeType: 'application/json', buffer: Buffer.from(text) });
     await this.page.getByRole('button', { name: /^Next/ }).click();
-    await expect(this.page.getByText(`${records} records read`)).toBeVisible();
+    await expect(this.page.getByText(`${records} records read`).first()).toBeVisible();
   }
 
   /** Fields of the chat suite: question and label. */
