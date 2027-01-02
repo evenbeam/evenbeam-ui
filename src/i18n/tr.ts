@@ -3753,4 +3753,6 @@ export const TR: Record<string, string> = {
   "[[Promote to production]] comes only after [[Make candidate]], and only with a PASS.": "[[Promote to production]] ancak [[Make candidate]] adımından sonra ve PASS varsa gelir.",
   "When something is wrong": "Bir şey ters gidince",
   "What you see": "Göreceğiniz",
+  "The run is done": "Çalışma bitti",
+  "Click a node to see what it gave.": "Bir düğüme tıklayın, ne verdiğini görün.",
 };

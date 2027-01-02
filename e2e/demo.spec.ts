@@ -137,7 +137,7 @@ test.describe('demo script', () => {
     await test.step('4b. a lab as a studio node: save, run, undo, save v2, run, compare', async () => {
       const flow = `${agent}-flow`;
       const runAndWait = async () => {
-        await page.getByRole('button', { name: 'Run', exact: true }).click();
+        await page.getByRole('button', { name: /^Run( again)?$/ }).click();
         await session.spend();
         await expect(page.getByLabel('status succeeded')).toHaveCount(0);
         await expect(page.getByLabel('status succeeded')).toBeVisible({ timeout: LAB_TIMEOUT_MS });
@@ -153,6 +153,8 @@ test.describe('demo script', () => {
       await runAndWait();
 
       // An edit marks the workflow unsaved; Ctrl+Z takes it back, Ctrl+Shift+Z again.
+      await page.locator('.react-flow__node').first().click();
+      await page.getByRole('tab', { name: 'Settings' }).click();
       await page.getByLabel(/^Message/).fill('Where do I live?');
       await expect(page.getByText('changes not saved')).toBeVisible();
       await page.waitForTimeout(600);

@@ -144,9 +144,6 @@ cd ../evenbeam-ui && npm run gen:api
 |---|---|---|---|
 | `STUDIO_API_PROXY` | dev server | `http://localhost:8000` | studio-core for `/api`. |
 | `STUDIO_CORE_UPSTREAM` | container | `http://studio-core:8000` | studio-core for `/api` in nginx. |
-| `RAG_LAB_URL`, `PROMPTOPS_LAB_URL`, `SCHEMA_LAB_URL`, `REVIEW_LAB_URL`, `MEMORY_LAB_URL` | container | `http://localhost:800x` | URLs of the lab services for the lab pages. |
-
-In development, the `VITE_*_LAB_URL` variables in `.env` set the lab URLs.
 
 ## Tests
 
@@ -243,7 +240,6 @@ api/openapi.json  # API document of studio-core
 
 ## Known limitations
 
-- The "API docs" link of a lab page opens the lab at its own port. The lab calls of the page go through the studio.
 - The workflow file has no node positions. An imported graph gets an automatic layout.
 - The canvas keeps one draft, in the browser.
 

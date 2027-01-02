@@ -1,6 +1,5 @@
 import { StudioApi } from '../api/client';
 import { ServerText } from '../api/serverText';
-import { MEMORY_LAB_URL, PROMPTOPS_LAB_URL, RAG_LAB_URL, REVIEW_LAB_URL, SCHEMA_LAB_URL } from '../lib/config';
 import { projectSelection } from '../projects/selection';
 
 /** An error answer of a lab API, with FastAPI's "detail" as the message. */
@@ -18,22 +17,14 @@ export class LabError extends Error {
  * Client of one lab API. The labs run as separate services; the browser
  * calls them through the studio (`/api/v1/labs/<lab>`), which checks the
  * role in the selected project, the provider of the model and the files.
- * The lab's own docs stay at its URL from /config.js.
  */
 export class LabApi {
   private static readonly SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-  constructor(
-    readonly lab: string,
-    private readonly directUrl: string,
-  ) {}
+  constructor(readonly lab: string) {}
 
   get baseUrl(): string {
     return `${window.location.origin}/api/v1/labs/${this.lab}`;
-  }
-
-  get docsUrl(): string {
-    return `${this.directUrl}/docs`;
   }
 
   get<T>(path: string, query?: Record<string, string>): Promise<T> {
@@ -83,9 +74,9 @@ export class LabApi {
 }
 
 export const LABS = {
-  rag: new LabApi('rag', RAG_LAB_URL),
-  prompt: new LabApi('prompt', PROMPTOPS_LAB_URL),
-  schema: new LabApi('schema', SCHEMA_LAB_URL),
-  memory: new LabApi('memory', MEMORY_LAB_URL),
-  review: new LabApi('review', REVIEW_LAB_URL),
+  rag: new LabApi('rag'),
+  prompt: new LabApi('prompt'),
+  schema: new LabApi('schema'),
+  memory: new LabApi('memory'),
+  review: new LabApi('review'),
 };

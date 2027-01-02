@@ -809,6 +809,7 @@ function StudioEditor({ specs: named }: { specs: NodeDescription[] }) {
         ),
       };
     }
+    if (nodeRuns.data?.status === 'succeeded' && !stale) return { hint: { title: t('The run is done'), why: t('Click a node to see what it gave.') } };
     return { hint: { title: t('Ready to run'), why: t('The run asks the model each row, and the gate decides. You do not have to save first.') } };
   };
   const step = nextStep();
