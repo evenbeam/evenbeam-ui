@@ -87,7 +87,7 @@ function Folders({ topic }: { topic: HelpTopic }) {
   const wanted = search.trim().toLowerCase();
   const found = HELP.map((folder) => ({ ...folder, topics: folder.topics.filter((item) => textOf(item).includes(wanted)) }));
   return (
-    <nav aria-label={t('Documentation')} className="flex h-fit flex-col gap-1 lg:sticky lg:top-20">
+    <nav aria-label={t('Documentation')} className="flex h-fit flex-col gap-1 max-lg:order-last lg:sticky lg:top-20">
       <SearchBox label={t('Search')} value={search} onChange={setSearch} />
       <span className="h-1.5" />
       {found.map((folder, index) => {
