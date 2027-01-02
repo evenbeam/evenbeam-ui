@@ -31,7 +31,7 @@ export const EXAMPLES: HelpTopic[] = [
       { text: t('On the page of refund-bot press [[New version]]. Keep the model. Change the prompt to only {question}, and write this system prompt.'), code: 'Always answer yes.', see: t('v2 is there. v1 stays live, no user sees v2.') },
       { text: t('Run the gate of v2.'), values: [['Compare with', '[[live now]]']], see: t('FAIL. About half of the answers are right, because the right answer is often “no”. The gate also says that v2 is worse than v1.') },
       { text: t('Open the gate and read [[Wrong questions]]. Click some of them.'), see: t('The expected answer is “no” and the agent said “yes” each time. One cause makes all the mistakes: that is the normal case.') },
-      { text: t('Make v3 with the prompt of the first example, but write the days as “day 1 to day 14”. Run the gate against the live version again.'), see: t('After a PASS you can promote v3. v1 is retired, not deleted.') },
+      { text: t('Make v3 with the prompt of the first example and add the line “Day 14 still gets a full refund.” Run the gate against the live version again.'), see: t('After a PASS you can promote v3. v1 is retired, not deleted.') },
       { text: t('Now go back. Open v1 on the tab [[Versions]] and press [[Roll back to this version]].'), see: t('v1 is live at once. It passed its gate before, so it needs no new one. You must write a reason.') },
     ],
     sections: [],
@@ -283,7 +283,7 @@ export const OPERATE: HelpTopic[] = [
     lead: t('The inbox shows what waits for you. With a team channel, Evenbeam also writes to Slack, Teams or another address.'),
     sections: [
       [t('Set it up'), t('The lead opens the team, tab [[Messages]], and saves the address. An admin allows a new address one time.')],
-      [t('What it writes'), t('A version that waits for approval, a live version that failed in the night, a service that does not answer. And one short message each morning.')],
+      [t('What it writes'), t('A version that waits for approval, a live version that failed in the night, a service that does not answer. If you want, also one short message each morning.')],
       [t('Nothing comes'), t('Press [[Send a test]]. The line under the address says why the last message did not arrive.')],
     ],
     open: { to: '/teams', label: t('Open Teams') },
@@ -355,7 +355,7 @@ export const PROBLEMS: HelpTopic[] = [
     sections: [
       [t('Closed'), t('The installation is local-only, the provider is not allowed, or your project may not use it. An admin changes this in [[Providers]].')],
       [t('No answer'), t('The provider or Ollama does not run. The answers so far are kept. When it is back, press [[Continue]].')],
-      [t('Too many requests'), t('A free plan of a provider has its own daily limit, often near 100 requests. Evenbeam cannot raise it. Use a local model for large gates.')],
+      [t('Too many requests'), t('A provider has its own limits for each minute and each day, and a free plan has low ones. Evenbeam cannot raise them. Use a local model for large gates.')],
       [t('Very slow'), t('The model is larger than the memory of the graphics card. Choose a smaller one.')],
     ],
     open: { to: '/try', label: t('Try models') },

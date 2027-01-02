@@ -193,10 +193,10 @@ test.describe('demo script', () => {
       await expect(page.getByRole('heading', { level: 1, name: golden })).toBeVisible();
 
       await page.getByRole('button', { name: 'Edit row 1', exact: true }).click();
-      await page.getByLabel('label of row 1').getByText('yes', { exact: true }).click();
+      await page.getByLabel('label of row 1').fill('yes');
       await page.getByRole('button', { name: 'Done' }).click();
       await page.getByLabel('What changed and why').fill('row 1 had the wrong label');
-      await page.getByRole('button', { name: 'Save version 2' }).click();
+      await page.getByRole('button', { name: 'Save as version 2' }).click();
       await expect(page.getByText('Version 2 saved.')).toBeVisible();
 
       await session.openVersion(TEAM, agent, 1, 'settings');
