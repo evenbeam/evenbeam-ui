@@ -1,7 +1,8 @@
+import { SpendButton } from '../spend/SpendButton';
+import { TokensLeft } from '../projects/TokensLeft';
 import {
   Background,
   BackgroundVariant,
-  Controls,
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
@@ -13,33 +14,57 @@ import {
   type OnConnectEnd,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { AlignStartHorizontal, AlignStartVertical, Cable, Copy, LayoutGrid, Play, Plus, Redo2, Sparkles, Trash2, Undo2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { useFleet, useNodeSpecs, useRun, useRuns, useSavedWorkflows, useSavedWorkflowVersion, useSaveWorkflow, useStartRun, useValidation } from '../api/queries';
+import { AlignStartHorizontal, AlignStartVertical, Cable, Copy, Download, FilePlus2, History, LayoutGrid, Link2, Maximize, Minus, Play, Plus, Redo2, Sparkles, Trash2, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useFleet, useNodeSpecs, useRun, useSavedWorkflows, useSavedWorkflowVersion, useSaveWorkflow, useStartRun, useValidation } from '../api/queries';
 import { useRunEvents } from '../api/runEvents';
-import type { NodeDescription, NodeRun, ValidationResult } from '../api/types';
+import type { NodeDescription, Run, ValidationResult } from '../api/types';
 import { useAccess } from '../auth/session';
-import { useCanWrite, useWriteProject } from '../projects/ProjectContext';
-import { Button, ErrorState, Spinner, useToast } from '../components/ui';
+import { useCanWrite, useProjectChoice, useWriteProject } from '../projects/ProjectContext';
+import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Button, ErrorState, Menu, Spinner, useToast, type MenuItem, type StateTone } from '../components/ui';
 import { cn } from '../lib/utils';
-import { StopRunButton } from '../runs/StopRunButton';
+import { QueuePlace } from '../runs/QueuePlace';
+import { ContinueRunButton } from '../runs/ContinueRunButton';
+import { RunControls } from '../runs/RunControls';
 import { useInstalledLabs } from '../labs/installed';
 import { LineButtons, NextNodeGhost, OnCanvas, PortMenu, RefusedLine, type Point } from '../studio/CanvasHints';
-import { Inspector, type NextChoice } from '../studio/Inspector';
-import type { StudioEdge, StudioNode } from '../studio/model';
-import { DRAG_TYPE, NodeShelf } from '../studio/NodeShelf';
+import { AddNodeWindow, type Fit } from '../studio/AddNodeWindow';
+import { AnswersPane } from '../studio/AnswersPane';
+import type { AnswerRow } from '../studio/AnswerTable';
+import { BeamLine } from '../studio/BeamLine';
+import { NodeNames } from '../studio/NodeNames';
+import { OpenWindow } from '../studio/OpenWindow';
+import { ResultPane } from '../studio/ResultPane';
+import { RunAnswers } from '../studio/RunAnswers';
+import { RunTimes } from '../studio/RunTimes';
+import { SaveWindow } from '../studio/SaveWindow';
+import { NodeSettings } from '../studio/settings/NodeSettings';
+import { StageLine } from '../studio/StageLine';
+import { StudioPanel, type PanelTab } from '../studio/StudioPanel';
+import { StudioStages } from '../studio/StudioStages';
+import { StudioTop } from '../studio/StudioTop';
+import { TimesPane } from '../studio/TimesPane';
+import { useNodeAnswers } from '../studio/useNodeAnswers';
+import { GateProgress } from '../gates/GateProgress';
+import { formatSeconds } from '../lib/format';
+import type { LineState, StudioEdge, StudioNode } from '../studio/model';
 import { nodeResult } from '../studio/nodeResult';
+import { NodeDataWindow } from '../studio/NodeDataWindow';
 import { NODE_WIDTH, nodeHeight } from '../studio/nodeSize';
 import { stageOf, type StageKey } from '../studio/stages';
+import { OpenVersion } from '../studio/OpenVersion';
+import { RunStory } from '../studio/RunStory';
+import { QuestionsCheck } from '../studio/QuestionsCheck';
 import { StartFrom, TEMPLATES, type Template } from '../studio/StartFrom';
-import { StudioHeader, StudioStateBar, type StudioState } from '../studio/StudioHeader';
+import { FlowDraft } from '../flow/FlowDraft';
+import { DataPath } from '../data/DataPath';
+import { StudioStart } from '../studio/StudioStart';
 import { SchemaDefaults } from '../studio/SchemaDefaults';
 import { useSavedValues } from '../studio/useSavedValues';
 import { WorkflowPlan, type MissingStep } from '../studio/WorkflowPlan';
 import { useTheme } from '../theme/theme';
-import { RunLog } from '../studio/RunLog';
-import { SaveForm, VersionSwitch, type SavedRef } from '../studio/SavedWorkflows';
+import { VersionSwitch, type SavedRef } from '../studio/SavedWorkflows';
 import { StudioNodeCard } from '../studio/StudioNodeCard';
 import { UndoHistory } from '../studio/UndoHistory';
 import { useDebounced } from '../studio/useDebounced';
@@ -48,14 +73,24 @@ import { WorkflowGraph } from '../studio/WorkflowGraph';
 import { t } from '../i18n';
 
 const NODE_TYPES = { studio: StudioNodeCard };
-const COLUMN = 262;
-/** Room for the stage strip, the toolbar and the next node on the right. */
-const VIEW = { padding: { top: '64px', bottom: '84px', left: '28px', right: '28px' }, maxZoom: 1, minZoom: 0.4 } as const;
-const VIEW_WITH_NEXT = { ...VIEW, padding: { ...VIEW.padding, right: '290px' } } as const;
-const DRAFT_KEY = 'evenbeam.studio.draft';
+const EDGE_TYPES = { beam: BeamLine };
+const COLUMN = 292;
+/** Room for the buttons under the nodes, and for the next node on the right. */
+const VIEW = { padding: { top: '28px', bottom: '64px', left: '40px', right: '40px' }, maxZoom: 1, minZoom: 0.35 } as const;
+const VIEW_WITH_NEXT = { ...VIEW, padding: { ...VIEW.padding, right: '300px' } } as const;
+interface StudioState {
+  text: string;
+  tone: StateTone;
+  line: string;
+}
+/** A whole agent as one node: it has its own page, and gates make it. */
+const FLOW_NODE = 'agent_flow';
+/** One draft for each user and project: two people can use one browser. */
+const draftKey = (username: string, project: string | null) => `evenbeam.studio.draft.${username}.${project ?? '*'}`;
 
 export function StudioPage() {
   const specs = useNodeSpecs();
+  const { selected } = useProjectChoice();
   if (specs.error) {
     return (
       <div className="p-6">
@@ -66,7 +101,8 @@ export function StudioPage() {
   if (specs.isPending) return <Spinner label={t('Loading the node catalog')} />;
   return (
     <ReactFlowProvider>
-      <StudioEditor specs={specs.data} />
+      {/* Another project has its own draft: the canvas starts again. */}
+      <StudioEditor key={selected ?? ''} specs={specs.data} />
     </ReactFlowProvider>
   );
 }
@@ -85,6 +121,18 @@ interface Draft {
   saved?: SavedRef | null;
   baseline?: string | null;
   origin?: Origin | null;
+  /** The last run and the graph that it ran. */
+  run?: string | null;
+  ran?: string | null;
+}
+
+function readDraft(key: string): Draft | null {
+  try {
+    return JSON.parse(window.localStorage.getItem(key) ?? 'null') as Draft | null;
+  } catch {
+    window.localStorage.removeItem(key);
+    return null;
+  }
 }
 
 /** The agent version or suite that filled the workflow, and the values that it gave. */
@@ -95,23 +143,29 @@ interface Origin {
   values: Record<string, Record<string, unknown>>;
 }
 
-function StudioEditor({ specs }: { specs: NodeDescription[] }) {
+function StudioEditor({ specs: named }: { specs: NodeDescription[] }) {
+  const specs = useMemo(() => NodeNames.plain(named), [named]);
   const graph = useMemo(() => new WorkflowGraph(specs), [specs]);
   const theme = useTheme();
   const access = useAccess();
   const toast = useToast();
   const flow = useReactFlow();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const runParam = params.get('run');
   const workflowParam = params.get('workflow');
   const versionParam = params.get('version');
+  const agentParam = params.get('agent');
+  const { selected: chosenProject, select: selectProject } = useProjectChoice();
+  const DRAFT_KEY = draftKey(access?.username ?? '', chosenProject);
 
   const [name, setName] = useState('workflow');
   const [nodes, setNodes, onNodesChange] = useNodesState<StudioNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<StudioEdge>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [runId, setRunId] = useState<string | null>(runParam);
-  const fileInput = useRef<HTMLInputElement>(null);
+  // The graph of the last run: after a change its answers do not fit.
+  const [ran, setRan] = useState<string | null>(null);
   const loaded = useRef(false);
   const [saved, setSaved] = useState<SavedRef | null>(null);
   const [baseline, setBaseline] = useState<string | null>(null);
@@ -119,18 +173,32 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   const [saving, setSaving] = useState(false);
   // Set before a load: the next workflow becomes the saved baseline.
   const takeBaseline = useRef(false);
+  // Set before a load: the next graph is the one of the run on the canvas.
+  const takeRan = useRef(false);
   const openedVersion = useRef<string | null>(null);
+  // The user opened the version that is open already, to get its saved state back.
+  const [again, setAgain] = useState(0);
   const history = useRef(new UndoHistory());
   const [, setHistoryTick] = useState(0);
   const labs = useInstalledLabs();
-  const usable = useMemo(() => specs.filter((spec) => labs.isInstalled(spec.lab)), [specs, labs]);
+  const usable = useMemo(() => specs.filter((spec) => labs.isInstalled(spec.lab) && spec.type !== FLOW_NODE), [specs, labs]);
   const [chosen, setChosen] = useState<string[]>([]);
   const [refusal, setRefusal] = useState<{ refusal: Refusal; at: Point } | null>(null);
   const [offer, setOffer] = useState<{ open: OpenPort; at: Point; drop: Point } | null>(null);
-  const [shelf, setShelf] = useState<StageKey | null>(null);
+  // The window that adds a node: open for one part, or for all.
+  const [shelf, setShelf] = useState<StageKey | 'all' | null>(null);
+  const [listed, setListed] = useState(false);
+  const [tab, setTab] = useState<PanelTab>('settings');
+  const [panel, setPanel] = useState(true);
   const [blank, setBlank] = useState(false);
+  // Work that nobody saved, before another workflow took the canvas.
+  const [before, setBefore] = useState<Draft | null>(null);
+  // An agent page opened Studio and nothing works on that version.
+  const [choosing, setChoosing] = useState(false);
   // The columns stay tidy until the user moves a node.
   const [own, setOwn] = useState(false);
+  // The node whose input and output the window shows.
+  const [inside, setInside] = useState<string | null>(null);
   const board = useRef<HTMLDivElement>(null);
   const project = useWriteProject();
 
@@ -140,6 +208,25 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     },
     [flow],
   );
+
+  // The panel under the canvas opens, closes and grows: the nodes stay in sight.
+  useEffect(() => {
+    const box = board.current;
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    let height = box.clientHeight;
+    let wait = 0;
+    const watch = new ResizeObserver(() => {
+      if (Math.abs(box.clientHeight - height) < 24) return;
+      height = box.clientHeight;
+      window.clearTimeout(wait);
+      wait = window.setTimeout(() => void flow.fitView({ ...VIEW, duration: 200 }), 80);
+    });
+    watch.observe(box);
+    return () => {
+      window.clearTimeout(wait);
+      watch.disconnect();
+    };
+  }, [flow]);
 
   const place = useCallback(
     (workflow: Draft['workflow'], positions?: Positions) => {
@@ -164,6 +251,18 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     [place, usable, frame, toast],
   );
 
+  const openDraft = useCallback(
+    (draft: Draft) => {
+      load(draft.name, draft.workflow, draft.positions);
+      setSaved(draft.saved ?? null);
+      setBaseline(draft.baseline ?? null);
+      setOrigin(draft.origin ?? null);
+      setRunId(draft.run ?? null);
+      setRan(draft.ran ?? null);
+    },
+    [load],
+  );
+
   // A run from the URL (e.g. a gate run) opens read-only with its graph.
   const linkedRun = useRun(runParam);
   const openedRun = useRef<string | null>(null);
@@ -177,39 +276,50 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     }
   }, [runParam, linkedRun.data, load]);
 
+  const savedWorkflows = useSavedWorkflows();
+  const newest = useRef((id: number): number | undefined => savedWorkflows.data?.find((item) => item.id === id)?.latest.number);
+  newest.current = (id) => savedWorkflows.data?.find((item) => item.id === id)?.latest.number;
   // A saved version from the URL: /studio?workflow=<id>&version=<n>.
   const savedVersion = useSavedWorkflowVersion(workflowParam ? Number(workflowParam) : null, versionParam ? Number(versionParam) : null);
   useEffect(() => {
     const version = savedVersion.data;
     const key = `${workflowParam}@${versionParam}`;
     if (runParam || !version || openedVersion.current === key) return;
+    if (FlowDraft.ofWorkflow(version.workflow)) {
+      navigate(`/studio/flow?workflow=${workflowParam}&version=${versionParam}`, { replace: true });
+      return;
+    }
     openedVersion.current = key;
+    // The page came back: the draft of this version has its unsaved changes and its run.
+    const kept = loaded.current ? null : readDraft(DRAFT_KEY);
     loaded.current = true;
+    if (kept?.saved?.id === Number(workflowParam) && kept.saved.number === Number(versionParam)) {
+      openDraft(kept);
+      return;
+    }
     takeBaseline.current = true;
     load(version.workflow.name, version.workflow, version.layout as Positions);
-    setSaved({ id: Number(workflowParam), name: version.workflow.name, number: version.number, versionId: version.id });
+    setSaved({ id: Number(workflowParam), name: version.workflow.name, number: version.number, versionId: version.id, latest: newest.current(Number(workflowParam)) });
     setRunId(null);
-  }, [runParam, workflowParam, versionParam, savedVersion.data, load]);
+  }, [runParam, workflowParam, versionParam, savedVersion.data, load, navigate, DRAFT_KEY, openDraft, again]);
 
   // Otherwise, the draft of the last visit.
   useEffect(() => {
-    if (loaded.current || runParam || workflowParam) return;
+    if (loaded.current || runParam || workflowParam || agentParam) return;
     loaded.current = true;
-    const text = window.localStorage.getItem(DRAFT_KEY);
-    if (!text) return;
-    try {
-      const draft = JSON.parse(text) as Draft;
-      load(draft.name, draft.workflow, draft.positions);
-      setSaved(draft.saved ?? null);
-      setBaseline(draft.baseline ?? null);
-      setOrigin(draft.origin ?? null);
-    } catch {
-      window.localStorage.removeItem(DRAFT_KEY);
-    }
-  }, [runParam, workflowParam, load]);
+    const draft = readDraft(DRAFT_KEY);
+    if (draft) openDraft(draft);
+  }, [DRAFT_KEY, runParam, workflowParam, agentParam, openDraft]);
 
   const workflow = useMemo(() => WorkflowGraph.toWorkflow(name, nodes, edges), [name, nodes, edges]);
   const workflowJson = useMemo(() => JSON.stringify(workflow), [workflow]);
+  // Without the name: a new name does not change what a run gave.
+  const graphJson = useMemo(() => JSON.stringify([workflow.nodes, workflow.edges]), [workflow]);
+  useEffect(() => {
+    if (!takeRan.current) return;
+    takeRan.current = false;
+    setRan(graphJson);
+  }, [graphJson]);
   const positions = useMemo(() => Object.fromEntries(nodes.map((node) => [node.id, node.position])) as Positions, [nodes]);
   const readOnly = Boolean(runParam);
   const unsaved = saved !== null && baseline !== workflowJson;
@@ -222,8 +332,8 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
 
   useEffect(() => {
     if (readOnly || !loaded.current) return;
-    window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ name, workflow, positions, saved, baseline, origin } satisfies Draft));
-  }, [readOnly, name, workflow, positions, saved, baseline, origin]);
+    window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ name, workflow, positions, saved, baseline, origin, run: runId, ran } satisfies Draft));
+  }, [DRAFT_KEY, readOnly, name, workflow, positions, saved, baseline, origin, runId, ran]);
 
   // Undo history: a state that stays the same for 300 ms is one step.
   const snapshot = useMemo(() => JSON.stringify({ name, workflow, positions }), [name, workflow, positions]);
@@ -277,7 +387,7 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     if (!runId) return;
     const recorded = Object.fromEntries((nodeRuns.data?.nodes ?? []).map((node) => [node.node_id, node.status]));
     const statuses = { ...recorded, ...progress.nodes };
-    const results = Object.fromEntries((nodeRuns.data?.nodes ?? []).map((node) => [node.node_id, nodeResult(node)]));
+    const results = Object.fromEntries((nodeRuns.data?.nodes ?? []).map((node, _, all) => [node.node_id, nodeResult(node, all)]));
     setNodes((current) => current.map((node) => ({ ...node, data: { ...node.data, status: statuses[node.id], result: results[node.id] } })));
   }, [runId, progress.nodes, nodeRuns.data, setNodes]);
 
@@ -423,36 +533,40 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     setChosen((current) => (current.length === picked.length && picked.every((node, index) => node.id === current[index]) ? current : picked.map((node) => node.id)));
   }, []);
 
-  const onDrop = (event: DragEvent) => {
-    event.preventDefault();
-    const type = event.dataTransfer.getData(DRAG_TYPE);
-    if (type) add(type, undefined, flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
-  };
-
   const start = useStartRun();
-  const run = () =>
+  const run = () => {
+    setRan(graphJson);
     start.mutate(
-      { workflow, versionId: saved && !unsaved ? saved.versionId : null },
+      { workflow, versionId: saved && !unsaved ? saved.versionId : null, startedFrom: origin?.agent ? `${origin.agent.split('/')[0]}/${origin.from}` : null },
       {
-        onSuccess: (accepted) => setRunId(accepted.run_id),
+        onSuccess: (accepted) => {
+          setRunId(accepted.run_id);
+          setTab('answers');
+          setSelected(null);
+          setNodes((current) => current.map((node) => ({ ...node, selected: false })));
+        },
         onError: (error) => toast(error.message, 'error'),
       },
     );
+  };
 
-  const savedWorkflows = useSavedWorkflows();
   const saveWorkflow = useSaveWorkflow();
   const save = (note: string) => {
+    if (!name.trim()) {
+      toast(t('Give the workflow a name first.'), 'error');
+      return;
+    }
     // Same name: a new version of that workflow; a new name: a new workflow.
     const id = saved?.name === name ? saved.id : (savedWorkflows.data?.find((item) => item.name === name)?.id ?? null);
     saveWorkflow.mutate(
-      { id, workflow, layout: positions, note },
+      { id, workflow, layout: positions, note, known: id !== null && id === saved?.id ? saved.latest : undefined },
       {
         onSuccess: ({ workflowId, version }) => {
           setSaving(false);
-          setSaved({ id: workflowId, name, number: version.number, versionId: version.id });
+          setSaved({ id: workflowId, name, number: version.number, versionId: version.id, latest: Math.max(version.number, saved?.id === workflowId ? (saved.latest ?? 0) : 0) });
           setBaseline(workflowJson);
+          // The run on the canvas stays: it is the reason to save.
           openedVersion.current = `${workflowId}@${version.number}`;
-          setRunId(null);
           setParams({ workflow: String(workflowId), version: String(version.number) }, { replace: true });
           toast(version.created ? t('{0} v{1} saved.', name, version.number) : t('No change: {0} v{1} is the same workflow.', name, version.number));
         },
@@ -460,17 +574,60 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
       },
     );
   };
+  const keepWork = () => {
+    if (!readOnly && nodes.length > 0 && (unsaved || !saved)) setBefore({ name, workflow, positions, saved, baseline, origin, run: runId, ran });
+  };
+  const bringBack = (draft: Draft) => {
+    loaded.current = true;
+    openedVersion.current = draft.saved ? `${draft.saved.id}@${draft.saved.number}` : null;
+    setParams(draft.saved ? { workflow: String(draft.saved.id), version: String(draft.saved.number) } : {}, { replace: true });
+    openDraft(draft);
+    setBefore(null);
+  };
   const openSaved = (id: number, number: number) => {
+    keepWork();
     setRunId(null);
     setOrigin(null);
+    openedVersion.current = null;
+    setAgain((count) => count + 1);
     setParams({ workflow: String(id), version: String(number) });
   };
 
-  /** Opens the gate of an agent version or a suite, with its values. */
+  /** The page of an agent opened Studio: Undo brings back the workflow of the last visit. */
+  const leaveDraft = useCallback(() => {
+    loaded.current = true;
+    if (agentParam) StudioStart.took(agentParam, Number(params.get('v')));
+    const last = window.localStorage.getItem(DRAFT_KEY);
+    const draft = last ? (JSON.parse(last) as Draft) : null;
+    if (draft?.workflow.nodes.length) history.current.push(JSON.stringify({ name: draft.name, workflow: draft.workflow, positions: draft.positions }));
+    setParams({}, { replace: true });
+  }, [DRAFT_KEY, agentParam, params, setParams]);
+  /** Opens the start that the user chose, with its values. */
   const begin = (started: Draft['workflow'], from: string, agent?: string) => {
     load(started.name, started);
+    if (agentParam) leaveDraft();
     setOrigin({ from, agent, values: Object.fromEntries(started.nodes.map((node) => [node.id, node.config ?? {}])) });
   };
+  /** A try of the agent version works now: its own graph opens with it. */
+  const openTry = useCallback(
+    (open: Run) => {
+      load(open.workflow.name, open.workflow);
+      leaveDraft();
+      setSaved(null);
+      setBaseline(null);
+      takeRan.current = true;
+      setRunId(open.id);
+      setOrigin({ from: `${agentParam!.split('/')[1]}@v${params.get('v')}`, agent: agentParam!, values: Object.fromEntries(open.workflow.nodes.map((node) => [node.id, node.config ?? {}])) });
+    },
+    [agentParam, load, leaveDraft, params],
+  );
+  const choose = useCallback(() => setChoosing(true), []);
+  // The nodes of a start come from the project of the agent.
+  const agentProject = agentParam?.split('/')[0];
+  useEffect(() => {
+    if (agentProject && chosenProject !== agentProject) selectProject(agentProject);
+  }, [agentProject, chosenProject, selectProject]);
+  const openGate = useCallback((id: string) => setParams({ run: id }, { replace: true }), [setParams]);
   /** Where a value of the selected node comes from. */
   const sourceOf = (field: string): string | undefined => {
     if (!selectedNode) return undefined;
@@ -491,6 +648,7 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   const importYaml = async (file: File) => {
     try {
       const imported = WorkflowGraph.fromYaml(await file.text());
+      keepWork();
       setParams({});
       setRunId(null);
       setSaved(null);
@@ -502,8 +660,20 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     }
   };
 
-  const clear = () => {
+  /** The graph of a run as a new, unsaved workflow. */
+  const editCopy = () => {
+    loaded.current = true;
+    setSaved(null);
+    setBaseline(null);
+    setOrigin(null);
+    setRunId(null);
+    setNodes((current) => current.map((node) => ({ ...node, data: { ...node.data, status: undefined, result: undefined } })));
     setParams({});
+  };
+
+  const clear = () => {
+    keepWork();
+    setParams(StudioStart.last(chosenProject) ?? {});
     setRunId(null);
     setNodes([]);
     setEdges([]);
@@ -519,19 +689,18 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   };
 
   const selectedNode = nodes.find((node) => node.id === selected);
-  const running = Boolean(runId) && !progress.finished && nodeRuns.data?.status !== 'succeeded' && nodeRuns.data?.status !== 'failed' && nodeRuns.data?.status !== 'stopped';
+  const running = Boolean(runId) && !nodeRuns.error && !progress.finished && nodeRuns.data?.status !== 'succeeded' && nodeRuns.data?.status !== 'failed' && nodeRuns.data?.status !== 'stopped' && nodeRuns.data?.status !== 'paused';
+  const paused = Boolean(runId) && nodeRuns.data?.status === 'paused';
   const canRun = useCanWrite('run.create');
   const plan = useMemo(() => new WorkflowPlan(usable, nodes, edges), [usable, nodes, edges]);
   const missing = plan.missing();
   const ready = nodes.length > 0 && !missing;
-  const verdict = verdictOf(nodeRuns.data?.nodes);
-  // The model was asked at least once: by a run of this workflow, or by a gate of the agent that it comes from.
-  const earlier = useRuns(saved?.id ?? null, 0, 1);
+  const verdict = nodeRuns.data ? new RunStory(nodeRuns.data).verdict : null;
+  // The canvas changed after the run: its result is not about this workflow any more.
+  const stale = !readOnly && ran !== null && ran !== graphJson;
   const versions = (fleet.data ?? []).filter((entry) => origin?.agent === `${entry.project}/${entry.agent}` || (runParam !== null && entry.gate?.run_id === runParam));
-  const tried = nodeRuns.data?.status === 'succeeded' || versions.some((entry) => entry.gate) || (saved !== null && earlier.data?.runs[0]?.status === 'succeeded');
-  const live = versions.some((entry) => entry.stage === 'production');
   const missingLink = runParam ? linkedRun.error : workflowParam ? savedVersion.error : null;
-  const starting = nodes.length === 0 && !blank && !readOnly;
+  const starting = nodes.length === 0 && !blank && !readOnly && (!agentParam || choosing);
   const unused = plan.unused();
   const cards = nodes.map((node) => (Boolean(node.data.unused) === unused.has(node.id) ? node : { ...node, data: { ...node.data, unused: unused.has(node.id) } }));
   const waiting = wiring.waiting();
@@ -539,10 +708,13 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
   // A whole workflow still takes more checks: they read the answers.
   const extra = suggestFor ?? (ready && chosen.length === 0 && !verdict ? nodes.find((node) => node.data.spec.category === 'generate') : undefined);
   const next = extra && !starting && !running ? choices(wiring, extra, nodes, add, connect) : [];
-  const ghost = !readOnly && !running && !starting && missing && !wiring.suggestions().length ? { spec: missing.spec, at: placeOf(missing, nodes), add: () => add(missing.spec.type, missing.open) } : null;
   const gateNode = nodes.find((node) => node.data.spec.type === 'gate');
-  const canStart = canRun && !readOnly && nodes.length > 0 && !missing && Boolean(validation.data?.valid);
-  const suggested = readOnly || running || starting ? [] : wiring.suggestions();
+  const questions = readOnly || missing ? null : QuestionsCheck.of(nodes, values);
+  const canStart = canRun && !readOnly && !paused && nodes.length > 0 && !missing && Boolean(validation.data?.valid) && !questions?.stops;
+  // A report with its verdict is complete: the other inputs only add figures.
+  const reported = new Set(edges.filter((edge) => nodes.find((node) => node.id === edge.target)?.data.spec.type === 'report').map((edge) => edge.target));
+  const suggested = readOnly || running || paused || starting ? [] : wiring.suggestions().filter((line) => !reported.has(line.target));
+  const ghost = !readOnly && !running && !starting && missing && suggested.length === 0 ? { spec: missing.spec, at: placeOf(missing, nodes), add: () => add(missing.spec.type, missing.open) } : null;
   const accept = (lines: StudioEdge[]) => setEdges(wiring.withLines(lines));
   const removeChosen = () => {
     const gone = new Set(chosen.length > 1 ? chosen : [selected]);
@@ -577,17 +749,30 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
     setNodes([...nodes.map((node) => ({ ...node, selected: false })), ...copies]);
     setEdges([...edges, ...lines]);
   };
-  const runButton = (className: string) => (
-    <Button variant="primary" className={className} onClick={run} busy={start.isPending}>
-      <Play aria-hidden className="size-4" /> {t('Run')}
-    </Button>
-  );
+  const startBlank = () => {
+    if (agentParam) leaveDraft();
+    setBlank(true);
+    frame(true);
+  };
+  const blankCanvas = () => {
+    clear();
+    setParams({}, { replace: true });
+    setBlank(true);
+  };
+  /** The starts of an agent version: its steps or its gate. */
+  const openAgent = (owner: string, agent: string, number: number) => {
+    clear();
+    setChoosing(false);
+    setParams({ agent: `${owner}/${agent}`, v: String(number) });
+  };
 
   /** What to do now, for the panel when no node is selected. */
   const nextStep = (): { hint: { title: string; why: string }; action?: ReactNode } | undefined => {
     if (readOnly) return undefined;
     if (starting) return { hint: { title: t('Choose a start'), why: t('It brings the nodes, the lines and the values.') } };
-    if (running) return { hint: { title: t('It runs now'), why: t('Each node shows its result when it is done.') } };
+    if (nodes.length === 0) return { hint: { title: t('Your canvas is empty'), why: t('Press Add a node and add what you want, in any order.') } };
+    if (paused) return { hint: { title: t('The run is paused'), why: t('Resume goes on with the same run and asks only for the answers that miss. Stop ends it.') } };
+    if (running) return { hint: { title: t('It runs now'), why: t('The nodes count their answers. You can save, or leave this page: the run goes on.') } };
     if (suggested.length > 0) {
       return {
         hint: { title: suggested.length === 1 ? t('Connect 1 line') : t('Connect {0} lines', suggested.length), why: t('The dashed lines have one possible place.') },
@@ -608,198 +793,338 @@ function StudioEditor({ specs }: { specs: NodeDescription[] }) {
         ),
       };
     }
-    if (verdict) return { hint: { title: t('The gate says {0}', verdict), why: t('Each node shows what it gave. Select one for its settings.') }, action: canStart && runButton('') };
-    return { hint: { title: t('Ready to run'), why: t('The run asks the model each row, and the gate decides.') }, action: canStart && runButton('') };
+    if (nodeRuns.data?.can_continue && !stale) return { hint: { title: t('The run stopped'), why: t('A new run can take over its answers and ask only for the rest. Run asks for all answers again.') } };
+    if (verdict && !stale) {
+      return verdict === 'PASS'
+        ? { hint: { title: t('The gate says {0}', verdict), why: t('Create a version of an agent from this run. Its own gate decides if it can go live.') } }
+        : { hint: { title: t('The gate says {0}', verdict), why: t('The reason is in the result. Change the prompt, the model or the data, then run again.') } };
+    }
+    if (questions) {
+      return {
+        hint: questions,
+        action: (
+          <Link to={DataPath.newDataset(origin?.agent)} className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.secondary)}>
+            {t('Add questions')}
+          </Link>
+        ),
+      };
+    }
+    if (nodeRuns.data?.status === 'succeeded' && !stale) return { hint: { title: t('The run is done'), why: t('Click a node to see what it gave.') } };
+    return { hint: { title: t('Ready to run'), why: t('The run asks the model each row, and the gate decides. You do not have to save first.') } };
   };
   const step = nextStep();
+  const insideNode = nodes.find((node) => node.id === inside);
 
+  // What the run on the canvas gave. A run from before a change says nothing about the nodes of now.
+  const record = nodeRuns.data;
+  const shownRun = stale ? undefined : record;
+  const asking = RunAnswers.node(record);
+  const incoming = useNodeAnswers(runId, asking?.node_id ?? '', { working: running, enabled: Boolean(asking?.total) && !asking?.outputs });
+  const answers = useMemo(() => (record ? RunAnswers.of(record, (incoming.data ?? []).map((answer) => answer.row as unknown as AnswerRow)) : null), [record, incoming.data]);
+  const story = useMemo(() => (record ? new RunStory(record) : null), [record]);
+  const summary = story?.summary() ?? null;
+  const count = record && GateProgress.answers(record);
+  const has: Record<PanelTab, boolean> = { answers: Boolean(asking || summary), settings: Boolean(selectedNode), times: Boolean(record?.nodes.some((node) => node.started_at)) };
+  const shownTab: PanelTab = has[tab] ? tab : has.settings ? 'settings' : has.answers ? 'answers' : 'settings';
+  const gaveResult = summary !== null && !(selectedNode && GateProgress.isAnswer(selectedNode.data.spec.type));
+  const lineState = (edge: StudioEdge): LineState => {
+    if (!shownRun) return 'idle';
+    const state = (id: string) => shownRun.nodes.find((node) => node.node_id === id);
+    const [from, to] = [state(edge.source), state(edge.target)];
+    if (from?.status !== 'succeeded') return 'waits';
+    if (to?.status === 'succeeded') return 'done';
+    if (to?.status === 'running') return running ? 'runs' : 'held';
+    return (to?.answered ?? 0) > 0 ? 'held' : 'waits';
+  };
+  const lines = edges.map((edge): StudioEdge => ({ ...edge, data: { portType: edge.data?.portType ?? '', state: lineState(edge) } }));
+  const sha = nodes.find((node) => node.data.spec.type === 'dataset_loader')?.data.config.sha256;
+  const stages = StudioStages.of(nodes, missing ? stageOf(missing.spec) : null, answers?.total || values.rows(String(sha)), shownRun, stale ? null : verdict);
+
+  const state: StudioState = starting
+    ? { text: '', tone: 'none', line: '' }
+    : running || paused
+      ? RunStory.now(record)
+      : questions && (questions.stops || !verdict || stale)
+        ? { text: questions.state, tone: 'wait', line: questions.title }
+        : stateOf(missing, validation.data, nodes.length, shownRun, verdict, saved, origin, suggested.length);
+  const went = record?.finished_at ? formatSeconds((Date.parse(record.finished_at) - Date.parse(record.created_at)) / 1000) : '';
+  const far = running && record?.status === 'running' && count && state.tone === 'wait' ? [t('{0} of {1}', count.done, count.total), GateProgress.leftText(record, count)].filter(Boolean).join(', ') : shownRun && verdict ? went : record?.status === 'stopped' && count && !stale ? t('{0} of {1}, no verdict', count.done, count.total) : state.line;
+  const more: MenuItem[] = [
+    { label: t('New workflow'), Icon: FilePlus2, onSelect: clear },
+    ...(!readOnly ? [{ label: t('Redo'), Icon: Redo2, onSelect: redo }] : []),
+    ...(nodes.length > 0 ? [{ label: t('Export YAML'), Icon: Download, onSelect: exportYaml }] : []),
+    ...(saved ? [{ label: t('Runs of this workflow'), Icon: History, onSelect: () => void navigate(`/runs?workflow=${saved.id}`) }] : []),
+    ...(runId ? [{ label: t('Copy the link to this run'), Icon: Link2, onSelect: () => void navigator.clipboard?.writeText(`${window.location.origin}${window.location.pathname}?run=${runId}`).then(() => toast(t('Copied'))) }] : []),
+  ];
+  const rest = count ? count.total - count.done : 0;
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 py-6 sm:px-6">
-      <StudioHeader
-        name={name}
-        project={project?.slug ?? ''}
+    <div className="flex min-h-[calc(100vh-57px)] flex-col">
+      <StudioTop
+        version={origin?.agent ? `${origin.agent.split('/')[0]}/${origin.from}` : (record?.started_from ?? (versions[0] ? versions[0].ref : null))}
+        label={t('Workflow name')}
+        name={starting ? t('New workflow') : name}
         readOnly={readOnly}
-        nodes={nodes.length}
-        lines={edges.length}
-        onName={setName}
-        onNew={clear}
-        onOpen={openSaved}
-        onImport={(file) => void importYaml(file)}
-        onExport={exportYaml}
-        onSave={canRun && !readOnly && !saving ? () => setSaving(true) : undefined}
-        note={
+        onName={starting ? undefined : setName}
+        state={starting ? null : state}
+        line={
           <>
-            {readOnly && <span>{t('Read-only: the graph of a run.')}</span>}
-            {readOnly && runParam && access?.can('version.create') && (
-              <Link to={`/runs/${runParam}/version`} className="text-link hover:underline">
-                {t('Create a version from this run')}
-              </Link>
+            {starting && <span>{t('not saved')}</span>}
+            {!readOnly && saved && !starting && <VersionSwitch saved={saved} onOpen={openSaved} />}
+            {far && <span>{far}</span>}
+            {record?.status === 'queued' && <QueuePlace runId={runId} />}
+            {readOnly && <span>{t('a run, it does not change')}</span>}
+            {!readOnly && !starting && !running && (unsaved || (!saved && nodes.length > 0)) && <span>{saved ? t('changes not saved') : t('not saved')}</span>}
+            {progress.lost && <span className="text-warn">{t('connection lost: reload the page')}</span>}
+            {!readOnly && before && (
+              <button type="button" className="cursor-pointer text-link hover:underline" onClick={() => bringBack(before)}>
+                {t('Bring back {0}', before.name)}
+              </button>
             )}
-            {!readOnly && saved && <VersionSwitch saved={saved} onOpen={openSaved} />}
-            {!readOnly && saved && !unsaved && <span>v{saved.number} {t('· saved')}</span>}
-            {!readOnly && unsaved && <span className="rounded-full bg-run-bg px-2.5 py-0.5 text-xs text-run">{t('Unsaved changes')}</span>}
           </>
         }
-      />
-      {canRun && !readOnly && saving && (
-        <div className="eb-pop flex flex-wrap justify-end">
-          <SaveForm busy={saveWorkflow.isPending} onSave={save} onCancel={() => setSaving(false)} />
+      >
+        {!starting && <TokensLeft project={project?.slug} />}
+        {!readOnly && !starting && !running && !paused && (
+          <Button size="sm" variant="ghost" className="min-h-9 px-2" aria-label={t('Undo')} title={t('Undo (Ctrl+Z)')} disabled={!history.current.canUndo} onClick={undo}>
+            <Undo2 aria-hidden className="size-4" />
+          </Button>
+        )}
+        <Button size="sm" className="min-h-9" onClick={() => setListed(true)}>
+          {t('Open')}
+        </Button>
+        {canRun && !readOnly && !starting && (
+          <Button size="sm" className="min-h-9" disabled={nodes.length === 0} onClick={() => setSaving(true)}>
+            {t('Save')}
+          </Button>
+        )}
+        {(running || paused) && record && <RunControls runId={record.id} project={record.project ?? ''} status={record.status} stopLabel={t('Stop the run')} />}
+        {readOnly && canRun && !running && !paused && nodes.length > 0 && (
+          <Button size="sm" className="min-h-9" onClick={editCopy} title={t('Opens the same nodes as a workflow that you can change and run.')}>
+            <Copy aria-hidden className="size-4" /> {t('Edit and run')}
+          </Button>
+        )}
+        {canRun && !readOnly && !running && !paused && !starting && (
+          <SpendButton
+            project={project?.slug ?? ''}
+            work={() => ({ workflow })}
+            title={t('Run the workflow')}
+            size="sm"
+            variant={shownRun ? 'secondary' : 'primary'}
+            className="min-h-9"
+            onSpend={run}
+            busy={start.isPending}
+            disabled={!canStart}
+            hint={canStart ? undefined : (missing?.title ?? validation.data?.issues[0]?.message)}
+          >
+            {!(shownRun && record?.can_continue) && <Play aria-hidden className="size-3.5" />} {!shownRun ? t('Run') : record?.can_continue ? t('Start from zero') : t('Run again')}
+          </SpendButton>
+        )}
+        {!running && !paused && record?.can_continue && (readOnly || (ran !== null && !stale)) && (
+          <ContinueRunButton runId={record.id} project={record.project ?? ''} label={rest > 0 ? t('Run the other {0}', rest) : undefined} onContinue={(next) => (readOnly ? setParams({ run: next }) : setRunId(next))} />
+        )}
+        {!starting && <Menu label={t('More')} items={more} />}
+      </StudioTop>
+      {missingLink && (
+        <div className="p-4">
+          <ErrorState error={missingLink} />
         </div>
       )}
-      {missingLink && <ErrorState error={missingLink} />}
-      <StudioStateBar name={name} state={stateOf(missing, validation.data, nodes.length, running ? 'running' : nodeRuns.data?.status, verdict, saved, origin, suggested.length)} tried={tried} ready={ready} passed={verdict === 'PASS'} live={live}>
-        {running && nodeRuns.data && <StopRunButton runId={nodeRuns.data.id} project={nodeRuns.data.project ?? ''} label={t('Stop the run')} />}
-        {canStart && !running && !(ready && gateNode) && runButton('min-h-[38px]')}
-      </StudioStateBar>
-      <div className="flex flex-wrap items-stretch gap-3.5">
-        <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-3">
-          <div
-            ref={board}
-            className="relative h-[clamp(500px,calc(100vh-330px),760px)] overflow-hidden rounded-[14px] border border-line bg-surface"
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={onDrop}
-          >
-            <ReactFlow<StudioNode, StudioEdge>
-              nodes={cards}
-              edges={suggested.length ? [...edges, ...suggested.map(asSuggestion)] : edges}
-              nodeTypes={NODE_TYPES}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
-              onNodeDragStop={() => setOwn(true)}
-              onConnect={onConnect}
-              isValidConnection={isValidConnection}
-              onConnectStart={() => {
-                setRefusal(null);
-                setOffer(null);
-              }}
-              onConnectEnd={readOnly ? undefined : onConnectEnd}
-              onPaneClick={() => {
-                setRefusal(null);
-                setOffer(null);
-                setShelf(null);
-              }}
-              onSelectionChange={onSelectionChange}
-              connectionRadius={36}
-              selectionOnDrag={!readOnly}
-              panOnDrag={readOnly ? true : [1, 2]}
-              selectionKeyCode={null}
-              multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
-              selectionMode={SelectionMode.Partial}
-              nodesConnectable={!readOnly}
-              nodesDraggable
-              deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
-              colorMode={theme}
-              className="[--xy-background-color:transparent]"
-              proOptions={{ hideAttribution: true }}
-            >
-              <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--eb-line-strong)" />
-              <Controls showInteractive={false} position="top-right" style={{ top: 42 }} fitViewOptions={VIEW} />
-              {!readOnly && !running && chosen.length < 2 && selectedNode && (
-                <LineButtons kind="cut" lines={edges.filter((edge) => edge.source === selectedNode.id || edge.target === selectedNode.id)} nodes={nodes} onPick={({ id }) => setEdges((current) => current.filter((edge) => edge.id !== id))} />
-              )}
-              {suggested.length > 0 && <LineButtons kind="accept" lines={suggested} nodes={nodes} onPick={(line) => accept([line])} />}
-              {ghost && <NextNodeGhost spec={ghost.spec} at={ghost.at} onAdd={ghost.add} />}
-              {canStart && !running && ready && gateNode && (
-                <OnCanvas at={{ x: gateNode.position.x, y: gateNode.position.y + nodeHeight(gateNode.data.spec) + 8 }}>
-                  <div style={{ width: NODE_WIDTH }}>{runButton('eb-beckon min-h-[38px] w-full')}</div>
-                </OnCanvas>
-              )}
-            </ReactFlow>
-            <div role="group" aria-label={t('Stages')} className="absolute inset-x-0 top-0 z-10 grid h-[42px] grid-cols-4 border-b border-line bg-glass">
-              {plan.stages().map((stage) => (
-                <button
-                  key={stage.key}
-                  type="button"
-                  disabled={readOnly}
-                  onClick={() => setShelf(stage.key)}
-                  className={cn('flex items-center justify-center gap-2 text-[13px] font-semibold', stage.state === 'done' ? 'text-pass' : stage.state === 'now' ? 'text-link' : 'text-ink-muted')}
-                >
-                  <span aria-hidden>{stage.state === 'done' ? '✓' : stage.state === 'now' ? '●' : '○'}</span>
-                  {stage.name}
-                </button>
-              ))}
-            </div>
-            {starting && (
-              <StartFrom
-                specs={usable}
-                latest={savedWorkflows.data?.[0]}
-                values={values}
-                onStart={begin}
-                onOpen={openSaved}
-                onBlank={() => {
-                  setBlank(true);
-                  frame(true);
-                }}
-              />
+      {agentParam && !choosing && <OpenVersion key={`${agentParam}@${params.get('v')}`} agent={agentParam} number={Number(params.get('v'))} onRun={openTry} onGate={openGate} onChoose={choose} />}
+      <StageLine stages={stages} onPick={readOnly || starting ? undefined : setShelf} />
+      <div ref={board} className="relative min-h-[380px] flex-1 overflow-hidden bg-canvas/80 [&>.react-flow]:absolute! [&>.react-flow]:inset-0">
+        <ReactFlow<StudioNode, StudioEdge>
+          nodes={cards}
+          edges={suggested.length ? [...lines, ...suggested.map(asSuggestion)] : lines}
+          nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onNodeDragStop={() => setOwn(true)}
+          onConnect={onConnect}
+          isValidConnection={isValidConnection}
+          onConnectStart={() => {
+            setRefusal(null);
+            setOffer(null);
+          }}
+          onConnectEnd={readOnly ? undefined : onConnectEnd}
+          onPaneClick={() => {
+            setRefusal(null);
+            setOffer(null);
+          }}
+          onSelectionChange={onSelectionChange}
+          connectionRadius={36}
+          selectionOnDrag={!readOnly}
+          panOnDrag={readOnly ? true : [1, 2]}
+          selectionKeyCode={null}
+          multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
+          selectionMode={SelectionMode.Partial}
+          nodesConnectable={!readOnly}
+          nodesDraggable
+          onNodeDoubleClick={(_, node) => record && setInside(node.id)}
+          zoomOnDoubleClick={false}
+          deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
+          colorMode={theme}
+          className="[--xy-background-color:transparent]"
+          proOptions={{ hideAttribution: true }}
+        >
+          <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} color="var(--eb-line-strong)" />
+          {!readOnly && !running && chosen.length < 2 && selectedNode && (
+            <LineButtons kind="cut" lines={edges.filter((edge) => edge.source === selectedNode.id || edge.target === selectedNode.id)} nodes={nodes} onPick={({ id }) => setEdges((current) => current.filter((edge) => edge.id !== id))} />
+          )}
+          {suggested.length > 0 && <LineButtons kind="accept" lines={suggested} nodes={nodes} onPick={(line) => accept([line])} />}
+          {ghost && <NextNodeGhost spec={ghost.spec} at={ghost.at} onAdd={ghost.add} />}
+        </ReactFlow>
+        {starting && (
+          <StartFrom
+            specs={usable}
+            latest={savedWorkflows.data?.[0]}
+            values={values}
+            onStart={begin}
+            onOpen={openSaved}
+            version={agentParam ? { project: agentParam.split('/')[0], agent: agentParam.split('/')[1], number: Number(params.get('v')) } : undefined}
+            onBlank={startBlank}
+          />
+        )}
+        {!readOnly && !starting && (
+          <div role="toolbar" aria-label={t('Canvas')} className="absolute bottom-4 left-5 z-10 flex gap-2">
+            <Button size="sm" className="min-h-9 bg-pop" onClick={() => setShelf(missing ? stageOf(missing.spec) : 'all')}>
+              <Plus aria-hidden className="size-4" /> {t('Add a node')}
+            </Button>
+            {suggested.length > 0 && (
+              <Button size="sm" variant="primary" className="min-h-9" onClick={() => accept(suggested)} title={t('Make the dashed lines real')}>
+                <Cable aria-hidden className="size-4" /> {t('Connect {0}', suggested.length)}
+              </Button>
             )}
-            {!readOnly && !starting && (
-              <div role="toolbar" aria-label={t('Canvas')} className="absolute bottom-4 left-4 z-10 flex max-w-[calc(100%-2rem)] flex-wrap gap-1 rounded-xl border border-line-strong bg-pop p-[5px]">
-                <button type="button" aria-expanded={shelf !== null} onClick={() => setShelf(shelf ? null : missing ? stageOf(missing.spec) : 'check')} className={cn(TOOL, 'bg-chip px-3.5 font-semibold text-chip-ink')}>
-                  <Plus aria-hidden className="size-4" /> {t('Node')}
-                </button>
-                <button type="button" onClick={tidy} disabled={nodes.length < 2} className={TOOL} title={t('Put the nodes in order, left to right')}>
-                  <LayoutGrid aria-hidden className="size-4" /> {t('Tidy up')}
-                </button>
-                <button type="button" onClick={undo} disabled={!history.current.canUndo} className={TOOL} title={t('Undo (Ctrl+Z)')}>
-                  <Undo2 aria-hidden className="size-4" /> {t('Undo')}
-                </button>
-                <button type="button" onClick={redo} disabled={!history.current.canRedo} className={TOOL} aria-label={t('Redo')} title={t('Redo (Ctrl+Shift+Z or Ctrl+Y)')}>
-                  <Redo2 aria-hidden className="size-4" />
-                </button>
-                {suggested.length > 0 && (
-                  <button type="button" onClick={() => accept(suggested)} className={cn(TOOL, 'text-link')} title={t('Make the dashed lines real')}>
-                    <Cable aria-hidden className="size-4" /> {t('Connect {0}', suggested.length)}
-                  </button>
-                )}
-                {missing && (
-                  <button type="button" onClick={() => complete(template)} className={cn(TOOL, 'text-link')} title={t('Add the nodes that are missing up to the verdict')}>
-                    <Sparkles aria-hidden className="size-4" /> {t('Finish it')}
-                  </button>
-                )}
-              </div>
-            )}
-            {!readOnly && chosen.length > 1 && (
-              <div role="toolbar" aria-label={t('Selection')} className="eb-pop absolute right-4 bottom-4 z-10 flex items-center gap-1.5 rounded-xl border border-line-strong bg-pop py-1.5 pr-2 pl-3.5 text-[13px]">
-                <span className="mr-1.5 font-semibold text-link">{t('{0} selected', chosen.length)}</span>
-                <button type="button" className={TOOL} onClick={() => alignChosen('x')}>
-                  <AlignStartVertical aria-hidden className="size-4" /> {t('Align left')}
-                </button>
-                <button type="button" className={TOOL} onClick={() => alignChosen('y')}>
-                  <AlignStartHorizontal aria-hidden className="size-4" /> {t('Align top')}
-                </button>
-                <button type="button" className={TOOL} onClick={duplicateChosen}>
-                  <Copy aria-hidden className="size-4" /> {t('Duplicate')}
-                </button>
-                <button type="button" className={cn(TOOL, 'text-fail')} onClick={removeChosen}>
-                  <Trash2 aria-hidden className="size-4" /> {t('Delete')}
-                </button>
-              </div>
-            )}
-            {shelf && <NodeShelf specs={specs} stage={shelf} onStage={setShelf} wanted={missing?.spec.type} onAdd={(type) => add(type, missing?.spec.type === type ? missing.open : undefined)} onClose={() => setShelf(null)} />}
-            {refusal && <RefusedLine refusal={refusal.refusal} at={refusal.at} onBridge={(spec) => bridge(spec.type, refusal.refusal)} onReplace={connect} onClose={() => setRefusal(null)} />}
-            {!refusal && offer && <PortMenu port={offer.open.port} options={wiring.fits(offer.open)} at={offer.at} onPick={(spec) => add(spec.type, offer.open, offer.drop)} onClose={() => setOffer(null)} />}
           </div>
-          {runId && <RunLog runId={runId} progress={progress} usage={nodeRuns.data?.usage} />}
-        </div>
-        <Inspector
-          node={selectedNode}
-          chosen={chosen.length}
-          run={nodeRuns.data?.nodes.find((node) => node.node_id === selected)}
-          readOnly={readOnly}
-          hint={step?.hint}
-          action={step?.action}
-          next={next}
-          saved={selectedNode ? values.for(selectedNode.data.spec.type) : []}
-          using={selectedNode && values.chosen(selectedNode.data.spec.type, selectedNode.data.config)}
-          source={sourceOf}
-          original={origin && selectedNode ? origin.values[selectedNode.id] : undefined}
-          onConfig={(config) =>
-            setNodes((current) => current.map((node) => (node.id === selected ? { ...node, data: { ...node.data, config } } : node)))
-          }
-          onDelete={removeChosen}
-        />
+        )}
+        {!starting && nodes.length > 0 && chosen.length < 2 && (
+          <div role="group" aria-label={t('View')} className="absolute right-4 bottom-4 z-10 flex items-center gap-0.5 text-xs text-ink-muted">
+            <span className="mr-2 hidden sm:inline" title={t('Drag an area to choose nodes. Shift and click adds one. Del deletes, Ctrl+A chooses all.')}>
+              {t('Space and drag to move')}
+            </span>
+            <ViewButton label={t('Zoom out')} onClick={() => void flow.zoomOut({ duration: 200 })} Icon={Minus} />
+            <ViewButton label={t('Zoom in')} onClick={() => void flow.zoomIn({ duration: 200 })} Icon={Plus} />
+            <ViewButton label={t('Show all nodes')} onClick={() => frame(missing !== null)} Icon={Maximize} />
+            {!readOnly && <ViewButton label={t('Put the nodes in order, left to right')} onClick={tidy} Icon={LayoutGrid} />}
+          </div>
+        )}
+        {!readOnly && chosen.length > 1 && (
+          <div role="toolbar" aria-label={t('Selection')} className="eb-pop absolute right-4 bottom-4 z-10 flex items-center gap-1.5 rounded-xl border border-line-strong bg-pop py-1.5 pr-2 pl-3.5 text-[13px]">
+            <span className="mr-1.5 font-semibold text-link">{t('{0} selected', chosen.length)}</span>
+            <button type="button" className={TOOL} onClick={() => alignChosen('x')}>
+              <AlignStartVertical aria-hidden className="size-4" /> {t('Align left')}
+            </button>
+            <button type="button" className={TOOL} onClick={() => alignChosen('y')}>
+              <AlignStartHorizontal aria-hidden className="size-4" /> {t('Align top')}
+            </button>
+            <button type="button" className={TOOL} onClick={duplicateChosen}>
+              <Copy aria-hidden className="size-4" /> {t('Duplicate')}
+            </button>
+            <button type="button" className={cn(TOOL, 'text-fail')} onClick={removeChosen}>
+              <Trash2 aria-hidden className="size-4" /> {t('Delete')}
+            </button>
+          </div>
+        )}
+        {refusal && <RefusedLine refusal={refusal.refusal} at={refusal.at} onBridge={(spec) => bridge(spec.type, refusal.refusal)} onReplace={connect} onClose={() => setRefusal(null)} />}
+        {!refusal && offer && <PortMenu port={NodeNames.port(offer.open.port)} options={wiring.fits(offer.open)} at={offer.at} onPick={(spec) => add(spec.type, offer.open, offer.drop)} onClose={() => setOffer(null)} />}
       </div>
+      {!starting && (
+        <StudioPanel
+          node={selectedNode}
+          title={shownTab === 'times' ? t('Times') : selectedNode ? selectedNode.data.spec.title : shownTab === 'answers' && has.answers ? (gaveResult ? t('Gate') : t('Answers')) : t('Next step')}
+          tab={shownTab}
+          answers={gaveResult ? t('Result') : answers?.list.length ? t('Answers {0}', answers.list.length) : t('Answers')}
+          has={has}
+          note={shownTab === 'times' && record?.usage ? t('{0} in all, {1} tokens', went, (record.usage.prompt_tokens + record.usage.completion_tokens).toLocaleString()) : shownTab === 'settings' && selectedNode && !readOnly ? t('saved with the workflow') : undefined}
+          open={panel}
+          onOpen={setPanel}
+          onTab={setTab}
+          onData={selectedNode && record ? () => setInside(selectedNode.id) : undefined}
+        >
+          {shownTab === 'times' && record ? (
+            <TimesPane times={new RunTimes(record, specs)} />
+          ) : shownTab === 'answers' && answers && gaveResult && summary && story ? (
+            <ResultPane summary={summary} answers={answers} reason={verdict === 'PASS' ? '' : story.reason()} stale={stale}>
+              {record?.gate_id ? (
+                <Link to={`/gates/${record.gate_id}`} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, BUTTON_VARIANTS.primary)}>
+                  {t('Open gate #{0}', record.gate_id)}
+                </Link>
+              ) : (
+                !stale &&
+                access?.can('version.create') && (
+                  <Link to={`/runs/${runId}/version`} title={t('A try does not count for an agent. Its own gate decides if it can go live.')} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, verdict === 'PASS' ? BUTTON_VARIANTS.primary : BUTTON_VARIANTS.secondary)}>
+                    {t('Create a version')}
+                  </Link>
+                )
+              )}
+            </ResultPane>
+          ) : shownTab === 'answers' && answers && has.answers ? (
+            <AnswersPane answers={answers} working={running} stopped={whyNoMore(record, rest)} />
+          ) : selectedNode && chosen.length < 2 ? (
+            <NodeSettings
+              key={selectedNode.id}
+              node={selectedNode}
+              nodes={nodes}
+              edges={edges}
+              project={project?.slug ?? ''}
+              workflow={workflow}
+              values={values}
+              readOnly={readOnly}
+              run={record?.nodes.find((node) => node.node_id === selected)}
+              source={sourceOf}
+              original={origin ? origin.values[selectedNode.id] : undefined}
+              onChange={(config) => setNodes((current) => current.map((node) => (node.id === selected ? { ...node, data: { ...node.data, config } } : node)))}
+              onDelete={removeChosen}
+            />
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-6 py-5">
+              <div className="min-w-60 flex-1">
+                <h3 className="text-[17px] font-semibold text-strong">{chosen.length > 1 ? t('{0} nodes selected', chosen.length) : (step?.hint.title ?? t('Select a node to see what it does.'))}</h3>
+                <p className="text-[13px] text-ink-soft">{chosen.length > 1 ? t('Drag one of them to move them all.') : step?.hint.why}</p>
+              </div>
+              {chosen.length < 2 && step?.action}
+              {!readOnly &&
+                chosen.length < 2 &&
+                next.slice(0, SHOWN).map((choice) => (
+                  <Button key={choice.key} size="sm" className="min-h-9" title={choice.spec.description} onClick={choice.onPick}>
+                    {choice.line ? <Cable aria-hidden className="size-3.5 text-link" /> : <Plus aria-hidden className="size-3.5 text-link" />} {choice.label}
+                  </Button>
+                ))}
+            </div>
+          )}
+        </StudioPanel>
+      )}
+      {insideNode && record && <NodeDataWindow runId={runId} node={insideNode} runs={record.nodes} lines={edges} onClose={() => setInside(null)} />}
+      {shelf && (
+        <AddNodeWindow
+          specs={usable}
+          stage={shelf === 'all' ? null : shelf}
+          after={extra?.data.spec.title}
+          fits={next}
+          wanted={missing?.spec.type}
+          onAdd={(type) => add(type, missing?.spec.type === type ? missing.open : undefined)}
+          onClose={() => setShelf(null)}
+        />
+      )}
+      {listed && <OpenWindow specs={usable} current={saved?.id} onOpen={openSaved} onAgent={openAgent} onBlank={blankCanvas} onImport={(file) => void importYaml(file)} onClose={() => setListed(false)} />}
+      {saving && !readOnly && <SaveWindow name={name} next={saved?.name === name ? (saved.latest ?? saved.number) + 1 : 1} busy={saveWorkflow.isPending} onName={setName} onSave={save} onClose={() => setSaving(false)} />}
     </div>
+  );
+}
+
+/** What the answers so far are worth when no more come. */
+function whyNoMore(run: Run | undefined, rest: number): { title: string; line: string } | undefined {
+  if (run?.status === 'paused') return { title: t('Paused, no verdict yet'), line: t('Resume goes on with the same run and asks only for the answers that miss. Stop ends it.') };
+  if (run?.status === 'stopped') return { title: t('Stopped, no verdict'), line: run.can_continue && rest > 0 ? t('A new run can take over these answers and ask only the other {0}.', rest) : t('These are the answers that came before the stop.') };
+  if (run?.status === 'failed') return { title: t('The run failed'), line: new RunStory(run).reason() };
+  return undefined;
+}
+
+function ViewButton({ label, Icon, onClick }: { label: string; Icon: typeof Plus; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-8 place-items-center rounded-lg hover:bg-raised hover:text-ink">
+      <Icon aria-hidden className="size-4" />
+    </button>
   );
 }
 
@@ -812,21 +1137,14 @@ function asSuggestion(edge: StudioEdge): StudioEdge {
 }
 
 /** Lines to nodes of the canvas first, then new nodes. */
-function choices(wiring: Wiring, node: StudioNode, nodes: StudioNode[], add: (type: string, open?: OpenPort) => void, connect: (link: WiringLink) => void): NextChoice[] {
-  const lines = wiring.links(node).map((link): NextChoice => {
+function choices(wiring: Wiring, node: StudioNode, nodes: StudioNode[], add: (type: string, open?: OpenPort) => void, connect: (link: WiringLink) => void): Fit[] {
+  const lines = wiring.links(node).map((link): Fit => {
     const target = nodes.find((item) => item.id === link.target)!;
     const alone = nodes.filter((item) => item.data.spec.type === target.data.spec.type).length === 1;
     return { key: `${link.sourcePort}-${link.target}-${link.targetPort}`, label: t('Connect to {0}', alone ? target.data.spec.title : target.id), spec: target.data.spec, line: true, onPick: () => connect(link) };
   });
-  const added = wiring.next(node).map(({ spec, open }): NextChoice => ({ key: spec.type, label: spec.title, spec, onPick: () => add(spec.type, open) }));
-  return [...lines, ...added].slice(0, Math.max(SHOWN, lines.length));
-}
-
-/** The verdict that the gate node of a run recorded. */
-function verdictOf(nodes: NodeRun[] | undefined): string | null {
-  const output = nodes?.find((node) => node.node_type === 'gate')?.outputs?.verdict;
-  const verdict = output && typeof output === 'object' ? (output as { verdict?: unknown }).verdict : output;
-  return typeof verdict === 'string' ? verdict.replaceAll('_', ' ') : null;
+  const added = wiring.next(node).map(({ spec, open }): Fit => ({ key: spec.type, label: spec.title, spec, onPick: () => add(spec.type, open) }));
+  return [...lines, ...added];
 }
 
 /** Where the missing node will stand: left of an open input, else on the right. */
@@ -844,16 +1162,16 @@ function placeOf(step: MissingStep, nodes: StudioNode[]): Point {
 }
 
 /** The state of the workflow in one or two words, and why. */
-function stateOf(missing: MissingStep | null, result: ValidationResult | undefined, nodes: number, run: string | undefined, verdict: string | null, saved: SavedRef | null, origin: Origin | null, open: number): StudioState {
-  const from = saved ? t('from {0} v{1}', saved.name, saved.number) : origin ? t('from {0}', origin.from) : '';
-  if (nodes === 0) return { text: t('EMPTY'), tone: 'none', line: t('choose a start') };
-  if (run === 'running') return { text: t('RUNNING'), tone: 'wait', line: from };
+function stateOf(missing: MissingStep | null, result: ValidationResult | undefined, nodes: number, last: Run | undefined, verdict: string | null, saved: SavedRef | null, origin: Origin | null, open: number): StudioState {
+  const from = !saved && origin ? t('from {0}', origin.from) : '';
+  if (nodes === 0) return { text: t('EMPTY'), tone: 'none', line: '' };
+  const run = last?.status;
   if (missing && open > 0) return { text: t('NOT CONNECTED'), tone: 'wait', line: open === 1 ? t('One line is clear.') : t('{0} lines are clear.', open) };
   if (missing) return { text: missing.state, tone: 'wait', line: missing.title };
   if (result && !result.valid) return { text: t('{0} TO FIX', result.issues.length), tone: 'bad', line: result.issues[0].message };
   if (run === 'failed') return { text: t('RUN FAILED'), tone: 'bad', line: from };
   if (run === 'stopped') return { text: t('STOPPED'), tone: 'none', line: from };
-  if (run === 'succeeded' && verdict) return { text: verdict, tone: verdict === 'PASS' ? 'good' : verdict === 'FAIL' ? 'bad' : 'wait', line: from };
+  if (run === 'succeeded' && verdict) return { text: t(verdict), tone: RunStory.tone(verdict), line: from };
   if (run === 'succeeded') return { text: t('RUN DONE'), tone: 'good', line: from };
   return { text: result ? t('READY') : t('CHECKING'), tone: result ? 'good' : 'none', line: from };
 }

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { ApiError } from '../api/errors';
 import { useLogin, useMe } from '../auth/session';
+import { CodeField } from '../auth/TwoStepCard';
 import { BrandMark, Button, TextField } from '../components/ui';
 import { HOME_PATH } from '../layout/navigation';
 import { Theme, useTheme } from '../theme/theme';
@@ -17,6 +18,9 @@ export function LoginPage() {
   const theme = useTheme();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  // The password was correct and the account asks for a code of the phone.
+  const [asksCode, setAsksCode] = useState(false);
+  const [code, setCode] = useState('');
 
   const target = (location.state as { from?: string } | null)?.from ?? HOME_PATH;
   if (me) return <Navigate to={target} replace />;
@@ -24,16 +28,23 @@ export function LoginPage() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     // After the sign-in, the session query has the user: <Navigate> above leaves.
-    login.mutate({ username, password });
+    login.mutate(
+      { username, password, code: asksCode ? code.replace(/\s/g, '') : undefined },
+      { onError: (error) => error instanceof ApiError && error.code === LoginPage.CODE_NEEDED && setAsksCode(true) },
+    );
   };
 
   const error = login.error instanceof ApiError ? login.error : null;
   const message =
     error?.status === 429
       ? t('Too many failed attempts. Wait a few minutes, then try again.')
-      : error?.status === 401
-        ? t('The username or the password is not correct.')
-        : error?.message;
+      : error?.code === LoginPage.CODE_NEEDED
+        ? undefined
+        : error?.status === 401
+          ? asksCode
+            ? t('The code is not correct. Type the newest one.')
+            : t('The username or the password is not correct.')
+          : error?.message;
 
   return (
     <div className="flex min-h-screen flex-wrap bg-canvas">
@@ -63,15 +74,21 @@ export function LoginPage() {
               </Button>
             </div>
           )}
-          <TextField label={t('Username')} autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} />
-          <TextField
-            label={t('Password')}
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          {asksCode ? (
+            <CodeField value={code} onChange={setCode} hint={t('From the app on your phone. Without the phone: one of your spare codes.')} />
+          ) : (
+            <>
+              <TextField label={t('Username')} autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} />
+              <TextField
+                label={t('Password')}
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </>
+          )}
           {message && (
             <p role="alert" className="text-sm text-fail">
               {message}
@@ -97,6 +114,8 @@ export function LoginPage() {
 }
 
 /** The demo build on GitHub Pages: any sign-in opens the sample data. */
+/** The error code of a correct password without the code of the phone. */
+LoginPage.CODE_NEEDED = 'code_needed';
 LoginPage.DEMO = import.meta.env.VITE_DEMO === '1';
 
 /** Behind the form: a dot texture, two drifting lights and small rising squares. */

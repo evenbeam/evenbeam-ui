@@ -68,7 +68,6 @@ class Api {
   }
 }
 
-test.describe.configure({ mode: 'serial' });
 
 test.describe('stage 1 acceptance', () => {
   test.skip(!ADMIN_PASSWORD, 'Set E2E_PASSWORD to the password of the studio admin.');
@@ -80,15 +79,14 @@ test.describe('stage 1 acceptance', () => {
     const status = await new Api(page.request, page).get('/api/v1/system/status');
     const labs = Object.fromEntries(status.labs.map((lab: { name: string; installed: boolean }) => [lab.name, lab.installed]));
     const labsPage = await new MainNav(page).labsPage();
-    for (const [name, link] of [['rag', 'RAG'], ['prompt', 'Prompt'], ['review', 'Review']] as const) {
+    for (const [name, link] of [['rag', 'Documents'], ['prompt', 'Prompts'], ['review', 'Code review']] as const) {
       await expect(labsPage.getByRole('link', { name: `Open the ${link} lab` })).toHaveCount(labs[name] ? 1 : 0);
     }
 
     await session.open('Providers', 'Providers');
     const groq = page.getByRole('row').filter({ hasText: 'api.groq.com' });
-    await expect(groq).toContainText(/set \(GROQ_API_KEY\)|not set \(GROQ_API_KEY\)/);
+    await expect(groq).toContainText(/set in \.env|set in the app|not set/);
     await expect(page.getByText(/gsk_/)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Save prices' })).toBeVisible();
   });
 
   test('M6: retrieve, generate and faithfulness with a judge you pick', async ({ page }) => {
@@ -144,10 +142,11 @@ test.describe('stage 1 acceptance', () => {
     expect(run.usage.models.some((model: { calls: number }) => model.calls >= QUESTIONS.length)).toBe(true);
 
     await page.goto(`/studio?run=${accepted.run_id}`);
-    await expect(page.getByText(/tokens in/)).toBeVisible();
+    await page.getByRole('tab', { name: 'Times' }).click();
+    await expect(page.getByRole('list', { name: 'Times' }).getByRole('listitem').first()).toBeVisible();
   });
 
-  test('M8: a code reviewer passes or fails the code gate on 50 snippets', async ({ page }) => {
+  test('M8: a code reviewer passes or fails the code gate on its snippets', async ({ page }) => {
     const session = new DemoSession(page);
     await session.signIn(ADMIN, ADMIN_PASSWORD);
     const api = new Api(page.request, page);
@@ -161,18 +160,20 @@ test.describe('stage 1 acceptance', () => {
     const gate = await api.post(`/api/v1/agents/${agent}/versions/${version.number}/gates?project=support`, { baseline: null });
 
     await page.goto(`/gates/${gate.id}`);
-    await expect(page.getByText(/checks passed|checks did not pass|stopped with an error/)).toBeVisible({ timeout: RUN_TIMEOUT_MS });
+    // The badge of the state line; an error has its reason next to it.
+    await expect(page.getByRole('region', { name: 'State' }).getByText(/^(PASS|FAIL|ERROR|NOT ENOUGH DATA)$/).first()).toBeVisible({ timeout: RUN_TIMEOUT_MS });
     const record = await api.get(`/api/v1/gates/${gate.id}`);
     expect(record.suite).toBe('code@1');
     // The mock model writes no review JSON: the review lab refuses its answer
     // and the gate stops with an error. The rates need a real model.
     if (MODEL === 'mock') {
       expect(record.verdict).toBe('ERROR');
+      await expect(page.getByText('The model did not answer in the form of a code review.').first()).toBeVisible();
       return;
     }
     const rates = Object.fromEntries(record.summary.rates.map((rate: { name: string; n: number }) => [rate.name, rate]));
-    // The 50 snippets have 36 unsafe lines; a small set has its own count.
-    const lines = rows ? rows.reduce((sum, row) => sum + String(row.security_lines).split(',').filter(Boolean).length, 0) : 36;
+    // Each set has its own count of unsafe lines.
+    const lines = rows.reduce((sum, row) => sum + String(row.security_lines).split(',').filter(Boolean).length, 0);
     expect(rates.security_recall.n).toBe(lines);
     await expect(page.getByText('Security recall').first()).toBeVisible();
     await expect(page.getByText('Finding precision').first()).toBeVisible();
@@ -183,13 +184,14 @@ test.describe('stage 1 acceptance', () => {
     await session.signIn(ADMIN, ADMIN_PASSWORD);
     const api = new Api(page.request, page);
     const gates: { id: number; summary: { latency: { ttft_n: number } | null } | null; resolved: unknown }[] = await api.get('/api/v1/gates?limit=50');
-    const gate = gates.find((item) => item.resolved && (item.summary?.latency?.ttft_n ?? 0) > 0);
+    const gate = gates.find((item) => JSON.stringify(item.resolved ?? '').includes(MODEL) && (item.summary?.latency?.ttft_n ?? 0) > 0);
     expect(gate, 'run demo.spec.ts first: it makes gates of this build').toBeTruthy();
 
     await page.goto(`/gates/${gate!.id}`);
-    await expect(page.getByText('Speed and tokens')).toBeVisible();
+    await page.getByRole('tab', { name: 'Speed and tokens' }).click();
     await expect(page.getByText(/Time to first token p50 \/ p95 \(n=\d+\)/)).toBeVisible();
     await expect(page.getByRole('cell', { name: MODEL }).first()).toBeVisible();
+    await page.getByRole('tab', { name: 'Inputs' }).click();
     await expect(page.getByText('Resolved inputs')).toBeVisible();
   });
 });

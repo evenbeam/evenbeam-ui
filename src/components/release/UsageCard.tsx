@@ -1,3 +1,4 @@
+import { ModelName } from '../../agent/ModelPlace';
 import type { LatencySummary, RunUsage } from '../../api/types';
 import { formatSeconds } from '../../lib/format';
 import { Card, CardHeader, Mono, Table, Td, Th } from '../ui';
@@ -8,13 +9,6 @@ const tokens = new Intl.NumberFormat('en-US');
 /** A cost with enough digits for small amounts (prices per 1M tokens). */
 export function formatCost(cost: number): string {
   return cost >= 1 ? cost.toFixed(2) : cost.toPrecision(2);
-}
-
-/** One line for a run: tokens in and out, and the cost when a price is set. */
-export function usageLine(usage: RunUsage): string {
-  const parts = [`${tokens.format(usage.prompt_tokens)} tokens in`, `${tokens.format(usage.completion_tokens)} out`];
-  if (usage.cost != null) parts.push(`cost ${formatCost(usage.cost)}`);
-  return parts.join(' · ');
 }
 
 /** Speed of the candidate and the tokens of each model of a gate run. */
@@ -34,9 +28,10 @@ export function UsageCard({ latency, usage }: { latency?: LatencySummary | null;
             value={latency.ttft_p50 != null && latency.ttft_p95 != null ? `${formatSeconds(latency.ttft_p50)} / ${formatSeconds(latency.ttft_p95)}` : '—'}
           />
           <Figure label={t('Output tokens per second')} value={latency.tokens_per_s != null ? latency.tokens_per_s.toFixed(1) : '—'} />
-          <Figure label={t('Cost')} value={usage?.cost != null ? formatCost(usage.cost) : 'no price set'} />
+          <Figure label={t('Cost')} value={usage?.cost != null ? formatCost(usage.cost) : t('no price set')} />
         </dl>
       )}
+      {Boolean(latency?.load_s) && <p className="px-4 pb-3 text-xs text-ink-muted">{t('The model was not in memory at first. Its load took {0} and is not in these times.', formatSeconds(latency!.load_s!))}</p>}
       {usage && (
         <Table>
           <thead>
@@ -53,7 +48,7 @@ export function UsageCard({ latency, usage }: { latency?: LatencySummary | null;
             {usage.models.map((model) => (
               <tr key={model.model}>
                 <Td>
-                  <Mono>{model.model}</Mono>
+                  <ModelName name={model.model} />
                 </Td>
                 <Td>{model.provider || '—'}</Td>
                 <Td>{tokens.format(model.calls)}</Td>

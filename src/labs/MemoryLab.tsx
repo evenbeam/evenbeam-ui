@@ -1,26 +1,30 @@
 import { useMutation } from '@tanstack/react-query';
-import { ListChecks, RotateCcw, Send, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Cpu, ListChecks, RotateCw, Send, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Button, Card, CardHeader, EmptyState, ErrorState, Mono, Term } from '../components/ui';
+import { Button, Card, CardHeader, EmptyState, ErrorState, IntervalLine, LongWait, Menu, Modal, StateChip, WindowFoot } from '../components/ui';
+import { t } from '../i18n';
+import { formatPercent } from '../lib/format';
 import { cn } from '../lib/utils';
-import { rateWithInterval } from './format';
+import { useWriteProject } from '../projects/ProjectContext';
+import { CostNote } from '../spend/CostNote';
+import { SpendButton } from '../spend/SpendButton';
 import { GoldenSetCard } from './GoldenSetCard';
 import { LABS } from './labApi';
-import { LabBar } from './LabBar';
-import { LabShell, type LabInfo } from './LabShell';
+import { LabShell, LabSides, type LabInfo } from './LabShell';
 import { ModelSelect } from './ModelSelect';
 import type { ChatReply, ConsistencyReport } from './types';
-import { t } from '../i18n';
 
 const lab = LABS.memory;
 
 export const MEMORY_LAB: LabInfo = {
   title: t('Memory lab'),
-  description: t('Tests short- and long-term memory in multi-turn chat. Scripted recall turns give a consistency rate with an interval.'),
+  description: t('What does an agent remember in a long chat?'),
   node: 'memory_chat',
   standalone: 'memory',
   api: lab,
 };
+/** Fewer questions than this give a wide interval. */
+const ENOUGH = 30;
 
 interface Turn {
   message: string;
@@ -28,15 +32,19 @@ interface Turn {
   rating?: 1 | -1;
 }
 
+/** A name that nobody guesses and no other conversation has. */
 function newSession(): string {
-  return `sess_${Math.random().toString(16).slice(2, 6)}`;
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return `sess_${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 }
 
 export function MemoryLab() {
   const [model, setModel] = useState('');
   const [session, setSession] = useState(newSession);
   const [turns, setTurns] = useState<Turn[]>([]);
-  const [message, setMessage] = useState('My name is Elif and I live in Izmir.');
+  const [message, setMessage] = useState('');
+  const [choosing, setChoosing] = useState(false);
+  const project = useWriteProject();
 
   const chat = useMutation({
     mutationFn: (text: string) => lab.post<ChatReply>('/chat', { message: text, session_id: session, model: model || null }),
@@ -46,13 +54,10 @@ export function MemoryLab() {
     },
   });
   const feedback = useMutation({
-    mutationFn: ({ index, rating }: { index: number; rating: 1 | -1 }) =>
-      lab.post('/feedback', { session_id: session, user_message: turns[index].message, ai_response: turns[index].reply.response, rating }),
+    mutationFn: ({ index, rating }: { index: number; rating: 1 | -1 }) => lab.post('/feedback', { session_id: session, user_message: turns[index].message, ai_response: turns[index].reply.response, rating }),
     onSuccess: (_, { index, rating }) => setTurns((current) => current.map((turn, at) => (at === index ? { ...turn, rating } : turn))),
   });
-  const consistency = useMutation({
-    mutationFn: () => lab.post<ConsistencyReport>('/consistency', { model: model || null }),
-  });
+  const consistency = useMutation({ mutationFn: () => lab.post<ConsistencyReport>('/consistency', { model: model || null }) });
 
   const send = (event: FormEvent) => {
     event.preventDefault();
@@ -63,129 +68,173 @@ export function MemoryLab() {
     setTurns([]);
     chat.reset();
   };
-  const writes = turns.filter((turn) => turn.reply.saved_fact);
+  const kept = turns.flatMap((turn, index) => (turn.reply.saved_fact ? [{ turn: index + 1, fact: turn.reply.saved_fact }] : []));
   const wrong = turns
     .map((turn, index) => ({ turn, index }))
     .filter(({ turn }) => turn.rating === -1)
     .map(({ turn, index }) => ({ id: `${session}-${index + 1}`, question: turn.message, response: turn.reply.response, label: '', session_id: session }));
 
-  const report = consistency.data;
-
   return (
-    <LabShell info={MEMORY_LAB}>
-      <LabBar
-        busy={consistency.isPending || chat.isPending}
-        result={
-          report && {
-            text: report.consistency_rate === 1 ? t('REMEMBERS') : t('FORGETS'),
-            tone: report.consistency_rate === 1 ? 'good' : 'wait',
-            line: t('{0} of {1} facts', Math.round(report.consistency_rate * report.total_recall_turns), report.total_recall_turns),
-          }
-        }
-        ready={t('Chat with it, or run the scripted recall turns.')}
-      >
-        <Button variant="primary" onClick={() => consistency.mutate()} busy={consistency.isPending}>
-          <ListChecks aria-hidden className="size-4" /> {t('Run consistency suite')}
-        </Button>
-      </LabBar>
-      <div className="grid items-start gap-3.5 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-3.5">
+    <LabShell
+      info={MEMORY_LAB}
+      actions={
+        <SpendButton
+          project={project?.slug ?? ''}
+          work={() => ({ lab: { lab: 'memory', path: '/consistency', body: { model: model || null } } })}
+          title={t('Run the scripted chats')}
+          variant="primary"
+          onSpend={() => consistency.mutate()}
+          busy={consistency.isPending}
+        >
+          <ListChecks aria-hidden className="size-4" /> {t('Run the scripted chats')}
+        </SpendButton>
+      }
+    >
+      <LabSides
+        wide="left"
+        left={
           <Card>
-            <CardHeader title={t('Chat')} />
-            <div className="space-y-4 px-[18px] pb-4">
-              {turns.length === 0 && <EmptyState title={t('Tell the agent a fact, chat about something else, then ask for the fact.')} />}
+            <CardHeader
+              title={t('Chat')}
+              note={model || t('default model of the lab')}
+              actions={
+                <span className="flex items-center gap-1">
+                  <Button size="sm" variant="ghost" onClick={restart}>
+                    <RotateCw aria-hidden className="size-3.5" /> {t('New session')}
+                  </Button>
+                  <Menu label={t('More')} items={[{ label: t('Change the model'), Icon: Cpu, onSelect: () => setChoosing(true) }]} />
+                </span>
+              }
+            />
+            <div className="flex flex-col gap-3 px-[18px] pb-[18px]">
+              {turns.length === 0 && !chat.isPending && <EmptyState title={t('Tell a fact, talk about something else, then ask for it.')} />}
               {turns.map((turn, index) => (
-                <div key={index} className="space-y-2">
-                  <p className="ml-auto w-fit max-w-[80%] rounded-lg bg-primary-900/60 px-3 py-2 text-sm text-ink">{turn.message}</p>
-                  <div className="w-fit max-w-[80%] space-y-2 rounded-lg border border-line bg-canvas px-3 py-2">
-                    <p className="whitespace-pre-wrap text-sm text-ink">{turn.reply.response}</p>
-                    <div className="flex items-center gap-2">
-                      <Button size="sm" variant="ghost" aria-pressed={turn.rating === 1} className={cn(turn.rating === 1 && 'text-pass')} onClick={() => feedback.mutate({ index, rating: 1 })}>
-                        <ThumbsUp aria-hidden className="size-4" /> {t('Accurate')}
-                      </Button>
-                      <Button size="sm" variant="ghost" aria-pressed={turn.rating === -1} className={cn(turn.rating === -1 && 'text-fail')} onClick={() => feedback.mutate({ index, rating: -1 })}>
-                        <ThumbsDown aria-hidden className="size-4" /> {t('Wrong')}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
+                <TurnLines key={index} turn={turn} onRate={(rating) => feedback.mutate({ index, rating })} />
               ))}
+              {chat.isPending && <LongWait />}
               {chat.error && <ErrorState error={chat.error} />}
               {feedback.error && <ErrorState error={feedback.error} />}
               <form onSubmit={send} className="flex gap-2">
                 <input
                   aria-label={t('Message')}
                   value={message}
+                  placeholder={t('Write a message')}
                   onChange={(event) => setMessage(event.target.value)}
-                  className="h-9 flex-1 rounded-lg border border-line-strong bg-well px-3 text-sm"
+                  className="h-10 min-w-0 flex-1 rounded-lg border border-line-strong bg-well px-3 text-sm"
                 />
-                <Button type="submit" variant="primary" busy={chat.isPending} disabled={!message.trim()}>
+                <Button type="submit" busy={chat.isPending} disabled={!message.trim()}>
                   <Send aria-hidden className="size-4" /> {t('Send')}
                 </Button>
               </form>
+              <CostNote project={project?.slug ?? ''} work={message.trim() ? { lab: { lab: 'memory', path: '/chat', body: { message, model: model || null } } } : null} />
             </div>
           </Card>
-          <Card>
-            <CardHeader title={t('Long-term memory writes')} />
-            {writes.length === 0 ? (
-              <EmptyState title={t('No facts saved in this session yet.')} />
-            ) : (
-              <ul className="divide-y divide-line">
-                {writes.map((turn, index) => (
-                  <li key={index} className="flex gap-3 px-4 py-2 text-sm">
-                    <span className="rounded bg-pass-bg px-2 py-0.5 text-xs text-pass">{t('fact')}</span>
-                    <span className="text-ink-soft">{turn.reply.saved_fact}</span>
-                  </li>
-                ))}
-              </ul>
+        }
+        right={
+          <>
+            <Card className="overflow-hidden">
+              <CardHeader title={t('Kept for later')} />
+              {kept.length === 0 ? (
+                <p className="px-[18px] pb-4 text-[13px] text-ink-muted">{t('Nothing yet. A new session forgets the chat and keeps these facts.')}</p>
+              ) : (
+                <ul className="text-[13px]">
+                  {kept.map(({ turn, fact }) => (
+                    <li key={turn} className="eb-enter flex min-h-11 items-center gap-3 border-t border-line px-[18px] py-2.5">
+                      <span className="min-w-0 flex-1 break-words text-ink">{fact}</span>
+                      <span className="text-xs text-ink-muted">{t('turn {0}', turn)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+            {consistency.error && <ErrorState error={consistency.error} />}
+            {consistency.isPending && (
+              <Card>
+                <LongWait />
+              </Card>
             )}
-            <p className="border-t border-line px-4 py-2 text-xs text-ink-muted">{t('Questions are not saved as facts. 👍 and 👎 go to POST /feedback.')}</p>
-          </Card>
-        </div>
-        <div className="flex min-w-0 flex-col gap-3.5">
-          <Card>
-            <CardHeader title={t('Session')} />
-            <div className="space-y-4 px-[18px] pb-4">
-              <ModelSelect value={model} onChange={setModel} />
-              <p className="text-sm text-ink-soft">
-                {t('Session')} <Mono>{session}</Mono>
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={restart}>
-                  <RotateCcw aria-hidden className="size-4" /> {t('New session')}
-                </Button>
-              </div>
-              <p className="text-xs text-ink-muted">{t('A new session forgets the chat history. Long-term facts stay: ask for them in the new session.')}</p>
-            </div>
-          </Card>
-          {consistency.error && <ErrorState error={consistency.error} />}
-          {consistency.data && <ConsistencyCard report={consistency.data} />}
-          <GoldenSetCard rows={wrong} note={`memory chat ${session}: turns marked wrong`} what={t('turns')} />
-        </div>
-      </div>
+            {consistency.data && <Scripted report={consistency.data} />}
+            {wrong.length > 0 && <GoldenSetCard rows={wrong} note={`memory chat ${session}: turns marked wrong`} what={t('turns')} />}
+          </>
+        }
+      />
+      {choosing && (
+        <Modal size="md" title={t('Model of the chat')} onClose={() => setChoosing(false)}>
+          <div className="flex flex-col gap-5">
+            <ModelSelect value={model} onChange={setModel} />
+            <WindowFoot left={<span />}>
+              <Button variant="primary" onClick={() => setChoosing(false)}>
+                {t('Done')}
+              </Button>
+            </WindowFoot>
+          </div>
+        </Modal>
+      )}
     </LabShell>
   );
 }
 
-function ConsistencyCard({ report }: { report: ConsistencyReport }) {
-  const n = report.total_recall_turns;
+/** What the user said and what the agent said; the user can judge the answer. */
+function TurnLines({ turn, onRate }: { turn: Turn; onRate: (rating: 1 | -1) => void }) {
   return (
-    <Card className="p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">{t('Consistency (recall turns)')}</p>
-      <p className="mt-2 font-mono text-2xl text-ink">{rateWithInterval(report.consistency_rate, report.consistency_rate_ci_lower, report.consistency_rate_ci_upper)}</p>
-      <p className="mt-1 text-xs text-ink-muted">
-        <Term name="wilson">{t('Wilson 95%')}</Term>, <Term name="n">n</Term> = {n}
-        {n < 30 && t('. A small n gives a wide interval: add scenarios before you trust it.')}
-      </p>
-      <ul className="mt-3 space-y-1 text-xs">
-        {report.turn_results
-          .filter((turn) => turn.consistent !== null)
-          .map((turn) => (
-            <li key={`${turn.scenario_name}-${turn.turn_index}`} className={turn.consistent ? 'text-pass' : 'text-fail'}>
-              {turn.consistent ? '✓' : '✗'} {turn.scenario_name}: “{turn.message}”
-            </li>
-          ))}
-      </ul>
+    <>
+      <p className="eb-enter ml-auto w-fit max-w-[80%] rounded-xl bg-chip px-3.5 py-2.5 text-sm break-words text-chip-ink">{turn.message}</p>
+      <div className="eb-enter flex max-w-[80%] flex-wrap items-center gap-2">
+        <p className="w-fit rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm break-words whitespace-pre-wrap text-ink">{turn.reply.response}</p>
+        {turn.reply.recalled_facts.length > 0 && <StateChip tone="good">{t('REMEMBERED')}</StateChip>}
+        <span className="flex">
+          <Button size="sm" variant="ghost" aria-label={t('The answer is right')} aria-pressed={turn.rating === 1} className={cn(turn.rating === 1 && 'text-pass')} onClick={() => onRate(1)}>
+            <ThumbsUp aria-hidden className="size-3.5" />
+          </Button>
+          <Button size="sm" variant="ghost" aria-label={t('The answer is wrong')} aria-pressed={turn.rating === -1} className={cn(turn.rating === -1 && 'text-fail')} onClick={() => onRate(-1)}>
+            <ThumbsDown aria-hidden className="size-3.5" />
+          </Button>
+        </span>
+      </div>
+    </>
+  );
+}
+
+function Scripted({ report }: { report: ConsistencyReport }) {
+  const [open, setOpen] = useState(false);
+  const { consistency_rate: rate, consistency_rate_ci_lower: lower, consistency_rate_ci_upper: upper, total_recall_turns: asked } = report;
+  const forgotten = report.turn_results.filter((turn) => turn.consistent === false);
+  return (
+    <Card className="eb-enter">
+      <CardHeader
+        title={t('Scripted chats')}
+        actions={
+          <Button size="sm" onClick={() => setOpen(true)}>
+            {t('Questions')}
+          </Button>
+        }
+      />
+      <div className="flex flex-col gap-2 px-[18px] pb-[18px]">
+        <p className="flex items-baseline gap-2.5">
+          <span className="text-[26px] font-semibold text-strong">{t('{0} of {1}', report.consistent_count, asked)}</span>
+          <span className="text-[13px] text-ink-muted">{t('remembered')}</span>
+        </p>
+        <IntervalLine lower={lower} upper={upper} point={rate} min={0} tone={forgotten.length ? 'nd' : 'pass'} label={t('interval {0} to {1}', lower.toFixed(2), upper.toFixed(2))} />
+        <p className="text-[13px] text-ink-muted">{asked < ENOUGH ? t('{0} questions are few. The real rate can be {1}.', asked, formatPercent(lower, 0)) : t('The real rate is at least {0}.', formatPercent(lower, 0))}</p>
+      </div>
+      {open && (
+        <Modal title={t('Scripted chats')} note={t('{0} of {1} remembered', report.consistent_count, asked)} onClose={() => setOpen(false)}>
+          <ul className="text-[13px]">
+            {report.turn_results
+              .filter((turn) => turn.consistent !== null)
+              .map((turn) => (
+                <li key={`${turn.scenario_name}-${turn.turn_index}`} className="flex items-start gap-3 border-t border-line py-3 first:border-t-0">
+                  <StateChip tone={turn.consistent ? 'good' : 'bad'}>{turn.consistent ? t('REMEMBERED') : t('FORGOT')}</StateChip>
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-ink">{turn.message}</span>
+                    <span className="text-ink-muted">{turn.response}</span>
+                    {!turn.consistent && turn.expected_facts && <span className="text-ink-muted">{t('right answer: {0}', turn.expected_facts.join(', '))}</span>}
+                  </span>
+                </li>
+              ))}
+          </ul>
+        </Modal>
+      )}
     </Card>
   );
 }

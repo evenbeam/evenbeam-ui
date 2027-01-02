@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SavedList, SaveForm } from '../studio/SavedWorkflows';
+import { keys } from '../api/queries';
 import { ME } from '../test/fixtures';
 import { FetchStub, renderRoutes } from '../test/render';
 import { RunComparePage } from './RunComparePage';
@@ -38,19 +38,30 @@ describe('runs', () => {
     stub()
       .on('GET', '/api/v1/runs', 200, [RUN('aaaaaaaa11', 'triage@v2'), RUN('bbbbbbbb22', 'triage@v1'), RUN('cccccccc33', null)])
       .install();
+    const { router } = renderRoutes(routes, '/runs');
+
+    const row = (await screen.findByText('triage v2')).closest('tr')!;
+    expect(within(row).getByText('30 s')).toBeInTheDocument();
+    expect(within(row).getByRole('link', { name: 'Open run aaaaaaaa in Studio' })).toHaveAttribute('href', '/studio?run=aaaaaaaa11');
+    expect(screen.getByText(/not saved/)).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('Choose run aaaaaaaa'));
+    expect(screen.getByRole('button', { name: 'Compare' })).toBeDisabled();
+    await userEvent.click(screen.getByLabelText('Choose run bbbbbbbb'));
+    await userEvent.click(screen.getByRole('button', { name: 'Compare' }));
+
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/runs/compare'));
+  });
+
+  it('shows what the gate decided, not only that the run ended', async () => {
+    stub()
+      .on('GET', '/api/v1/runs', 200, [{ ...RUN('aaaaaaaa11', null), verdict: 'FAIL', gate_id: 9 }, RUN('bbbbbbbb22', null)])
+      .install();
     renderRoutes(routes, '/runs');
 
-    const row = (await screen.findByText('triage@v2')).closest('li')!;
-    expect(within(row).getByText(/ · 30 s/)).toBeInTheDocument();
-    expect(within(row).getByRole('link', { name: 'Open run aaaaaaaa in Studio' })).toHaveAttribute('href', '/studio?run=aaaaaaaa11');
-    expect(screen.getByText('not saved')).toBeInTheDocument();
-    const compare = screen.getByRole('button', { name: /Compare/ });
-    expect(compare).toBeDisabled();
-    await userEvent.click(screen.getByLabelText('Choose run aaaaaaaa'));
-    await userEvent.click(screen.getByLabelText('Choose run bbbbbbbb'));
-    await userEvent.click(compare);
-
-    expect(await screen.findByText('Compare runs')).toBeInTheDocument();
+    const card = (await screen.findByText('FAIL')).closest('tr')!;
+    await userEvent.click(within(card).getByRole('button', { name: 'More for run aaaaaaaa' }));
+    expect(screen.getByRole('menuitem', { name: 'Open gate #9' })).toBeInTheDocument();
+    expect(screen.getByText('DONE')).toBeInTheDocument();
   });
 
   it('filters by saved workflow', async () => {
@@ -61,6 +72,23 @@ describe('runs', () => {
     expect(await screen.findByText('No runs yet.')).toBeInTheDocument();
     const listed = fetch.requests.find((request) => new URL(request.url).pathname === '/api/v1/runs')!;
     expect(new URL(listed.url).searchParams.get('workflow_id')).toBe('3');
+  });
+});
+
+describe('list of runs', () => {
+  it('follows a run until it ends', async () => {
+    const fetch = stub().on('GET', '/api/v1/runs', 200, [{ ...RUN('aaaaaaaa11', 'triage@v2'), status: 'running', finished_at: null, answered: 45, total: 80, started_from: 'support/triage@v2' }]);
+    fetch.install();
+    renderRoutes(routes, '/runs');
+
+    expect(await screen.findByText('45 of 80')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'try of triage@v2' })).toHaveAttribute('href', '/agents/support/triage?v=2');
+    fetch.on('GET', '/api/v1/runs', 200, [RUN('aaaaaaaa11', 'triage@v2')]);
+    expect(await screen.findByText('DONE', undefined, { timeout: 5_000 })).toBeInTheDocument();
+  });
+
+  it('does not share the cache of Studio, which asks for one run', () => {
+    expect(keys.runs(3, 0, 1)).not.toEqual(keys.runs(3, 0, 24));
   });
 });
 
@@ -90,34 +118,11 @@ describe('run comparison', () => {
 
     const setting = (await screen.findByText('temperature')).closest('tr')!;
     expect(within(setting).getByText('0.2')).toBeInTheDocument();
-    expect(screen.getByText('Only in B: judge.')).toBeInTheDocument();
-    const rate = screen.getByText('rate · match').closest('tr')!;
-    expect(within(rate).getByText('0.725 [0.570, 0.840] · n = 40')).toBeInTheDocument();
-    expect(within(rate).getByText('+0.175')).toHaveClass('text-pass');
+    expect(screen.getByText('judge')).toBeInTheDocument();
+    const rate = screen.getByText('Accuracy').closest('tr')!;
+    expect(within(rate).getByText(/17 points|18 points/)).toHaveClass('text-pass');
     // A longer p95 is worse.
-    expect(within(screen.getByText('latency p95 s').closest('tr')!).getByText('+0.500')).toHaveClass('text-fail');
-    expect(within(screen.getByText('verdict').closest('tr')!).getByText('changed')).toBeInTheDocument();
-  });
-});
-
-describe('saved workflows in studio', () => {
-  it('opens the latest version of a saved workflow', async () => {
-    stub().install();
-    const opened: [number, number][] = [];
-    renderRoutes([{ path: '/', element: <SavedList onOpen={(id, number) => opened.push([id, number])} /> }], '/');
-
-    await userEvent.click(await screen.findByRole('button', { name: /triage/ }));
-
-    expect(opened).toEqual([[3, 2]]);
-  });
-
-  it('saves with a note', async () => {
-    const notes: string[] = [];
-    renderRoutes([{ path: '/', element: <SaveForm busy={false} onSave={(note) => notes.push(note)} onCancel={() => undefined} /> }], '/');
-
-    await userEvent.type(screen.getByLabelText('Version note'), 'two more rows ');
-    await userEvent.click(screen.getByRole('button', { name: /Save version/ }));
-
-    expect(notes).toEqual(['two more rows']);
+    expect(screen.getByText('+0.50 s')).toHaveClass('text-fail');
+    expect(screen.getByText('changed')).toBeInTheDocument();
   });
 });

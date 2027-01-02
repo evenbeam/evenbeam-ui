@@ -1,12 +1,26 @@
 import { t } from '../i18n';
+import type { ExampleFile } from './ExampleFiles';
+import { AGENTS_WITH_STEPS, DATA, EXAMPLES, OPERATE, PROBLEMS } from './manual';
 
-export type HelpDemo = 'band' | 'door' | 'order' | 'nodes' | 'words' | 'roles' | 'keys' | 'ci' | 'labs';
+export type HelpDemo = 'what' | 'band' | 'door' | 'order' | 'nodes' | 'words' | 'roles' | 'keys' | 'ci' | 'labs';
+
+/** One step of an example: what to do, what to write, and what the reader then sees. */
+export interface HelpStep {
+  text: string;
+  values?: [field: string, value: string][];
+  code?: string;
+  see?: string;
+}
 
 export interface HelpTopic {
   id: string;
   title: string;
   lead: string;
   demo?: HelpDemo;
+  /** Files to download for this example. */
+  files?: ExampleFile[];
+  steps?: HelpStep[];
+  code?: string;
   sections: [title: string, text: string][];
   /** The page of the app where the reader does it. */
   open?: { to: string; label: string };
@@ -25,8 +39,8 @@ export const HELP: HelpFolder[] = [
         id: 'what',
         title: t('What Evenbeam does'),
         lead: t('Evenbeam answers one question: is this version of your AI agent good enough for real users? It tests the version on questions with known answers and says PASS or FAIL, with numbers that you can check.'),
+        demo: 'what',
         sections: [
-          [t('Why not just try it by hand?'), t('Five good answers can be luck. A gate asks many questions and calculates how much of the result can be luck. So two people who look at the same version get the same decision.')],
           [t('What it does not do'), t('It does not watch the answers that real users get. It tests a version before it goes live, and the live versions again each night. To test with real questions, import them in Datasets.')],
         ],
       },
@@ -36,7 +50,7 @@ export const HELP: HelpFolder[] = [
         lead: t('You need one agent, one dataset and one gate. The page of the agent always shows the next step.'),
         sections: [
           [t('1. Register the agent'), t('Give a name and choose a type. The type chooses the checks: chat, extraction, rag or code.')],
-          [t('2. Make a version'), t('A version is a model plus a prompt. It never changes; an edit makes a new version.')],
+          [t('2. Make a version'), t('A version is a model plus a prompt. It never changes. An edit makes a new version.')],
           [t('3. Run the gate'), t('FAIL is normal at first. Open the gate, find the cause, correct it and make a new version.')],
           [t('4. Put it live'), t('After a PASS, make the version a candidate. A lead promotes it to production.')],
         ],
@@ -45,6 +59,7 @@ export const HELP: HelpFolder[] = [
       { id: 'words', title: t('Words'), lead: t('The words that the pages use.'), demo: 'words', sections: [] },
     ],
   },
+  { title: t('Examples, step by step'), topics: EXAMPLES },
   {
     title: t('Releases'),
     topics: [
@@ -95,6 +110,7 @@ export const HELP: HelpFolder[] = [
         lead: t('A version can get worse while nobody touches it: a provider updates a model, or somebody changes the dataset. So the live versions are checked again every night.'),
         sections: [
           [t('Same inputs, no new run'), t('If the model, the prompt, the dataset and the suite are the same, the last result stays. This saves time and money.')],
+          [t('On or off'), t('An admin sets the hour, or switches the check off, on the Checks page. No restart is necessary.')],
           [t('Nothing goes back by itself'), t('A FAIL in the night does not change the live version. It goes to the top of Fleet and into the inbox, and a person decides.')],
         ],
         open: { to: '/checks', label: t('Open the nightly checks') },
@@ -112,7 +128,10 @@ export const HELP: HelpFolder[] = [
         sections: [
           [t('Where the checks come from'), t('The type of the agent chooses a suite, and the suite is the list of checks. Open Suites to see each check and what makes it fail.')],
           [t('When a gate runs'), t('When a person presses Run gate, when CI calls it, and each night for the live versions.')],
-          [t('A gate that hangs'), t('Press Stop on its page. A stopped gate gives no verdict; an earlier verdict stays.')],
+          [t('A gate that hangs'), t('Press Stop on its page. A stopped gate gives no verdict. An earlier verdict stays.')],
+          [t('The signs of the models'), t('Green: the model runs on this computer. Blue: it runs on your Ollama on another computer. Violet: it runs at a cloud provider, and the text leaves this computer.')],
+          [t('Tokens left'), t('The top bar shows what the project may still use today. An admin sets the limit in Projects. It is the limit of Evenbeam. A provider can have its own.')],
+          [t('Pause or stop'), t('Pause holds a run or a gate. Resume goes on with the same run and the answers it has. Stop ends it. After a stop, a new run can take over the answers.')],
         ],
         open: { to: '/suites', label: t('Open Suites') },
       },
@@ -126,6 +145,24 @@ export const HELP: HelpFolder[] = [
           [t('Change a limit'), t('Open the agent, then Settings. The change is only for this agent.')],
         ],
       },
+    ],
+  },
+  {
+    title: t('Agents with steps'),
+    topics: [
+      AGENTS_WITH_STEPS[0],
+      {
+        id: 'steps',
+        title: t('Steps of an agent'),
+        lead: t('An agent can search documents or ask another model before it answers. The gate tests all steps together.'),
+        demo: 'nodes',
+        sections: [
+          [t('Use an earlier step'), t('Write the name of the step in braces. The output of that step goes there.')],
+          [t('Save as a version'), t('The flow is locked and becomes the next version of the agent. Then run its gate.')],
+        ],
+        open: { to: '/studio/flow', label: t('Open the agent flow') },
+      },
+      ...AGENTS_WITH_STEPS.slice(1),
     ],
   },
   {
@@ -153,27 +190,34 @@ export const HELP: HelpFolder[] = [
       { id: 'keys', title: t('Keys'), lead: t('You can do everything with the mouse. These keys are faster.'), demo: 'keys', sections: [] },
     ],
   },
+  { title: t('Data'), topics: DATA },
   {
     title: t('Team and API'),
     topics: [
       {
         id: 'roles',
         title: t('Roles'),
-        lead: t('A person has a role in the team and a role in each project. A team lead is a lead in every project. The others need a role in a project; without one they see only its name.'),
+        lead: t('A person has a role in the team and a role in each project. A team lead is a lead in every project. The others need a role in a project. Without one they see only its name.'),
         demo: 'roles',
-        sections: [[t('Admin'), t('An admin adds people and teams, controls the providers and reads the audit log.')]],
+        sections: [
+          [t('Admin'), t('An admin adds people and teams, controls the providers and reads the audit log.')],
+          [t('Passwords'), t('Only you know your password. If you forget it, an admin sends you a link that works one time, for 24 hours. Your old password works until you use the link, and you can cancel it.')],
+          [t('Your profile'), t('Click your initials in the top bar to change your name or your password, and to see your roles.')],
+        ],
         open: { to: '/teams', label: t('Open Teams') },
       },
       {
         id: 'ci',
         title: t('CI and the API'),
-        lead: t('Run the same gate from GitHub Actions or any terminal. Exit code 0 is PASS; 1 is FAIL or NOT_ENOUGH_DATA.'),
+        lead: t('Run the same gate from GitHub Actions or any terminal. Exit code 0 is PASS. 1 is FAIL or NOT_ENOUGH_DATA.'),
         demo: 'ci',
         sections: [[t('What you need'), t('An API key from Access. Make one key for one project, with the role engineer.')]],
         open: { to: '/access', label: t('Open Access') },
       },
     ],
   },
+  { title: t('Operate'), topics: OPERATE },
+  { title: t('When something is wrong'), topics: PROBLEMS },
 ];
 
 export const TOPICS: HelpTopic[] = HELP.flatMap((folder) => folder.topics);

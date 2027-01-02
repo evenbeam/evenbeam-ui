@@ -1,10 +1,14 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Pause, Play, RotateCcw, SkipForward, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Button, VerdictBadge } from '../components/ui';
+import { ME_KEY } from '../auth/session';
+import { Button, Segmented, VerdictBadge } from '../components/ui';
 import { t } from '../i18n';
 import { cn } from '../lib/utils';
+import { GuideLight } from './GuideLight';
+import { GuideTarget } from './GuideTarget';
+import { GUIDES, type Guide } from './guides';
 import { recording, Recording } from './Recording';
 import { SCENARIOS, type Scenario } from './scenarios';
 
@@ -24,13 +28,20 @@ function readingTime(scenario: Scenario, index: number): number {
   return 1500 + say.length * 42 + (answers?.length ?? 0) * 1300;
 }
 
+/** New data for the pages. The session stays: without it the page, with this player in it, starts again. */
+function freshData(queries: QueryClient): Promise<void> {
+  return queries.resetQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] });
+}
+
 function find(label: string): HTMLElement | undefined {
-  return [...document.querySelectorAll<HTMLElement>('main button, main a')].find((element) => element.textContent?.trim() === label && !(element as HTMLButtonElement).disabled);
+  return GuideTarget.find({ press: label }) ?? undefined;
 }
 
 /** Plays a recorded run on the pages of the app: it opens them and clicks the real buttons. */
 export function ScenarioPlayer({ onClose, first }: { onClose: () => void; first?: string }) {
   const [scenario, setScenario] = useState<Scenario | null>(() => SCENARIOS.find((item) => item.key === first) ?? null);
+  const [guide, setGuide] = useState<Guide | null>(() => GUIDES.find((item) => item.key === first) ?? null);
+  const [list, setList] = useState<'do' | 'watch'>('do');
   const [index, setIndex] = useState(0);
   const [round, setRound] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -44,7 +55,7 @@ export function ScenarioPlayer({ onClose, first }: { onClose: () => void; first?
   const start = useCallback(
     (next: Scenario) => {
       recording.reset(next.gates);
-      void queries.resetQueries();
+      void freshData(queries);
       setPaused(false);
       setIndex(0);
       setRound((current) => current + 1);
@@ -55,8 +66,10 @@ export function ScenarioPlayer({ onClose, first }: { onClose: () => void; first?
   const started = useRef(false);
   useEffect(() => {
     if (scenario && !started.current) recording.reset(scenario.gates);
+    // A link can open a guide directly.
+    if (guide && !started.current) guide.before();
     started.current = true;
-  }, [scenario]);
+  }, [scenario, guide]);
 
   useEffect(() => {
     if (!scenario) return undefined;
@@ -108,25 +121,57 @@ export function ScenarioPlayer({ onClose, first }: { onClose: () => void; first?
     };
   }, [scenario, index, round, navigate]);
 
+  const open = (next: Guide) => {
+    next.before();
+    void freshData(queries);
+    setGuide(next);
+  };
+  if (guide) return <GuideLight key={guide.key} guide={guide} onEnd={() => setGuide(null)} onClose={onClose} />;
+
   const last = scenario !== null && index === scenario.steps.length - 1;
   const step = scenario?.steps[index];
   return (
     <>
       {spot && <span aria-hidden className="eb-beckon pointer-events-none fixed z-50 rounded-lg border-2 border-primary-500" style={{ left: spot.left - 4, top: spot.top - 4, width: spot.width + 8, height: spot.height + 8 }} />}
-      <section aria-label={t('Recorded runs')} className="eb-pop fixed inset-x-3 bottom-4 z-40 mx-auto flex max-h-[70vh] max-w-[760px] flex-col gap-3 overflow-y-auto rounded-2xl border border-line-strong bg-pop p-4 shadow-2xl">
+      <section aria-label={t('Scenarios')} className="eb-pop fixed inset-x-3 bottom-4 z-40 mx-auto flex max-h-[70vh] max-w-[760px] flex-col gap-3 overflow-y-auto rounded-2xl border border-line-strong bg-pop p-4 shadow-2xl">
         <header className="flex items-center gap-3">
-          <h2 className="text-[15px] font-semibold text-strong">{scenario?.title ?? t('Choose a run that really happened')}</h2>
+          <h2 className="text-[15px] font-semibold text-strong">{scenario?.title ?? t('What goes wrong today?')}</h2>
           {scenario && <span className="hidden text-xs text-ink-muted sm:inline">{scenario.source}</span>}
           <Button size="sm" variant="ghost" className="ml-auto" onClick={onClose} aria-label={t('Close')}>
             <X aria-hidden className="size-4" />
           </Button>
         </header>
         {!scenario && (
+          <Segmented
+            label={t('Scenarios')}
+            value={list}
+            onChange={setList}
+            options={[
+              { value: 'do', label: t('Do it yourself') },
+              { value: 'watch', label: t('Watch a run that really happened') },
+            ]}
+          />
+        )}
+        {!scenario && list === 'do' && (
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {GUIDES.map((item) => (
+              <li key={item.key}>
+                <button type="button" onClick={() => open(item)} className="flex h-full w-full cursor-pointer flex-col items-start gap-1 rounded-xl border border-line-strong bg-well p-3.5 text-left hover:border-primary-500">
+                  <span className="text-sm font-semibold text-strong">{item.title}</span>
+                  <span className="text-xs text-ink-muted">{item.about}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!scenario && list === 'watch' && (
           <ul className="grid gap-2 sm:grid-cols-2">
             {SCENARIOS.map((item) => (
               <li key={item.key}>
                 <button type="button" onClick={() => start(item)} className="flex h-full w-full cursor-pointer flex-col items-start gap-2 rounded-xl border border-line-strong bg-well p-3.5 text-left hover:border-primary-500">
-                  <span className="text-sm font-semibold text-strong">{item.title}</span>
+                  <span className="flex items-center gap-2 text-sm font-semibold text-strong">
+                    <Play aria-hidden className="size-4 text-link" /> {item.title}
+                  </span>
                   <VerdictBadge verdict={item.verdict.replaceAll(' ', '_')} />
                   <span className="text-xs text-ink-muted">{item.source}</span>
                 </button>

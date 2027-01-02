@@ -1,53 +1,79 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Copy, KeyRound, Plus } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router';
+import { useState } from 'react';
+import { useMakePasswordLink } from '../api/accounts';
 import { api } from '../api/client';
-import { keys, useProjects } from '../api/queries';
+import { appUrl, CopyLink } from '../components/CopyLink';
+import { keys, useProjects, useUsers } from '../api/queries';
 import type { ApiKey, ApiKeyCreated, ProjectRole } from '../api/types';
 import { useAccess } from '../auth/session';
-import { Button, Card, CardHeader, EmptyState, ErrorState, Mono, PageHeader, SelectField, Spinner, Table, Td, TextField, Th, useToast } from '../components/ui';
+import { Button, Card, EmptyState, ErrorState, InfoBox, Modal, Mono, PageHeader, SearchBox, Segmented, SelectField, Spinner, Table, Td, TextField, Th, useToast, WindowFoot } from '../components/ui';
 import { cn } from '../lib/utils';
 import { Page } from '../layout/AppShell';
-import { OperateTabs } from '../layout/AreaTabs';
 import { formatDate } from '../lib/format';
 import { t } from '../i18n';
-import { MyPassword, UsersCard } from './UsersCard';
+import { UsersTable } from './UsersCard';
 
+type Tab = 'people' | 'keys';
+
+/** The people and the API keys, one at a time (canvas: People). */
 export function AccessPage() {
-  const access = useAccess();
+  const admin = useAccess()?.canAdmin('user.manage') ?? false;
+  const [params, setParams] = useSearchParams();
+  const users = useUsers(admin);
+  const ownKeys = useApiKeys();
+  const [search, setSearch] = useState('');
+  const [adding, setAdding] = useState(false);
+  const tab: Tab = admin && params.get('tab') !== 'keys' ? 'people' : 'keys';
   return (
     <Page>
-      <PageHeader crumb={t('Operate')} title={t('People')} />
-      <OperateTabs />
-      {access?.canAdmin('user.manage') && (
-        <>
-          <UsersCard />
-          <CreateUser />
-        </>
-      )}
-      <ApiKeys />
-      <MyPassword />
+      <PageHeader
+        title={admin ? t('People') : t('API keys')}
+        actions={
+          <Button variant="primary" onClick={() => setAdding(true)}>
+            <Plus aria-hidden className="size-4" /> {tab === 'people' ? t('New person') : t('New key')}
+          </Button>
+        }
+      />
+      <Card className="overflow-hidden">
+        {admin && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-[18px] py-3.5">
+            <Segmented
+              label={t('People and keys')}
+              value={tab}
+              onChange={(value) => setParams(value === 'keys' ? { tab: 'keys' } : {}, { replace: true })}
+              options={[
+                { value: 'people', label: t('People {0}', users.data?.length ?? '') },
+                { value: 'keys', label: t('My API keys {0}', ownKeys.data?.length ?? '') },
+              ]}
+            />
+            {tab === 'people' && <SearchBox label={t('Find a user')} value={search} onChange={setSearch} />}
+          </div>
+        )}
+        {tab === 'people' ? <UsersTable search={search} /> : <ApiKeys />}
+      </Card>
+      {adding && (tab === 'people' ? <NewPerson onClose={() => setAdding(false)} /> : <NewKey onClose={() => setAdding(false)} />)}
     </Page>
   );
 }
 
-function ApiKeys() {
+function useApiKeys() {
+  return useQuery({
+    queryKey: keys.apiKeys,
+    queryFn: async (): Promise<ApiKey[]> => (await api.GET('/api/v1/me/api-keys')).data ?? [],
+  });
+}
+
+/** A key for CI or a script: made here, shown once. */
+function NewKey({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [name, setName] = useState('');
   const [days, setDays] = useState('90');
   const [project, setProject] = useState('');
   const [role, setRole] = useState<ProjectRole | ''>('');
-  const projects = useProjects();
-  const choices = (projects.data ?? []).filter((item) => item.member && !item.archived);
-  const [created, setCreated] = useState<ApiKeyCreated | null>(null);
-  const [adding, setAdding] = useState(false);
-
-  const list = useQuery({
-    queryKey: keys.apiKeys,
-    queryFn: async (): Promise<ApiKey[]> => (await api.GET('/api/v1/me/api-keys')).data ?? [],
-  });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: keys.apiKeys });
+  const choices = (useProjects().data ?? []).filter((item) => item.member && !item.archived);
   const create = useMutation({
     mutationFn: async () =>
       (
@@ -55,87 +81,85 @@ function ApiKeys() {
           body: { name, expires_in_days: days ? Number(days) : null, project: project || null, role: project && role ? role : null },
         })
       ).data as ApiKeyCreated,
-    onSuccess: (key) => {
-      setCreated(key);
-      setAdding(false);
-      setName('');
-      void refresh();
-    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: keys.apiKeys }),
   });
+  const copy = async (key: string) => {
+    await navigator.clipboard.writeText(key);
+    toast(t('Key copied.'), 'success');
+  };
+  if (create.data)
+    return (
+      <Modal size="md" title={t('Copy the key now')} note={t('Evenbeam keeps only its hash, so nobody can read the key again.')} onClose={onClose}>
+        <div role="status" className="flex flex-col gap-4">
+          <div className="flex items-center gap-2 rounded-[10px] border border-line bg-canvas px-3.5 py-3">
+            <Mono className="flex-1 break-all text-ink">{create.data.key}</Mono>
+            <Button size="sm" aria-label={t('Copy the key')} onClick={() => void copy(create.data.key)}>
+              <Copy aria-hidden className="size-4" />
+            </Button>
+          </div>
+          <WindowFoot left={<span />}>
+            <Button variant="primary" onClick={onClose}>
+              {t('Done')}
+            </Button>
+          </WindowFoot>
+        </div>
+      </Modal>
+    );
+  return (
+    <Modal size="md" title={t('New key')} note={t('For CI and scripts, with your access or less.')} onClose={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          create.mutate();
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField label={t('Name')} required placeholder={t('github-actions')} value={name} onChange={(e) => setName(e.target.value)} />
+          <TextField label={t('Ends after days')} type="number" min={1} max={365} hint={t('1 to 365. Empty: it does not end.')} value={days} onChange={(e) => setDays(e.target.value)} />
+          <SelectField label={t('Project')} value={project} onChange={(e) => setProject(e.target.value)} hint={t('A key for CI needs one project only.')}>
+            <option value="">{t('Every project (like me)')}</option>
+            {choices.map((item) => (
+              <option key={item.slug} value={item.slug}>
+                {item.name}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField label={t('Key role')} value={role} disabled={!project} onChange={(e) => setRole(e.target.value as ProjectRole | '')} hint={t('At most your own role.')}>
+            <option value="">{t('My role')}</option>
+            <option value="viewer">{t('viewer')}</option>
+            <option value="reviewer">{t('reviewer')}</option>
+            <option value="engineer">{t('engineer')}</option>
+            <option value="lead">{t('lead')}</option>
+          </SelectField>
+        </div>
+        {create.error && <ErrorState error={create.error} />}
+        <WindowFoot onCancel={onClose}>
+          <Button type="submit" variant="primary" busy={create.isPending}>
+            {t('Create key')}
+          </Button>
+        </WindowFoot>
+      </form>
+    </Modal>
+  );
+}
+
+function ApiKeys() {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const list = useApiKeys();
   const revoke = useMutation({
     mutationFn: async (prefix: string) => {
       await api.DELETE('/api/v1/me/api-keys/{prefix}', { params: { path: { prefix } } });
     },
     onSuccess: () => {
       toast(t('Key revoked.'), 'success');
-      void refresh();
+      void queryClient.invalidateQueries({ queryKey: keys.apiKeys });
     },
+    onError: (error) => toast(error.message, 'error'),
   });
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    create.mutate();
-  };
-  const copy = async (key: string) => {
-    await navigator.clipboard.writeText(key);
-    toast(t('Key copied.'), 'success');
-  };
-
   return (
-    <Card aria-label={t('API keys')} className="overflow-hidden">
-      <CardHeader
-        title={t('API keys')}
-        note={t('for CI and scripts, with your access or less')}
-        actions={
-          <Button size="sm" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-            {t('New key')}
-          </Button>
-        }
-      />
-      {adding && (
-        <div className="eb-pop border-t border-line">
-          <form onSubmit={submit} className="grid gap-4 px-[18px] py-4 sm:grid-cols-2 xl:grid-cols-[1fr_10rem_12rem_12rem_auto] xl:items-start">
-            <TextField label={t('Name')} required placeholder={t('github-actions')} value={name} onChange={(e) => setName(e.target.value)} />
-            <TextField label={t('Expires in days')} type="number" min={1} max={365} hint={t('1 to 365. Empty: no expiry.')} value={days} onChange={(e) => setDays(e.target.value)} />
-            <SelectField label={t('Project')} value={project} onChange={(e) => setProject(e.target.value)} hint={t('A CI key: one project only.')}>
-              <option value="">{t('Every project (like me)')}</option>
-              {choices.map((item) => (
-                <option key={item.slug} value={item.slug}>
-                  {item.name}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField label={t('Key role')} value={role} disabled={!project} onChange={(e) => setRole(e.target.value as ProjectRole | '')} hint={t('At most your own role.')}>
-              <option value="">{t('My role')}</option>
-              <option value="viewer">{t('viewer')}</option>
-              <option value="reviewer">{t('reviewer')}</option>
-              <option value="engineer">{t('engineer')}</option>
-              <option value="lead">{t('lead')}</option>
-            </SelectField>
-            <div className="xl:pt-[26px]">
-              <Button type="submit" variant="primary" busy={create.isPending}>
-                {t('Create key')}
-              </Button>
-            </div>
-          </form>
-          {create.error && (
-            <div className="px-5 pb-5">
-              <ErrorState error={create.error} />
-            </div>
-          )}
-        </div>
-      )}
-      {created && (
-        <div role="status" className="eb-pop border-t border-line bg-pass-bg/40 px-[18px] py-3.5 text-sm">
-          <p className="text-pass">{t('Copy the key now. The server keeps only its hash, so it does not show the key again.')}</p>
-          <div className="mt-2 flex items-center gap-2">
-            <Mono className="flex-1 break-all text-ink">{created.key}</Mono>
-            <Button size="sm" onClick={() => void copy(created.key)} aria-label={t('Copy the key')}>
-              <Copy aria-hidden className="size-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+    <section aria-label={t('API keys')}>
       {list.error ? (
         <ErrorState error={list.error} />
       ) : list.isPending ? (
@@ -179,64 +203,75 @@ function ApiKeys() {
           </tbody>
         </Table>
       )}
-    </Card>
+    </section>
   );
 }
 
-function CreateUser() {
+/** The admin names the person; the person sets the password with the link. */
+function NewPerson({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const queryClient = useQueryClient();
+  const makeLink = useMakePasswordLink();
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [password, setPassword] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
   const create = useMutation({
-    mutationFn: async () =>
-      (await api.POST('/api/v1/users', { body: { username, display_name: displayName, password, is_admin: isAdmin } })).data,
+    mutationFn: async () => {
+      await api.POST('/api/v1/users', { body: { username, display_name: displayName, is_admin: isAdmin, is_auditor: false } });
+    },
     onSuccess: () => {
-      toast(t('User {0} created. Add the user to a team on the Teams page.', username), 'success');
+      makeLink.mutate(username);
+      toast(t('{0} is here now.', username), 'success');
       void queryClient.invalidateQueries({ queryKey: keys.users });
-      setUsername('');
-      setDisplayName('');
-      setPassword('');
-      setIsAdmin(false);
     },
   });
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    create.mutate();
-  };
+  if (create.isSuccess)
+    return (
+      <Modal size="md" title={t('Send this link to {0}', displayName || username)} note={t('It works one time, for 24 hours. The person sets the password with it.')} onClose={onClose}>
+        <div className="flex flex-col gap-4">
+          {makeLink.error ? <ErrorState error={makeLink.error} /> : makeLink.data ? <CopyLink link={appUrl(`password#${makeLink.data.token}`)} /> : <Spinner />}
+          <p className="text-[13px] text-ink-muted">
+            {t('The person sees projects after a team takes them in.')}{' '}
+            <Link to="/teams" className="text-link hover:underline">
+              {t('Open Teams')}
+            </Link>
+          </p>
+          <WindowFoot left={<span />}>
+            <Button variant="primary" onClick={onClose}>
+              {t('Done')}
+            </Button>
+          </WindowFoot>
+        </div>
+      </Modal>
+    );
   return (
-    <Card>
-      <CardHeader title={t('New user')} />
-      <form onSubmit={submit} className="grid gap-4 px-[18px] pb-4 sm:grid-cols-3 sm:items-start">
-        <TextField label={t('Username')} required value={username} onChange={(e) => setUsername(e.target.value)} />
-        <TextField label={t('Display name')} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-        <TextField
-          label={t('Initial password')}
-          type="password"
-          required
-          minLength={12}
-          autoComplete="new-password"
-          hint={t('At least 12 characters.')}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <label className="flex items-center gap-2 text-sm text-ink-soft">
-          <input type="checkbox" checked={isAdmin} onChange={(e) => setIsAdmin(e.target.checked)} className="size-4 accent-primary-500" />
-          {t('Platform admin')}
+    <Modal size="md" title={t('New person')} onClose={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          create.mutate();
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField label={t('Username')} required value={username} onChange={(e) => setUsername(e.target.value)} />
+          <TextField label={t('Name')} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+        </div>
+        <label className={cn('flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3', isAdmin ? 'border-primary-500' : 'border-line-strong')}>
+          <input type="checkbox" aria-label={t('Platform admin')} checked={isAdmin} onChange={(e) => setIsAdmin(e.target.checked)} className="size-4 accent-primary-500" />
+          <span className="text-sm">
+            <b className="block font-semibold text-strong">{t('Platform admin')}</b>
+            <span className="text-[13px] text-ink-muted">{t('sees every project, the providers and the people')}</span>
+          </span>
         </label>
-        <div className="sm:col-span-2 sm:text-right">
+        <InfoBox Icon={KeyRound}>{t('You get a link. The person sets the password with it.')}</InfoBox>
+        {create.error && <ErrorState error={create.error} />}
+        <WindowFoot onCancel={onClose}>
           <Button type="submit" variant="primary" busy={create.isPending}>
-            {t('Create user')}
+            {t('Create and get the link')}
           </Button>
-        </div>
+        </WindowFoot>
       </form>
-      {create.error && (
-        <div className="px-4 pb-4">
-          <ErrorState error={create.error} />
-        </div>
-      )}
-    </Card>
+    </Modal>
   );
 }

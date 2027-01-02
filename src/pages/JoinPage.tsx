@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { api } from '../api/client';
 import { ApiError } from '../api/errors';
 import type { InvitePreview, Me } from '../api/types';
+import { useLinkToken } from '../auth/linkToken';
 import { ME_KEY } from '../auth/session';
 import { Button, Spinner, TextField } from '../components/ui';
 import { HOME_PATH } from '../layout/navigation';
@@ -15,7 +16,7 @@ import { LoginShowcase } from './LoginShowcase';
 
 /** Sign-up with a team invite link: the person picks a username and a password. */
 export function JoinPage() {
-  const { token = '' } = useParams();
+  const token = useLinkToken();
   const queryClient = useQueryClient();
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -23,15 +24,14 @@ export function JoinPage() {
   const [repeat, setRepeat] = useState('');
   const preview = useQuery({
     queryKey: ['invite', token],
-    queryFn: async (): Promise<InvitePreview | null> => (await api.GET('/api/v1/invites/{token}', { params: { path: { token } } })).data ?? null,
+    queryFn: async (): Promise<InvitePreview | null> => (await api.POST('/api/v1/invites/preview', { body: { token } })).data ?? null,
     retry: false,
   });
   const join = useMutation({
     mutationFn: async () =>
       (
-        await api.POST('/api/v1/invites/{token}/accept', {
-          params: { path: { token } },
-          body: { username, display_name: displayName, password },
+        await api.POST('/api/v1/invites/accept', {
+          body: { token, username, display_name: displayName, password },
         })
       ).data as Me,
     onSuccess: (me) => {

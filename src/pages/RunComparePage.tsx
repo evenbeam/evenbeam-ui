@@ -1,29 +1,40 @@
 import { Link, useSearchParams } from 'react-router';
 import { useRunComparison } from '../api/queries';
-import type { RunSummary } from '../api/types';
-import { Card, CardHeader, EmptyState, ErrorState, Mono, PageHeader, Spinner, Table, Td, Th } from '../components/ui';
-import { Page } from '../layout/AppShell';
-import { formatSeconds } from '../lib/format';
-import { CompareTable } from '../runs/CompareTable';
+import type { RunComparison, RunSummary } from '../api/types';
+import { DiffText } from '../components/DiffText';
+import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Card, CardHeader, EmptyState, ErrorState, PageHeader, Spinner, Table, Td, Th } from '../components/ui';
 import { t } from '../i18n';
+import { Page } from '../layout/AppShell';
+import { formatAgo } from '../lib/format';
+import { cn } from '../lib/utils';
+import { CompareTable } from '../runs/CompareTable';
+import { RunWords } from '../runs/RunWords';
 
-function label(run: RunSummary, side: string): string {
-  return `${side} · ${run.workflow_version ?? run.workflow_name}`;
-}
-
-function show(value: unknown): string {
-  return value === undefined || value === null ? '—' : typeof value === 'string' ? value : JSON.stringify(value);
-}
-
+/** Two runs side by side, in the order of the gate comparison: results, then what is different (canvas: Compare runs). */
 export function RunComparePage() {
   const [params] = useSearchParams();
   const a = params.get('a') ?? '';
   const b = params.get('b') ?? '';
   const comparison = useRunComparison(a, b);
-
+  const found = comparison.data;
   return (
     <Page>
-      <PageHeader title={t('Compare runs')} description={t('Settings that differ, then the results of the nodes with the same id. A run is A, the other is B.')} />
+      <PageHeader
+        crumb={
+          <>
+            <Link to="/runs" className="hover:text-ink">
+              {t('Runs')}
+            </Link>{' '}
+            / <span className="text-ink">{t('Compare')}</span>
+          </>
+        }
+        title={found ? RunWords.pair(found.a, found.b) : t('Compare runs')}
+        actions={
+          <Link to="/runs" className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.secondary)}>
+            {t('Choose others')}
+          </Link>
+        }
+      />
       {!a || !b ? (
         <Card>
           <EmptyState title={t('Choose two runs on the Runs page.')}>
@@ -34,73 +45,78 @@ export function RunComparePage() {
         </Card>
       ) : comparison.error ? (
         <ErrorState error={comparison.error} />
-      ) : comparison.isPending ? (
+      ) : !found ? (
         <Spinner />
       ) : (
-        <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2">
-            {([comparison.data.a, comparison.data.b] as RunSummary[]).map((run, index) => (
-              <Card key={run.id} className="p-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">{index === 0 ? 'A' : 'B'}</p>
-                <Link to={`/studio?run=${run.id}`} className="mt-1 block font-mono text-ink hover:text-link">
-                  {run.workflow_version ?? run.workflow_name}
-                </Link>
-                <p className="mt-1 text-xs text-ink-muted">
-                  {t('Run')} <Mono>{run.id.slice(0, 8)}</Mono> · {run.status}
-                  {comparison.data.duration_s[index] !== null && ` · ${formatSeconds(comparison.data.duration_s[index] as number)}`}
-                </p>
-              </Card>
-            ))}
-          </div>
-          <Card>
-            <CardHeader title={t('Settings that differ ({0})', comparison.data.settings.length)} />
-            {comparison.data.settings.length === 0 ? (
-              <EmptyState title={t('The nodes have the same settings.')} />
-            ) : (
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>{t('Node')}</Th>
-                    <Th>{t('Setting')}</Th>
-                    <Th>A</Th>
-                    <Th>B</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {comparison.data.settings.map((diff) => (
-                    <tr key={`${diff.node_id}/${diff.field}`}>
-                      <Td>
-                        <Mono>{diff.node_id}</Mono>
-                      </Td>
-                      <Td>{diff.field}</Td>
-                      <Td className="max-w-xs truncate font-mono text-xs" title={show(diff.a)}>
-                        {show(diff.a)}
-                      </Td>
-                      <Td className="max-w-xs truncate font-mono text-xs" title={show(diff.b)}>
-                        {show(diff.b)}
-                      </Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            )}
-            {(comparison.data.only_a.length > 0 || comparison.data.only_b.length > 0) && (
-              <p className="border-t border-line px-4 py-2 text-xs text-ink-muted">
-                {comparison.data.only_a.length > 0 && t('Only in A: {0}. ', comparison.data.only_a.join(', '))}
-                {comparison.data.only_b.length > 0 && t('Only in B: {0}.', comparison.data.only_b.join(', '))}
-              </p>
-            )}
-          </Card>
-          <Card>
-            <CardHeader title={t('Results')} />
-            {comparison.data.metrics.length === 0 ? (
-              <EmptyState title={t('The runs have no numbers to compare.')} />
-            ) : (
-              <CompareTable metrics={comparison.data.metrics} labelA={label(comparison.data.a, 'A')} labelB={label(comparison.data.b, 'B')} />
-            )}
-          </Card>
-        </div>
+        <>
+          <Results comparison={found} />
+          <Differences comparison={found} />
+        </>
       )}
     </Page>
+  );
+}
+
+function Results({ comparison }: { comparison: RunComparison }) {
+  const [a, b] = comparison.duration_s;
+  const time = { node_id: '', metric: 'run_time_s', a: a === null ? null : { value: a }, b: b === null ? null : { value: b } };
+  const metrics = [...comparison.metrics, ...(a === null && b === null ? [] : [time])];
+  const name = (run: RunSummary) => (
+    <Link to={`/studio?run=${run.id}`} className="hover:text-ink hover:underline">
+      {RunWords.version(run)}, {formatAgo(run.created_at)}
+    </Link>
+  );
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader title={t('Results')} />
+      {metrics.length === 0 ? <EmptyState title={t('The runs have no numbers to compare.')} /> : <CompareTable metrics={metrics} names={[name(comparison.a), name(comparison.b)]} />}
+    </Card>
+  );
+}
+
+function Differences({ comparison }: { comparison: RunComparison }) {
+  const { settings, only_a, only_b } = comparison;
+  const show = (value: unknown) => (value === undefined || value === null ? '–' : typeof value === 'string' ? value : JSON.stringify(value));
+  const count = settings.length + only_a.length + only_b.length;
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader title={t('What is different')} note={count === 1 ? t('1 setting') : t('{0} settings', count)} />
+      {count === 0 ? (
+        <EmptyState title={t('The nodes have the same settings.')} />
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>{t('Setting')}</Th>
+              <Th>{RunWords.version(comparison.a)}</Th>
+              <Th>{RunWords.version(comparison.b)}</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {settings.map((diff) => (
+              <tr key={`${diff.node_id}/${diff.field}`}>
+                <Td className="align-top">
+                  <span className="block text-ink">{diff.field}</span>
+                  <span className="text-xs text-ink-muted">{diff.node_id}</span>
+                </Td>
+                <Td className="w-2/5 align-top">
+                  <DiffText side="a" text={show(diff.a)} other={show(diff.b)} />
+                </Td>
+                <Td className="w-2/5 align-top">
+                  <DiffText side="b" text={show(diff.b)} other={show(diff.a)} />
+                </Td>
+              </tr>
+            ))}
+            {[...only_a.map((node) => [node, t('there'), '–']), ...only_b.map((node) => [node, '–', t('there')])].map(([node, first, second]) => (
+              <tr key={node}>
+                <Td className="text-ink">{node}</Td>
+                <Td>{first}</Td>
+                <Td>{second}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+    </Card>
   );
 }

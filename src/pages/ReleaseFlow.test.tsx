@@ -1,12 +1,12 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { latestPair } from '../agent/LastPair';
 import type { GateRun, Me, Version } from '../api/types';
 import { AppShell } from '../layout/AppShell';
 import { VersionSnippets } from '../release/VersionSnippets';
 import { FAILED_GATE, ME } from '../test/fixtures';
 import { FetchStub, renderRoutes } from '../test/render';
 import { AgentDetailPage } from './AgentDetailPage';
-import { latestPair } from './CompareVersionsCard';
 import { GateComparePage } from './GateComparePage';
 import { VersionFromRunPage } from './VersionFromRunPage';
 
@@ -26,6 +26,7 @@ const SPEC = {
 const VERSION = (number: number, stage: Version['stage'], extra: Partial<Version> = {}): Version => ({
   ref: `support/refund-bot@v${number}`,
   number,
+  label: '',
   content_hash: `${number}`.repeat(64),
   stage,
   spec: SPEC,
@@ -64,24 +65,41 @@ function stub(versions: Version[]): FetchStub {
     .on('GET', '/api/v1/models', 200, { models: ['llama3.2:3b'], reachable: true })
     .on('GET', '/api/v1/suites', 200, ['rag'])
     .on('GET', BASE, 200, AGENT)
+    .on('GET', `${BASE}/gate-settings`, 200, { suite: 'rag@1', settings: { suite: 'rag', dataset: 'help' }, suite_rates: {}, suite_p95_max_s: null, required_fields: [], dataset: 'help@1', dataset_rows: 40, min_rows: 30 })
     .on('GET', `${BASE}/versions`, 200, versions)
+    .on('GET', '/api/v1/gates', 200, [GATE(9, 'support/refund-bot@v2'), GATE(5, 'support/refund-bot@v1')])
     .on('GET', `${BASE}/versions/1/gates`, 200, [GATE(5, 'support/refund-bot@v1')])
     .on('GET', `${BASE}/versions/2/gates`, 200, [GATE(9, 'support/refund-bot@v2')]);
 }
 
 describe('release flow on the agent page', () => {
+  it('does not start a gate without questions of the agent', async () => {
+    stub([VERSION(1, 'dev')])
+      .on('GET', `${BASE}/gate-settings`, 200, { suite: 'rag@1', settings: { suite: 'rag' }, suite_rates: {}, suite_p95_max_s: null, required_fields: [], dataset: null, dataset_rows: null, min_rows: 30 })
+      .install();
+    renderRoutes(routes, `/agents/support/refund-bot?v=1&tab=gates`);
+
+    await userEvent.click((await screen.findAllByRole('button', { name: /Run gate/ }))[0]);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Run a gate' }));
+    expect(dialog.getByRole('button', { name: /Run gate/ })).toBeDisabled();
+    expect(dialog.getByRole('link', { name: /Add questions/ })).toBeInTheDocument();
+  });
+
   it('starts a gate against a chosen version', async () => {
     const fetch = stub([VERSION(2, 'candidate'), VERSION(1, 'production')]).on('POST', `${BASE}/versions/2/gates`, 202, GATE(11, 'support/refund-bot@v2'));
     fetch.install();
     renderRoutes(routes, `/agents/support/refund-bot?v=2`);
 
     await userEvent.click(await screen.findByRole('tab', { name: /Gates/ }));
-    await userEvent.selectOptions(await screen.findByLabelText('Baseline'), '1');
-    expect(screen.getByText('Compares with v1.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Run gate/ }));
+    await userEvent.click((await screen.findAllByRole('button', { name: /Run gate/ }))[0]);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Run a gate' }));
+    await userEvent.selectOptions(await dialog.findByLabelText('Compare with'), '1');
+    await waitFor(() => expect(dialog.getByRole('button', { name: /Run gate/ })).toBeEnabled());
+    await userEvent.click(dialog.getByRole('button', { name: /Run gate/ }));
+    await waitFor(() => expect(fetch.requests.some((request) => request.method === 'POST' && request.url.includes('/versions/2/gates'))).toBe(true));
 
-    const post = fetch.requests.find((request) => request.method === 'POST')!;
-    expect(await post.clone().json()).toMatchObject({ suite: 'rag', baseline: 1 });
+    const post = fetch.requests.find((request) => request.method === 'POST' && request.url.includes('/versions/2/gates'))!;
+    expect(await post.clone().json()).toMatchObject({ suite: 'rag', baseline: 'production' });
   });
 
   it('asks for a decision note and shows the last decision', async () => {
@@ -93,10 +111,10 @@ describe('release flow on the agent page', () => {
     renderRoutes(routes, `/agents/support/refund-bot?v=2`);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Promote to production' }));
-    const note = screen.getByLabelText('Decision note for production');
+    const note = screen.getByLabelText('Why now? (audit log)');
     expect(note).toBeRequired();
     await userEvent.type(note, 'incident fix');
-    await userEvent.click(screen.getByRole('button', { name: /Confirm/ }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Promote to production' }));
 
     const post = fetch.requests.find((request) => request.method === 'POST')!;
     expect(await post.clone().json()).toEqual({ stage: 'production', reason: 'incident fix' });
@@ -108,13 +126,17 @@ describe('release flow on the agent page', () => {
       decision: { stage: 'production', by: 'admin', at: '2026-12-09T11:00:00Z', reason: 'incident fix', override: true },
     });
     stub([version]).install();
-    renderRoutes(routes, `/agents/support/refund-bot?v=1`);
+    renderRoutes(routes, `/agents/support/refund-bot?v=1&tab=overview`);
 
+    await userEvent.click(await screen.findByRole('button', { name: 'More for v1' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'What is in it' }));
     expect((await screen.findAllByText('admin override')).length).toBeGreaterThan(0);
     expect(screen.getByText('incident fix')).toBeInTheDocument();
     expect(screen.getByText('chunk 200 / overlap 20 · top 2 · chroma-default')).toBeInTheDocument();
     expect(screen.getByText('judge-model')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: /Versions/ }));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Use it' }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Python' }));
     expect(screen.getByLabelText('Export text')).toHaveTextContent('model="llama3.2:3b"');
     await userEvent.click(screen.getByRole('tab', { name: 'curl' }));
     expect(screen.getByLabelText('Export text')).toHaveTextContent('chat/completions');
@@ -124,9 +146,11 @@ describe('release flow on the agent page', () => {
     stub([VERSION(2, 'candidate'), VERSION(1, 'production')]).install();
     const { router } = renderRoutes(routes, `/agents/support/refund-bot?v=2`);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Compare versions' }));
-    expect(await screen.findByText('Gate #5 and gate #9, suite rag@1.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Compare versions/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Compare others' }));
+    const compare = within(screen.getByRole('dialog')).getByRole('button', { name: 'Compare' });
+    await waitFor(() => expect(compare).toBeEnabled());
+    await userEvent.click(compare);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gates/compare'));
     const search = new URLSearchParams(router.state.location.search);
     expect([search.get('a'), search.get('b')]).toEqual(['5', '9']);
   });
@@ -150,7 +174,7 @@ describe('gate comparison', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('different suites');
     const row = screen.getByText('params.temperature').closest('tr')!;
     expect(within(row).getByText('0.3')).toBeInTheDocument();
-    expect(screen.getByText('changed')).toBeInTheDocument();
+    expect(within(row).getByText('0')).toBeInTheDocument();
   });
 });
 
@@ -170,7 +194,10 @@ describe('version from a run', () => {
     expect(await screen.findByText('The run has no prompt: write it in the form.')).toBeInTheDocument();
     expect(screen.getByText(/several values of rag.chunk_size \(200, 400\)/)).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Agent'), 'support/refund-bot');
+    await userEvent.click(await screen.findByRole('button', { name: /^Next/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Next/ }));
     expect(await screen.findByLabelText('Chunk size')).toHaveValue(200);
+    await userEvent.click(screen.getByRole('button', { name: /^Next/ }));
     await userEvent.click(screen.getByRole('button', { name: /Create version/ }));
 
     const post = fetch.requests.find((request) => request.method === 'POST')!;

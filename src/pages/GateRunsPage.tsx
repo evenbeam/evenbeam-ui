@@ -1,9 +1,10 @@
+import { ListChecks } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router';
-import { useAgents, useGatePage, useRecentGates } from '../api/queries';
-import { Card, Chips, EmptyState, ErrorState, PageHeader, Pager, SearchBox, Segmented, Spinner } from '../components/ui';
-import { AgentGateRow, GateLines } from '../gates/AgentGateRow';
+import { Link, Navigate, useSearchParams } from 'react-router';
+import { useGatePage, useRecentGates } from '../api/queries';
+import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Card, Chips, EmptyState, ErrorState, PageHeader, Pager, SearchBox, Segmented, Spinner } from '../components/ui';
 import { AgentGates, type GateGroup } from '../gates/AgentGates';
+import { GatesInTime, GatesOfAgents } from '../gates/GatesOfAgents';
 import { t } from '../i18n';
 import { Page } from '../layout/AppShell';
 import { cn } from '../lib/utils';
@@ -28,6 +29,10 @@ export function GateRunsPage() {
       <PageHeader
         title={t('Gates')}
         actions={
+          <>
+          <Link to="/suites" className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.secondary)}>
+            <ListChecks aria-hidden className="size-4" /> {t('Gate catalog')}
+          </Link>
           <Segmented
             label={t('Gate views')}
             value={time ? 'time' : 'agent'}
@@ -37,6 +42,7 @@ export function GateRunsPage() {
               { value: 'time', label: t('Timeline') },
             ]}
           />
+          </>
         }
       />
       {time ? <Timeline key={params.get('agent') ?? ''} agent={params.get('agent') ?? ''} trigger={params.get('tab') === 'ci' ? 'ci' : ''} /> : <ByAgent />}
@@ -54,49 +60,44 @@ function NoGates() {
 
 function ByAgent() {
   const gates = useRecentGates(RECENT);
-  const agents = useAgents();
   const allProjects = useSelectedProject() === null;
   const [group, setGroup] = useState<GateGroup | 'all'>('all');
-  const [open, setOpen] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
   const all = useMemo(() => AgentGates.group(gates.data ?? []), [gates.data]);
   if (gates.error) return <ErrorState error={gates.error} />;
   if (gates.isPending) return <Spinner />;
   if (all.length === 0) return <NoGates />;
-  const count = (wanted: GateGroup) => all.filter((agent) => agent.state === wanted).length;
-  const counters: [GateGroup | 'all', string, number, string][] = [
-    ['all', t('agents'), all.length, 'text-strong'],
-    ['look', t('to look at'), count('look'), 'text-link'],
-    ['running', t('running'), count('running'), 'text-strong'],
-    ['passed', t('passed'), count('passed'), 'text-pass'],
-  ];
-  const shown = all.filter((agent) => group === 'all' || agent.state === group);
-  const types = new Map((agents.data ?? []).map((agent) => [`${agent.project}/${agent.slug}`, agent.type]));
+  const found = all.filter((agent) => agent.key.toLowerCase().includes(search.trim().toLowerCase()));
+  const count = (wanted: GateGroup) => found.filter((agent) => agent.state === wanted).length;
+  const shown = found.filter((agent) => group === 'all' || agent.state === group);
+  const filter = (change: () => void) => {
+    change();
+    setOffset(0);
+  };
   return (
     <>
-      <section aria-label={t('State')} className="grid grid-cols-2 gap-3 rounded-2xl border border-line bg-surface px-5 py-[18px] lg:grid-cols-4">
-        {counters.map(([value, label, number, ink]) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={group === value}
-            onClick={() => {
-              setGroup(value);
-              setOffset(0);
-            }}
-            className={cn('flex cursor-pointer flex-col gap-1 rounded-[10px] border bg-canvas/50 px-3 py-2.5 text-left', group === value ? 'border-primary-500' : 'border-line hover:border-line-strong')}
-          >
-            <span className={cn('text-2xl leading-tight font-semibold', ink)}>{number}</span>
-            <span className="text-[13px] text-ink-muted">{label}</span>
-          </button>
-        ))}
-      </section>
-      {shown.length === 0 && <p className="text-sm text-ink-muted">{t('No agent matches the filter.')}</p>}
-      <ul aria-label={t('Agents')} className="flex flex-col gap-2.5">
-        {shown.slice(offset, offset + PAGE).map((agent) => (
-          <AgentGateRow key={agent.key} agent={agent} type={types.get(agent.key)} open={open === agent.key} showProject={allProjects} onToggle={() => setOpen(open === agent.key ? null : agent.key)} />
-        ))}
-      </ul>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Chips
+          label={t('State')}
+          value={group}
+          onChange={(value) => filter(() => setGroup(value))}
+          options={[
+            { value: 'all', label: t('All {0}', found.length) },
+            { value: 'look', label: t('To look at {0}', count('look')) },
+            { value: 'running', label: t('Running {0}', count('running')) },
+            { value: 'passed', label: t('Passed {0}', count('passed')) },
+          ]}
+        />
+        <SearchBox label={t('Find an agent')} value={search} onChange={(text) => filter(() => setSearch(text))} />
+      </div>
+      {shown.length === 0 ? (
+        <p className="text-sm text-ink-muted">{t('No agent matches the filter.')}</p>
+      ) : (
+        <Card className="overflow-hidden">
+          <GatesOfAgents agents={shown.slice(offset, offset + PAGE)} showProject={allProjects} />
+        </Card>
+      )}
       <Pager offset={offset} limit={PAGE} total={shown.length} onChange={setOffset} />
     </>
   );
@@ -107,6 +108,7 @@ function Timeline({ agent: first, trigger: start }: { agent: string; trigger: Tr
   const [trigger, setTrigger] = useState<Trigger>(start);
   const [agent, setAgent] = useState(first);
   const [offset, setOffset] = useState(0);
+  const allProjects = useSelectedProject() === null;
   const wanted = useDebounced(agent.trim(), 300);
   const gates = useGatePage({ trigger: trigger || null, verdict, agent: wanted, offset, limit: PAGE });
   if (gates.error) return <ErrorState error={gates.error} />;
@@ -132,8 +134,8 @@ function Timeline({ agent: first, trigger: start }: { agent: string; trigger: Tr
       {shown.length === 0 ? (
         <p className="text-sm text-ink-muted">{t('No gate run matches the filter.')}</p>
       ) : (
-        <Card className="px-5 py-2">
-          <GateLines gates={shown} name />
+        <Card className="overflow-hidden">
+          <GatesInTime gates={shown} showProject={allProjects} />
         </Card>
       )}
       <Pager offset={offset} limit={PAGE} total={total} onChange={setOffset} />

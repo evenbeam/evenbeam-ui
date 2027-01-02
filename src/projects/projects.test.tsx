@@ -1,8 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEffect } from 'react';
 import type { Me, Project } from '../api/types';
 import { AppShell } from '../layout/AppShell';
-import { AgentDatasetsCard } from '../pages/AgentDatasetsCard';
 import { ProjectsPage } from '../pages/ProjectsPage';
 import { TeamsPage } from '../pages/TeamsPage';
 import { ME, PROJECTS } from '../test/fixtures';
@@ -89,6 +89,46 @@ describe('project frame', () => {
     expect(router.state.location.pathname).toBe('/slow');
   });
 
+  it('the first page mounts once, so it keeps what the user typed', async () => {
+    window.localStorage.clear();
+    stub().install();
+    // The project list comes after the user is known.
+    const answer = globalThis.fetch;
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      const url = args[0] instanceof Request ? args[0].url : String(args[0]);
+      if (url.includes('/api/v1/projects')) await new Promise((resolve) => setTimeout(resolve, 100));
+      return answer(...args);
+    });
+    let mounts = 0;
+    const Form = () => {
+      useEffect(() => void (mounts += 1), []);
+      return <input aria-label="Username" />;
+    };
+    renderRoutes([{ ...routes[0], children: [{ path: '/form', element: <Form /> }] }], '/form');
+
+    expect(await screen.findByRole('button', { name: 'Project: lead (personal)' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Username')).toBeInTheDocument();
+    expect(mounts).toBe(1);
+  });
+
+  it('a user without a project sees a page that reads the projects itself', async () => {
+    stub().on('GET', '/api/v1/projects', 200, []).install();
+    renderRoutes(routes, '/projects');
+    // The page can draw its heading again while it loads: look at it after that.
+    await screen.findByRole('heading', { name: 'Projects' });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(screen.getByRole('heading', { name: 'Projects' })).toBeInTheDocument();
+  });
+
+  it('a last choice that does not exist any more gives the personal project', async () => {
+    window.localStorage.setItem('evenbeam.project.lead', 'gone');
+    stub().install();
+    const { router } = renderRoutes(routes, '/projects');
+    expect(await screen.findByRole('button', { name: 'Project: lead (personal)' })).toBeInTheDocument();
+    await vi.waitFor(() => expect(router.state.location.search).toBe('?project=lead-personal'));
+    expect(window.localStorage.getItem('evenbeam.project.lead')).toBe('lead-personal');
+  });
+
   it('a link with a project opens that project', async () => {
     stub().install();
     renderRoutes(routes, '/projects?project=support');
@@ -100,17 +140,19 @@ describe('projects page', () => {
   it('lists projects with counts and creates a team project', async () => {
     const fetch = stub().on('POST', '/api/v1/projects', 201, { ...PROJECTS[0], slug: 'docs-rag', name: 'Docs RAG' });
     fetch.install();
-    renderRoutes(routes, '/projects?new=1');
+    const { router } = renderRoutes(routes, '/projects?new=1');
 
-    expect(await screen.findByText(/lead \(personal\) ·/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText(/Slug/), 'docs-rag');
-    await userEvent.type(screen.getByLabelText('Name'), 'Docs RAG');
-    await userEvent.selectOptions(screen.getByLabelText('Owner'), 'support');
-    await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await userEvent.type(await screen.findByLabelText('Name'), 'Docs RAG');
+    // The address follows the name.
+    expect(screen.getByLabelText('Address')).toHaveValue('docs-rag');
+    await userEvent.selectOptions(screen.getByLabelText('Team'), 'support');
+    await userEvent.click(screen.getByRole('button', { name: 'Create the project' }));
 
     expect(await screen.findByText('Project Docs RAG created.')).toBeInTheDocument();
     const post = fetch.requests.find((request) => request.method === 'POST')!;
     expect(await post.clone().json()).toMatchObject({ slug: 'docs-rag', name: 'Docs RAG', team: 'support' });
+    await vi.waitFor(() => expect(router.state.location.search).toBe('?project=docs-rag'));
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Create the project' })).not.toBeInTheDocument());
   });
 });
 
@@ -124,41 +166,9 @@ describe('teams page', () => {
       .install();
     renderRoutes(routes, '/teams');
 
-    const ops = await screen.findByRole('button', { name: /^Ops.*NO LEAD$/ });
+    const list = await screen.findByRole('combobox', { name: 'Team' });
     expect(screen.queryByText(/Nobody of the team can approve/)).not.toBeInTheDocument();
-    await userEvent.click(ops);
+    await userEvent.selectOptions(list, screen.getByRole('option', { name: 'Ops, no lead' }));
     expect(screen.getByText(/Nobody of the team can approve/)).toBeInTheDocument();
-  });
-});
-
-describe('agent datasets card', () => {
-  const AGENT = { project: 'support', team: 'support', slug: 'refund-bot', type: 'chat' as const, description: '', owner: null, on_call: '', production: 1, latest: 2 };
-  const SHA = 'c3'.repeat(32);
-
-  it('shows each dataset version with its gates and makes a new golden set', async () => {
-    const view = {
-      agent: 'refund-bot',
-      project: 'support',
-      suite: 'chat',
-      versions: [
-        { sha256: SHA, source: 'uploaded', label: 'golden@2', asset_id: 4, number: 2, rows: 40, current: true, gates: 3, last_gate_id: 9, last_verdict: 'PASS', last_at: '2026-12-15T10:00:00Z' },
-        { sha256: 'd4'.repeat(32), source: 'suite', label: 'chat.jsonl', current: false, gates: 1, last_gate_id: 2, last_verdict: 'FAIL', last_at: '2026-12-10T10:00:00Z' },
-      ],
-    };
-    const fetch = stub()
-      .on('GET', '/api/v1/agents/refund-bot/datasets', 200, view)
-      .on('POST', '/api/v1/agents/refund-bot/datasets', 201, view);
-    fetch.install();
-    renderRoutes([{ path: '/agent', element: <AgentDatasetsCard agent={AGENT} /> }], '/agent');
-
-    expect(await screen.findByRole('link', { name: 'golden@2' })).toHaveAttribute('href', '/datasets?tab=dataset&id=4&v=2');
-    expect(screen.getByText(/current: the next gate reads it/)).toBeInTheDocument();
-    expect(screen.getByText('chat.jsonl')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Create and use' }));
-
-    expect(await screen.findByText(/refund-bot-golden@1 created/)).toBeInTheDocument();
-    const post = fetch.requests.find((request) => request.method === 'POST')!;
-    expect(new URL(post.url).searchParams.get('project')).toBe('support');
-    expect(await post.clone().json()).toMatchObject({ name: 'refund-bot-golden' });
   });
 });

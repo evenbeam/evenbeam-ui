@@ -2,11 +2,11 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * The top bar. A page link is either in the bar or in the menu of its
- * group (Gates, Data, Build, Labs, Operate); How to use is in the ? menu.
+ * group (Data, Build, Operate); How to use is in the help of the account panel.
  */
 export class MainNav {
-  /** The labs open from the Lab status page (Operate menu). */
-  static readonly LABS = ['RAG', 'Prompt', 'Schema', 'Memory', 'Review'];
+  /** The labs open from the page Labs of the Build menu. */
+  static readonly LABS = ['Documents lab', 'Prompts lab', 'Schema lab', 'Memory lab', 'Code review lab'];
 
   constructor(private readonly page: Page) {}
 
@@ -17,10 +17,15 @@ export class MainNav {
   /** The link of a page, made visible: opens its group menu when necessary. */
   async link(name: string): Promise<Locator> {
     if (MainNav.LABS.includes(name)) {
-      await (await this.link('Lab status')).click();
-      return this.page.getByRole('link', { name: `Open the ${name} lab` });
+      await this.labsPage();
+      return this.page.getByRole('link', { name: `Open the ${name}` });
+    }
+    if (name === 'Suites') {
+      await (await this.link('Gates')).click();
+      return this.page.getByRole('link', { name: 'Gate catalog' });
     }
     if (name === 'How to use') {
+      await this.page.getByRole('button', { name: /^Account/ }).click();
       await this.page.getByRole('button', { name: 'Help', exact: true }).click();
       return this.page.getByRole('dialog', { name: 'Help' }).getByRole('link', { name: 'Documentation' });
     }
@@ -38,9 +43,9 @@ export class MainNav {
     return direct;
   }
 
-  /** The Lab status page: each lab that answers has an "Open the <name> lab" link. */
+  /** The state of the labs in Operate: each lab that answers has an "Open the <name> lab" link. */
   async labsPage(): Promise<Page> {
-    await (await this.link('Lab status')).click();
+    await this.page.goto('/operate/labs');
     await expect(this.page.getByRole('heading', { level: 1, name: 'Labs' })).toBeVisible();
     return this.page;
   }

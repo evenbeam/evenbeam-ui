@@ -26,7 +26,7 @@ const ME = {
 };
 
 const routes = [
-  { path: '/join/:token', element: <JoinPage /> },
+  { path: '/join', element: <JoinPage /> },
   { path: '/fleet', element: <p>fleet page</p> },
   { path: '/login', element: <p>login page</p> },
 ];
@@ -34,10 +34,10 @@ const routes = [
 describe('sign-up with an invite link', () => {
   it('shows the team and roles, then signs the new user in', async () => {
     new FetchStub()
-      .on('GET', '/api/v1/invites/abc.def', 200, PREVIEW)
-      .on('POST', '/api/v1/invites/abc.def/accept', 201, ME)
+      .on('POST', '/api/v1/invites/preview', 200, PREVIEW)
+      .on('POST', '/api/v1/invites/accept', 201, ME)
       .install();
-    const { router } = renderRoutes(routes, '/join/abc.def');
+    const { router } = renderRoutes(routes, '/join#abc.def');
 
     expect(await screen.findByRole('heading', { name: 'Join Support' })).toBeInTheDocument();
     expect(screen.getByText(/as reviewer in project Triage/)).toBeInTheDocument();
@@ -51,8 +51,8 @@ describe('sign-up with an invite link', () => {
   });
 
   it('blocks the form when the passwords differ', async () => {
-    new FetchStub().on('GET', '/api/v1/invites/abc.def', 200, PREVIEW).install();
-    renderRoutes(routes, '/join/abc.def');
+    new FetchStub().on('POST', '/api/v1/invites/preview', 200, PREVIEW).install();
+    renderRoutes(routes, '/join#abc.def');
 
     await userEvent.type(await screen.findByLabelText('Password'), 'a-long-password-1');
     await userEvent.type(screen.getByLabelText('Password again'), 'another-password');
@@ -61,8 +61,8 @@ describe('sign-up with an invite link', () => {
   });
 
   it('explains a link that does not work', async () => {
-    new FetchStub().on('GET', '/api/v1/invites/old.link', 404, { error: { code: 'not_found', message: 'gone' } }).install();
-    renderRoutes(routes, '/join/old.link');
+    new FetchStub().on('POST', '/api/v1/invites/preview', 404, { error: { code: 'not_found', message: 'gone' } }).install();
+    renderRoutes(routes, '/join#old.link');
 
     expect(await screen.findByRole('heading', { name: 'This link does not work' })).toBeInTheDocument();
   });

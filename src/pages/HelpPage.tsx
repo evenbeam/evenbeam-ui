@@ -1,9 +1,14 @@
-import { ChevronRight, Folder } from 'lucide-react';
+import { ChevronRight, Download, Folder } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useParams } from 'react-router';
-import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Card, GLOSSARY, Mono, PageHeader, SearchBox, type TermKey } from '../components/ui';
+import { Button, BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Card, GLOSSARY, Mono, PageHeader, SearchBox, type TermKey } from '../components/ui';
 import { OrderDemo } from '../gates/OrderDemo';
-import { BandDemo, DoorDemo, NodesDemo } from '../help/Demos';
+import { BandDemo, DoorDemo, NodesDemo, WhatDemo } from '../help/Demos';
+import { ExampleFiles } from '../help/ExampleFiles';
+import { HelpCode, HelpSteps } from '../help/HelpSteps';
+import { Marked } from '../help/Marked';
+import { SceneView } from '../help/SceneView';
+import { STEP_SCENES, TOPIC_SCENES } from '../help/scenes';
 import { HELP, TOPICS, type HelpDemo, type HelpTopic } from '../help/pages';
 import { useInstalledLabs } from '../labs/installed';
 import { Page } from '../layout/AppShell';
@@ -12,7 +17,7 @@ import { RoleTable } from '../teams/TeamRules';
 import { t } from '../i18n';
 
 /** These folders are open at the start; the folder of the topic always is. */
-const OPEN_AT_START = 2;
+const OPEN_AT_START = 3;
 
 /** The documentation: folders at the side, one topic with its example (canvas: Help). */
 export function HelpPage() {
@@ -25,16 +30,34 @@ export function HelpPage() {
     <Page>
       <div className="grid gap-[22px] lg:grid-cols-[256px_1fr]">
         <Folders topic={topic} />
-        <article key={topic.id} className="flex max-w-[610px] min-w-0 flex-col gap-5">
+        <article key={topic.id} className="flex max-w-[960px] min-w-0 flex-col gap-5">
           <PageHeader crumb={`${t('Help')} / ${folder?.title}`} title={topic.title} />
-          <p className="text-[15px] leading-[1.65] text-ink">{topic.lead}</p>
+          <p className="text-[15px] leading-[1.65] text-ink">
+            <Marked>{topic.lead}</Marked>
+          </p>
           {topic.demo && <Example demo={topic.demo} />}
+          {TOPIC_SCENES[topic.id] && <SceneView large pieces={TOPIC_SCENES[topic.id]} />}
+          {topic.files && (
+            <div className="flex flex-wrap gap-2.5">
+              {topic.files.map((file) => (
+                <Button key={file} onClick={() => ExampleFiles.save(file)}>
+                  <Download aria-hidden className="size-4" /> {ExampleFiles.nameOf(file)}
+                </Button>
+              ))}
+            </div>
+          )}
+          {topic.steps && <HelpSteps steps={topic.steps} scenes={STEP_SCENES[topic.id]} />}
           {topic.sections.map(([title, text]) => (
             <section key={title} className="flex flex-col gap-1">
-              <h2 className="text-base font-semibold text-strong">{title}</h2>
-              <p className="text-[15px] leading-[1.65] text-ink-soft">{text}</p>
+              <h2 className="text-base font-semibold text-strong">
+                <Marked>{title}</Marked>
+              </h2>
+              <p className="text-[15px] leading-[1.65] text-ink-soft">
+                <Marked>{text}</Marked>
+              </p>
             </section>
           ))}
+          {topic.code && <HelpCode>{topic.code}</HelpCode>}
           <div className="flex flex-wrap items-center gap-2.5">
             {next && (
               <Link to={`/help/${next.id}`} className={cn(BUTTON_BASE, BUTTON_SIZES.md, BUTTON_VARIANTS.secondary, 'text-link')}>
@@ -53,13 +76,21 @@ export function HelpPage() {
   );
 }
 
+/** The text that the search reads; the topic with the words has them all. */
+function textOf(topic: HelpTopic): string {
+  const words = topic.demo === 'words' ? Object.entries(GLOSSARY).flat() : [];
+  const steps = topic.steps?.flatMap((step) => [step.text, step.see ?? '', step.code ?? '']) ?? [];
+  const text = [topic.title, topic.lead, ...topic.sections.flat(), ...steps, ...words].join(' ');
+  return text.replace(/\[\[(.+?)\]\]/g, (_, name: string) => t(name)).toLowerCase();
+}
+
 function Folders({ topic }: { topic: HelpTopic }) {
   const [search, setSearch] = useState('');
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const wanted = search.trim().toLowerCase();
-  const found = HELP.map((folder) => ({ ...folder, topics: folder.topics.filter((item) => `${item.title} ${item.lead} ${item.sections.flat().join(' ')}`.toLowerCase().includes(wanted)) }));
+  const found = HELP.map((folder) => ({ ...folder, topics: folder.topics.filter((item) => textOf(item).includes(wanted)) }));
   return (
-    <nav aria-label={t('Documentation')} className="flex h-fit flex-col gap-1 lg:sticky lg:top-20">
+    <nav aria-label={t('Documentation')} className="flex h-fit flex-col gap-1 max-lg:order-last lg:sticky lg:top-20">
       <SearchBox label={t('Search')} value={search} onChange={setSearch} />
       <span className="h-1.5" />
       {found.map((folder, index) => {
@@ -93,6 +124,8 @@ function Folders({ topic }: { topic: HelpTopic }) {
 
 function Example({ demo }: { demo: HelpDemo }) {
   switch (demo) {
+    case 'what':
+      return <WhatDemo />;
     case 'band':
       return <BandDemo />;
     case 'door':
@@ -142,7 +175,7 @@ function Words() {
         {TERMS.map(([key, label]) => (
           <div key={key} className="px-5 py-3">
             <dt className="text-sm font-medium text-ink">{label}</dt>
-            <dd className="text-xs leading-relaxed text-ink-muted">{GLOSSARY[key]}</dd>
+            <dd className="text-xs leading-relaxed text-ink-muted">{t(GLOSSARY[key])}</dd>
           </div>
         ))}
       </dl>
@@ -208,9 +241,6 @@ function Ci() {
       <pre className="overflow-x-auto rounded-lg bg-well p-3 font-mono text-xs text-ink">evenbeam gate support/refund-bot --spec agent.yaml --suite chat</pre>
       <p>
         {t('The API has Swagger at')} <Mono>/docs</Mono>. {t('Press Authorize and paste the key.')}
-      </p>
-      <p>
-        <Mono>make demo</Mono> {t('in evenbeam-platform adds sample data: the team support and the agent refund-bot with two versions.')}
       </p>
     </Card>
   );

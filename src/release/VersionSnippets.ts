@@ -1,4 +1,5 @@
 import type { Version } from '../api/types';
+import { FlowDraft } from '../flow/FlowDraft';
 
 /**
  * Text forms of an approved version: the spec as YAML and JSON, and calls to
@@ -23,8 +24,37 @@ export class VersionSnippets {
     return `${lines.join('\n')}\n`;
   }
 
+  get steps(): number {
+    return FlowDraft.ofSpec(this.version.spec).steps.length;
+  }
+
+  /** With more steps only the live address runs all of them. */
+  private get live(): { url: string; fields: Record<string, string> } | null {
+    if (this.steps < 2) return null;
+    const [project, rest] = this.version.ref.split('/');
+    const fields = Object.fromEntries(FlowDraft.ofSpec(this.version.spec).inputs().map((name) => [name, '…']));
+    return { url: `${window.location.origin}/api/v1/live/${project}/${rest.split('@')[0]}`, fields };
+  }
+
   python(): string {
     const { spec } = this.version;
+    if (this.live) {
+      const { url, fields } = this.live;
+      return [
+        '# The live version of the agent answers.',
+        'import requests',
+        '',
+        'response = requests.post(',
+        `    ${JSON.stringify(url)},`,
+        '    headers={"Authorization": "Bearer <project API key>"},',
+        `    json=${JSON.stringify(fields)},`,
+        '    timeout=120,',
+        ')',
+        'response.raise_for_status()',
+        'print(response.json()["answer"])',
+        '',
+      ].join('\n');
+    }
     const messages = [
       ...(spec.prompt.system ? [`        {"role": "system", "content": ${JSON.stringify(spec.prompt.system)}},`] : []),
       `        {"role": "user", "content": TEMPLATE.format(**fields)},`,
@@ -52,6 +82,16 @@ export class VersionSnippets {
 
   curl(): string {
     const { spec } = this.version;
+    if (this.live) {
+      return [
+        '# The live version of the agent answers.',
+        `curl -X POST '${this.live.url}' \\`,
+        '  -H "Authorization: Bearer $EVENBEAM_KEY" \\',
+        "  -H 'Content-Type: application/json' \\",
+        `  -d '${JSON.stringify(this.live.fields)}'`,
+        '',
+      ].join('\n');
+    }
     const body = {
       model: spec.model,
       ...(spec.params ?? {}),

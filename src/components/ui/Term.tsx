@@ -15,24 +15,24 @@ export const GLOSSARY = {
   determinism:
     'Determinism: the share of items that give the same answer on every rerun at temperature 0. Low determinism makes results hard to reproduce.',
   noninferiority:
-    'Non-inferiority: the candidate may be at most a margin (e.g. 5 points) worse than the baseline on the same items. The gate takes the one-sided 95% lower bound of the difference; it must be above minus the margin. A wide interval gives NOT_ENOUGH_DATA with the number of items that would decide.',
+    'Non-inferiority: the candidate may be at most a margin (e.g. 5 points) worse than the baseline on the same items. The gate takes the one-sided 95% lower bound of the difference. It must be above minus the margin. A wide interval gives NOT_ENOUGH_DATA with the number of items that would decide.',
   mcnemar:
     'McNemar test: compares two versions on the same items. It counts only the items where one is right and the other is wrong. The gate shows its p-value for information only.',
   holm: 'Holm correction: when a leaderboard makes several comparisons, it raises the bar for each one, so the chance of one false alarm stays at 5%. The gate does not need it: every metric must pass.',
   verdict:
-    'Verdict: PASS when every check passes. FAIL when one check fails. NOT_ENOUGH_DATA when n is too small to decide; this is not a pass.',
+    'Verdict: PASS when every check passes. FAIL when one check fails. NOT_ENOUGH_DATA when n is too small to decide. This is not a pass.',
   n: 'n: the number of items behind a figure. A figure with a small n has a wide interval.',
   faithfulness: 'Faithfulness: a judge model scores whether the answer uses only the given context (1 = fully supported).',
   judge: 'Judge: the model that scores the answers. Its calls, time and tokens are a cost of the evaluation, shown apart from the model under test.',
-  digest: 'Digest: the hash of the model weights that Ollama serves under a name. `ollama pull` can change it; a gate with a new digest does not reuse an earlier result.',
+  digest: 'Digest: the hash of the model weights that Ollama serves under a name. `ollama pull` can change it. A gate with a new digest does not reuse an earlier result.',
   hallucination:
-    'Hallucination rate: the share of answers that a judge model marks as not supported by the context. Experimental: a 3B judge is biased; treat it as a rough signal, not as a gate check.',
+    'Hallucination rate: the share of answers that a judge model marks as not supported by the context. Experimental: a 3B judge is biased. Treat it as a rough signal, not as a gate check.',
   ttft: 'TTFT: time to the first token of a streamed answer.',
   pareto: 'Pareto: no other configuration is both better in quality and faster at p95.',
   gatesPassed:
     'Gates passed: the gates of the last 7 days with a verdict, and how many of them gave PASS. A running gate is not counted until it ends.',
   egress:
-    'Egress: where the gateway may send model calls. local-only keeps every prompt on this machine; an allowlist lets the named providers through.',
+    'Egress: where the gateway may send model calls. local-only keeps every prompt on this machine. An allowlist lets the named providers through.',
   candidate: 'Candidate: a version that waits for promotion. Only a version with a PASS gate can go to production.',
   overhead: 'Gateway overhead: the time the gateway itself adds to a call (keys, limits, logging), apart from the model.',
 } as const;
@@ -121,7 +121,7 @@ export function Term({ name, children }: { name: TermKey; children: ReactNode })
   return (
     <span className="inline-flex items-center gap-1">
       {children}
-      <HelpTip label={t('What is {0}?', String(children))} text={GLOSSARY[name]} />
+      <HelpTip label={t('What is {0}?', String(children))} text={t(GLOSSARY[name])} />
     </span>
   );
 }

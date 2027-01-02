@@ -147,28 +147,32 @@ class Api {
   }
 }
 
-/** The import panel of the Datasets page: upload, map, review, accept. */
+/** The form with steps: upload, match the fields, review, add. */
 class ImportSteps {
   constructor(private readonly page: Page) {}
 
   async upload(format: string, filename: string, text: string, records: number): Promise<void> {
-    await this.page.goto('/datasets?tab=imports');
-    await expect(this.page.getByRole('heading', { level: 1, name: 'Datasets' })).toBeVisible();
-    await this.page.getByLabel('Format').selectOption({ label: format });
-    await this.page.getByLabel('Trace file').setInputFiles({ name: filename, mimeType: 'application/json', buffer: Buffer.from(text) });
-    await this.page.getByRole('button', { name: 'Upload' }).click();
-    await expect(this.page.getByText(`${records} records read`)).toBeVisible();
+    await this.page.goto('/imports/new');
+    await this.page.getByRole('radio', { name: format, exact: true }).check();
+    await this.page.getByLabel('File', { exact: true }).setInputFiles({ name: filename, mimeType: 'application/json', buffer: Buffer.from(text) });
+    await this.page.getByRole('button', { name: /^Next/ }).click();
+    await expect(this.page.getByText(`${records} records read`).first()).toBeVisible();
   }
 
   /** Fields of the chat suite: question and label. */
   async map(question: string, label: string, toast: string | RegExp): Promise<void> {
-    await this.page.getByLabel('Fields of').selectOption('suite:chat');
-    const paths = this.page.getByLabel('From the trace');
+    await this.page.getByLabel(/^Take the field names/).selectOption('suite:chat');
+    const paths = this.page.getByLabel('comes from');
     await expect(paths).toHaveCount(2);
     await expect(this.page.getByLabel('Dataset field').nth(0)).toHaveValue('question');
     await paths.nth(0).selectOption(question);
     await paths.nth(1).selectOption(label);
-    await this.page.getByRole('button', { name: /Make candidates|Map again/ }).click();
+    await this.page.getByRole('button', { name: /^Next/ }).click();
+    await expect(this.page.getByText(toast)).toBeVisible();
+  }
+
+  async add(rows: number, toast: string): Promise<void> {
+    await this.page.getByRole('button', { name: `Add ${rows} rows` }).click();
     await expect(this.page.getByText(toast)).toBeVisible();
   }
 }
@@ -199,16 +203,16 @@ test.describe('stage 2 acceptance', () => {
       expect(projects.map((project) => project.kind)).toEqual(['personal']);
       personal = projects[0].slug;
       await expect(page).toHaveURL(new RegExp(`project=${personal}`));
-      await expect(page.getByRole('button', { name: 'Project: Elif (personal)' })).toBeVisible();
+      await expect(page.getByRole('button', { name: `Project: ${ELIF} (personal)` })).toBeVisible();
     });
 
     await test.step('N1. a second project from the Projects page', async () => {
       await session.open('Projects', 'Projects');
       await page.getByRole('button', { name: 'New project' }).click();
-      await page.getByLabel('Slug').fill(DOCS);
       await page.getByLabel('Name', { exact: true }).fill('Docs RAG');
-      await page.getByLabel('Description').fill('The documentation assistant.');
-      await page.getByRole('button', { name: 'Create' }).click();
+      await page.getByLabel('Address').fill(DOCS);
+      await page.getByLabel(/^What is it for/).fill('The documentation assistant.');
+      await page.getByRole('button', { name: 'Create the project' }).click();
       await expect(page.getByText('Project Docs RAG created.')).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`project=${DOCS}`));
       await expect(page.getByRole('button', { name: 'Project: Docs RAG' })).toBeVisible();
@@ -216,10 +220,7 @@ test.describe('stage 2 acceptance', () => {
 
     await test.step('N1. records in each project: the form saves to the selected one', async () => {
       await session.open('Agents', 'Agents');
-      await expect(page.getByLabel('Project', { exact: true })).toHaveValue(DOCS);
-      await page.getByLabel('Agent slug').fill(BOT_B);
-      await page.getByRole('button', { name: 'Register' }).click();
-      await expect(page).toHaveURL(new RegExp(`/agents/${DOCS}/${BOT_B}`));
+      await session.registerAgent(BOT_B, DOCS);
 
       await api.post(`/api/v1/agents?project=${personal}`, { slug: BOT_A, type: 'chat' });
       // A version of each agent: the Fleet lists versions.
@@ -229,10 +230,9 @@ test.describe('stage 2 acceptance', () => {
           prompt: { name: PROMPT, system: 'Answer yes or no.', template: '{question}' },
         });
       }
-      // N2: the same dataset and prompt names in both projects.
+      // N2: the same dataset names in both projects. The versions put the same prompt in both.
       for (const project of [personal, DOCS]) {
         await api.upload(project, GOLDEN, QUESTIONS(project));
-        await api.post(`/api/v1/prompts?project=${project}`, { name: PROMPT, system: 'Answer yes or no.', template: '{question}' });
       }
       await api.upload(personal, ONLY_A, QUESTIONS('only'));
       const sha = (await api.get(`/api/v1/assets?project=${personal}&kind=dataset`)).find((asset: { name: string }) => asset.name === ONLY_A).latest
@@ -264,13 +264,13 @@ test.describe('stage 2 acceptance', () => {
         if (page_[other] && page_[other] !== GOLDEN) await expect(page.getByText(page_[other])).toHaveCount(0);
       }
       await session.open('Prompts', 'Prompts');
-      // One saved prompt of this name; "In agent versions" below lists it again.
-      const saved = page.getByRole('table', { name: 'Saved prompts' });
-      await expect(saved.getByText(PROMPT, { exact: true })).toHaveCount(1);
+      const saved = page.locator('main').getByRole('table');
+      await expect(saved.getByRole('link', { name: new RegExp(`^${PROMPT}( |$)`) })).toHaveCount(1);
       await (await new MainNav(page).link('Workflow Studio')).click();
+      await page.getByRole('link', { name: 'Test workflow' }).click();
       await page.getByRole('button', { name: 'Open', exact: true }).click();
-      const dialog = page.getByRole('dialog', { name: 'Saved workflows' });
-      await expect(dialog.getByText(FLOW_A)).toHaveCount(project === personal ? 1 : 0);
+      const dialog = page.getByRole('dialog', { name: 'Open' });
+      await expect(dialog.getByText(FLOW_A, { exact: true })).toHaveCount(project === personal ? 1 : 0);
       await page.keyboard.press('Escape');
     };
 
@@ -312,11 +312,10 @@ test.describe('stage 2 acceptance', () => {
 
     await test.step("N2. a gate of one project cannot read the other's dataset", async () => {
       await page.goto(`/agents/${DOCS}/${BOT_B}?tab=settings`);
-      // The gate settings show as text until Edit opens the form.
-      await page.locator('div').filter({ has: page.getByRole('heading', { name: 'Gate settings' }) }).getByRole('button', { name: 'Edit', exact: true }).last().click();
-      const choices = page.getByLabel('Dataset', { exact: true }).locator('option');
-      await expect(choices.filter({ hasText: GOLDEN })).toHaveCount(1);
-      await expect(choices.filter({ hasText: ONLY_A })).toHaveCount(0);
+      await session.changeSetting('Dataset');
+      const choices = page.getByRole('radiogroup', { name: 'Dataset' });
+      await expect(choices.getByText(GOLDEN, { exact: true })).toHaveCount(1);
+      await expect(choices.getByText(ONLY_A)).toHaveCount(0);
 
       const foreign = (await api.get(`/api/v1/assets?project=${personal}&kind=dataset`)).find((asset: { name: string }) => asset.name === GOLDEN);
       const response = await api.send('PUT', `/api/v1/agents/${BOT_B}/gate-settings?project=${DOCS}`, {
@@ -329,56 +328,52 @@ test.describe('stage 2 acceptance', () => {
     });
   });
 
-  test('N3: the datasets of an agent, the sha256 of each gate, a new golden set', async ({ page }) => {
+  test('N3: the datasets of an agent, the sha256 of each gate, other questions', async ({ page }) => {
     const session = new DemoSession(page);
     const api = new Api(page.request, page);
     await session.signIn(ELIF, ELIF_PASSWORD);
 
-    await test.step('before a gate: the suite file is current', async () => {
+    await test.step('without questions no gate can start', async () => {
       await page.goto(`/agents/${DOCS}/${BOT_B}?tab=datasets`);
-      await expect(page.getByText('the suite file · current: the next gate reads it')).toBeVisible();
-      await expect(page.getByText('no gate yet').first()).toBeVisible();
+      await expect(page.getByText(/this agent has no questions/)).toBeVisible();
       await GateRows.apply([ELIF, ELIF_PASSWORD], DOCS, BOT_B, 'chat');
     });
 
     let gateId = 0;
     await test.step('a gate of v1', async () => {
       await session.openVersion(DOCS, BOT_B, 1, 'gates');
-      await page.getByLabel('Suite', { exact: true }).selectOption('chat');
-      await page.getByRole('button', { name: 'Run gate' }).click();
+      await session.runGate(GateRows.suite('chat'));
       await expect(page).toHaveURL(/\/gates\/\d+/);
       gateId = Number(new URL(page.url()).pathname.split('/').pop());
-      await expect(page.getByText(/checks passed|checks did not pass|stopped with an error|NOT ENOUGH DATA/).first()).toBeVisible({ timeout: GATE_TIMEOUT_MS });
+      await session.verdict(GATE_TIMEOUT_MS);
     });
 
-    await test.step('the card names the sha256 that the gate read', async () => {
+    await test.step('the gate names the sha256 that it read', async () => {
       const gate = await api.get(`/api/v1/gates/${gateId}`);
       const sha: string = gate.resolved.dataset_sha256;
-      await page.goto(`/agents/${DOCS}/${BOT_B}?tab=datasets`);
-      const row = page.getByRole('row').filter({ hasText: sha.slice(0, 12) });
-      await expect(row).toBeVisible();
-      await expect(row.getByRole('cell').nth(3)).toHaveText('1');
-      await expect(row.locator(`a[href="/gates/${gateId}"]`)).toBeVisible();
+      await page.goto(`/gates/${gateId}?tab=inputs`);
+      await expect(page.getByText(new RegExp(sha.slice(0, 12))).first()).toBeVisible();
     });
 
-    await test.step('a new golden set for the agent: the next gate reads it', async () => {
+    await test.step('another dataset of the project: the next gate reads it', async () => {
       const name = `${BOT_B}-golden`;
-      await expect(page.getByLabel('New golden set for this agent')).toHaveValue(name);
-      await page.getByRole('button', { name: 'Create and use' }).click();
-      await expect(page.getByText(`${name}@1 created. The next gate of ${BOT_B} reads it.`)).toBeVisible();
-      await expect(page.getByRole('link', { name: `${name}@1` })).toBeVisible();
-      await expect(page.getByText('uploaded · current: the next gate reads it')).toBeVisible();
+      await api.upload(DOCS, name, '{"id": "g1", "question": "Refund on day 3?", "label": "yes"}\n');
+      await page.goto(`/agents/${DOCS}/${BOT_B}?tab=datasets`);
+      await page.getByRole('button', { name: 'Use another dataset' }).click();
+      await session.chooseDataset(name);
+      await expect(page.getByText(`The gates of ${BOT_B} ask ${name} now.`)).toBeVisible();
+      await expect(page.getByText(/1 of 73 questions/).first()).toBeVisible();
       const settings = await api.get(`/api/v1/agents/${BOT_B}/gate-settings?project=${DOCS}`);
-      expect(settings.dataset).toBe(`${name}@1`);
+      expect(settings.dataset).toContain(`${name}@1`);
     });
 
     await test.step('N1. the gate shows in the gate runs of its project only', async () => {
       await session.chooseProject(DOCS);
       await session.open('Gates', 'Gates');
-      await expect(page.getByText(`${DOCS}/${BOT_B}@v1`).first()).toBeVisible();
+      await expect(page.getByRole('img', { name: `last 1 gate of ${BOT_B}` })).toBeVisible();
       await session.chooseProject(personal);
       await session.open('Gates', 'Gates');
-      await expect(page.getByText(`${DOCS}/${BOT_B}@v1`)).toHaveCount(0);
+      await expect(page.getByText(BOT_B)).toHaveCount(0);
     });
   });
 
@@ -389,35 +384,33 @@ test.describe('stage 2 acceptance', () => {
     await session.chooseProject(DOCS);
     const steps = new ImportSteps(page);
 
-    await steps.upload('Langfuse export (JSON or JSONL)', 'langfuse-export.json', TraceFiles.langfuse(), 5);
-    await steps.map('last_user', 'metadata.expected', '5 candidates.');
-    await expect(page.getByText('Candidates · 5 pending, 0 accepted, 0 rejected')).toBeVisible();
+    await steps.upload('Langfuse', 'langfuse-export.json', TraceFiles.langfuse(), 5);
+    await steps.map('last_user', 'metadata.expected', '0 accepted · 0 rejected · 5 left');
 
-    await test.step('fix one row: the trace has no expected answer', async () => {
-      const id = `lf-5-${STAMP}`;
-      // The row of the candidate table (the mapping preview also names the trace).
-      const row = page.getByRole('row').filter({ has: page.getByRole('button', { name: `Edit ${id}` }) });
-      await expect(row).toContainText('fill label to accept');
-      await page.getByRole('button', { name: `Edit ${id}` }).click();
-      await page.getByLabel(`label of ${id}`).fill('yes');
-      await page.getByRole('button', { name: `Save ${id}` }).click();
-      await expect(page.getByText('fill label to accept')).toHaveCount(0);
-    });
-
-    await test.step('reject two rows', async () => {
-      await page.getByRole('button', { name: `Reject lf-3-${STAMP}` }).click();
-      await page.getByRole('button', { name: `Reject lf-4-${STAMP}` }).click();
-      await expect(page.getByText('Candidates · 3 pending, 0 accepted, 2 rejected')).toBeVisible();
+    await test.step('one record at a time: fix one, reject two', async () => {
+      const accept = page.getByRole('button', { name: 'Accept and next' });
+      for (let left = 5; left > 0; left -= 1) {
+        await expect(page.getByText(`· ${left} left`)).toBeVisible();
+        const trace = (await page.getByText(/^lf-\d-/).textContent())!;
+        if (trace.startsWith('lf-3-') || trace.startsWith('lf-4-')) await page.getByRole('button', { name: 'Reject' }).click();
+        else {
+          if (trace.startsWith('lf-5-')) {
+            // The trace has no expected answer.
+            await expect(accept).toBeDisabled();
+            await page.getByLabel('label', { exact: true }).fill('yes');
+          }
+          await accept.click();
+        }
+      }
+      await expect(page.getByText('3 accepted · 2 rejected · 0 left')).toBeVisible();
     });
 
     await test.step('add the rest to the golden set: one new version', async () => {
       const before = (await api.get(`/api/v1/assets?project=${DOCS}&kind=dataset`)).find((asset: { name: string }) => asset.name === GOLDEN);
-      await page.getByLabel('Select every pending row').check();
-      await page.getByLabel('Add to').selectOption({ label: GOLDEN });
-      await page.getByLabel('Note').fill('three answers from the docs traces');
-      await page.getByRole('button', { name: 'Add 3 to dataset' }).click();
-      await expect(page.getByText(`3 rows added: version ${before.latest.number + 1} of the dataset.`)).toBeVisible();
-      await expect(page.getByText('Candidates · 0 pending, 3 accepted, 2 rejected')).toBeVisible();
+      await page.getByRole('button', { name: /^Next/ }).click();
+      await page.getByLabel('Dataset', { exact: true }).selectOption({ label: GOLDEN });
+      await page.getByLabel('What changed and why').fill('three answers from the docs traces');
+      await steps.add(3, `3 rows added: version ${before.latest.number + 1} of the dataset.`);
 
       const after = await api.get(`/api/v1/assets/${before.id}`);
       expect(after.latest.number).toBe(before.latest.number + 1);
@@ -435,18 +428,21 @@ test.describe('stage 2 acceptance', () => {
     const otelSet = `otel-golden-${STAMP}`;
 
     await test.step('OTel: upload, map, add to a new dataset', async () => {
-      await steps.upload('OpenTelemetry OTLP JSON', 'otlp.json', TraceFiles.otel(), 2);
-      await steps.map('last_user', 'output', '2 candidates.');
-      await page.getByLabel('Select every pending row').check();
+      await steps.upload('OpenTelemetry', 'otlp.json', TraceFiles.otel(), 2);
+      await steps.map('last_user', 'output', '0 accepted · 0 rejected · 2 left');
+      for (let left = 2; left > 0; left -= 1) {
+        await expect(page.getByText(`· ${left} left`)).toBeVisible();
+        await page.getByRole('button', { name: 'Accept and next' }).click();
+      }
+      await page.getByRole('button', { name: /^Next/ }).click();
+      await page.getByLabel('Dataset', { exact: true }).selectOption({ label: 'A new dataset' });
       await page.getByLabel('Dataset name').fill(otelSet);
-      await page.getByLabel('Check fields of').selectOption('chat');
-      await page.getByRole('button', { name: 'Add 2 to dataset' }).click();
-      await expect(page.getByText('2 rows added: version 1 of the dataset.')).toBeVisible();
+      await steps.add(2, '2 rows added: version 1 of the dataset.');
     });
 
     await test.step('the same OTel file again: no new candidates', async () => {
-      await steps.upload('OpenTelemetry OTLP JSON', 'otlp.json', TraceFiles.otel(), 2);
-      await steps.map('last_user', 'output', '0 candidates; 2 records were candidates already.');
+      await steps.upload('OpenTelemetry', 'otlp.json', TraceFiles.otel(), 2);
+      await steps.map('last_user', 'output', '2 records were in the list already.');
     });
 
     await test.step('JSONL over the API: the same rule', async () => {

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useAppendAssetRows, useAssets, useCreateAsset } from '../api/queries';
 import { useCanWrite } from '../projects/ProjectContext';
 import { Button, Card, CardHeader, ErrorState, SelectField, TextField } from '../components/ui';
+import { AssetOptions } from '../data/AssetOptions';
 import { t } from '../i18n';
 
 const NEW = 'new';
@@ -29,10 +30,10 @@ export function GoldenSetCard({ rows, note, what }: { rows: Record<string, unkno
       const file = new File([content], `${name}.jsonl`, { type: 'application/jsonl' });
       const asset = await create.mutateAsync({ kind: 'dataset', name, file, description: note });
       setTarget(String(asset.id));
-      setSaved(`Dataset ${asset.name} v1 saved with ${rows.length} row${rows.length === 1 ? '' : 's'}.`);
+      setSaved(t('Dataset {0} v1 saved with {1} rows.', asset.name, rows.length));
     } else {
       const version = await append.mutateAsync({ id: Number(target), rows, note });
-      setSaved(`Version ${version.number} saved: ${version.rows} rows.`);
+      setSaved(t('Version {0} saved: {1} rows.', version.number, version.rows));
     }
   };
 
@@ -41,15 +42,11 @@ export function GoldenSetCard({ rows, note, what }: { rows: Record<string, unkno
       <CardHeader title={t('Golden set')} />
       <div className="space-y-3 p-4">
         <p className="text-sm text-ink-soft">
-          {rows.length === 0 ? t('Mark {0} as wrong to add them to a dataset.', what) : t('{0} {1} marked wrong.', rows.length, what)}
+          {rows.length === 0 ? t('Mark {0} as wrong to add them to a dataset.', what) : t('{0} turns marked wrong.', rows.length)}
         </p>
-        <SelectField label={t('Dataset')} value={target} onChange={(event) => setTarget(event.target.value)}>
+        <SelectField search label={t('Dataset')} value={target} onChange={(event) => setTarget(event.target.value)}>
           <option value={NEW}>{t('New dataset…')}</option>
-          {(datasets.data ?? []).map((asset) => (
-            <option key={asset.id} value={asset.id}>
-              {asset.name} · v{asset.latest?.number}
-            </option>
-          ))}
+          <AssetOptions assets={datasets.data ?? []} />
         </SelectField>
         {target === NEW && <TextField label={t('Dataset name')} value={name} onChange={(event) => setName(event.target.value)} />}
         <Button

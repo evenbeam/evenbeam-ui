@@ -1,5 +1,6 @@
 import { hashKey, QueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/errors';
+import { ME_KEY } from '../auth/session';
 import { projectSelection } from '../projects/selection';
 
 export const queryClient = new QueryClient({
@@ -16,3 +17,8 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// The user is the same in each project. With the project in this key, the
+// first choice of a project looked like a lost session, and the whole frame
+// (with the tour of a new user) mounted again.
+queryClient.setQueryDefaults(ME_KEY, { queryKeyHashFn: hashKey });

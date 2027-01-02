@@ -13,7 +13,13 @@ _Formerly LLMOps Studio._
 
 **The web interface: the fleet of agent versions, release gates with their statistics, and a workflow canvas.**
 
-> This README uses ASD-STE100 Simplified Technical English.
+[Try the demo with sample data](https://evenbeam.github.io/evenbeam-ui/)
+
+![Agent flow: a question, a document search and a model, with one tried question](docs/screenshots/flow.png)
+
+| Gate run | Help |
+|---|---|
+| [![Gate run: each check with its 95% interval](docs/screenshots/gate-run.png)](docs/screenshots/gate-run.png) | [![Help: an example step by step](docs/screenshots/help.png)](docs/screenshots/help.png) |
 
 ## Contents
 
@@ -43,7 +49,7 @@ _Formerly LLMOps Studio._
 | Change of model | A copy of the live version with another model, a gate against the live version, then live in one click and back in one click. |
 | Workflow Studio | A canvas with a palette from the node catalog, typed ports, config forms from JSON Schema, live validation, runs with live status, and YAML import and export. |
 | Labs | One frame for the five labs: the Studio node, the standalone mode, the API docs. Each lab does one job with a model from the gateway. |
-| Help | A ? button in the top bar with help for the page (also the ? key), ? icons on the statistical terms, a getting-started checklist that ticks steps from real data, and documentation in folders with examples to try. |
+| Help | A ? button in the top bar with help for the page (also the ? key), ? icons on the statistical terms, a getting-started checklist that ticks steps from real data, and a manual: nine examples from an empty project to a live agent, with files to download, and pages for the words, the data, the operation and the usual problems. |
 | Access | Sign-in with a session cookie and CSRF protection. Sign-up with a team invite link. API keys. Users, teams and the audit log for admins. |
 | Layout | A top bar with menu groups, dark theme (default) and light theme. Under 1280 px the menu groups go into a menu button. |
 | Typed API | The client types come from the OpenAPI document of studio-core. |
@@ -57,16 +63,25 @@ _Formerly LLMOps Studio._
 | `/inbox` | Inbox | What waits for you in the project. |
 | `/agents`, `/agents/{project}/{agent}` | Agents | The agent list and a form to register an agent. An agent page has a version picker, the state and the next step of the version, and tabs (`?tab=`): the spec next to the production spec, the versions, the gates, the datasets, the settings and the comments. |
 | `/agents/{project}/{agent}/model` | Change the model | Copy the live version with another model, run its gate, make it live or go back. |
-| `/gates`, `/gates/{id}` | Gate runs | The newest gate runs. The **Nightly** tab (`/gates?tab=nightly`) shows the affected versions and the reports of the nightly checks; an admin can start a check. A gate page shows the verdict in words, the trigger, the changed inputs, the checks, the workflow nodes, the report and a re-run. A gate that waits shows its place in the queue. **Stop** ends a waiting or running gate; an earlier verdict stays. |
+| `/gates`, `/gates/{id}` | Gate runs | The newest gate runs. The **Nightly** tab (`/gates?tab=nightly`) shows the affected versions and the reports of the nightly checks; an admin can start a check. A gate page shows the verdict in words, the trigger, the changed inputs, the checks, the workflow nodes, the report and a re-run. A gate that waits shows its place in the queue. **Pause** holds a gate and **Resume** goes on with its answers. **Stop** ends it; an earlier verdict stays. |
 | `/suites` | Gate catalog | The order of a gate and the checks of each suite: what a check asks, what it needs, when it fails and its limit. |
-| `/datasets` | Datasets | The dataset files with item count, content hash and the suites that read them, and sample rows. |
-| `/prompts` | Prompts | The prompts of the agent versions, with variables and the versions that use them. |
-| `/studio` | Workflow Studio | The canvas. `/studio?run={id}` shows the graph of a run with its node status. `/studio?add={node type}` adds a node. |
+| `/datasets`, `/datasets/{id}` | Datasets | Your questions with the expected answers. A new dataset or version is a form with steps: choose the file, check the rows, give the name. Edit mode is `/datasets/{id}/edit`. |
+| `/documents`, `/documents/{id}` | Documents | The texts that an agent searches. The page shows the text, and the pieces that an agent gets for a question. |
+| `/prompts`, `/prompts/{id}` | Prompts | Each prompt of the project, its versions, a comparison, and the agent versions that use it. |
+| `/imports`, `/imports/{id}` | From production | Production records become dataset rows: choose the file, match the fields, review one record at a time, add the rows. |
+| `/archive` | Archive | The archived things, and the button to bring them back. |
+| `/studio` | Workflow Studio | The canvas. Run, Pause, Resume and Stop are in the state line. `/studio?run={id}` shows the graph of a run with its node status; **Edit and run** makes a new workflow from it. `/studio?add={node type}` adds a node. |
 | `/projects` | Projects | The projects that you see, with your role. The model-use panel shows the requests and tokens of today against the daily limits. A team project has a members panel (the lead adds and removes members and changes roles) and an activity panel (who did what, with filters for user and kind). A project with no role for you shows its name only. |
 | `/labs/{lab}` | Labs | The lab calls go through the studio (`/api/v1/labs/{lab}`), which checks your role in the selected project. RAG (upload, grid, trade-off), Prompt (sandbox, diff, leaderboard), Schema (schema builder, empty-input probe), Memory (chat, feedback, consistency), Review (findings by line, agent steps). |
-| `/observability` | Observability | Gateway latency percentiles with n, overhead, rejections and queue wait, per key and model. |
-| `/checks`, `/operate/labs`, `/providers`, `/access`, `/audit`, `/teams` | Operate | The nightly checks, the state of the labs, the providers, People (users and API keys, for all your projects or for one project with a role), the audit log, teams and their invite links. The Providers page also sets the projects that can use each provider. |
-| `/help/{topic}` | Documentation | Folders with one page for each topic, with examples to try. |
+| `/observability` | Observability | The requests and tokens of your projects. For admins and auditors also the gateway latency percentiles with n, overhead, rejections and queue wait, per key and model. |
+| `/checks`, `/operate/labs`, `/providers`, `/access`, `/audit`, `/teams` | Operate | The nightly checks, the state of the labs, the providers, People (users and API keys, for all your projects or for one project with a role), the audit log with filters for person, action and days, teams and their invite links. An admin can switch the nightly check off. The Providers page also sets the projects that can use each provider. |
+| `/profile` | My profile | Your name, your roles and your password. The password links that an admin made for you. |
+| `/password/{token}` | Set a password | A link of an admin opens it. You set your own password. The old password works until you save. |
+| `/help/{topic}` | Help | The manual: examples step by step, and one page for each topic. A test checks that each button that it names is in the app. |
+| `/studio/flow` | Agent flow | The steps of an agent: a document search, another model, the answer. One question shows what each step gave. |
+| `/try` | Try models | One question to some models, with the time and the tokens. |
+| `/tokens` | Tokens | Who used which model, and the daily limits. |
+| `/settings` | Settings | The rules of the deployment: the days that data stays, the two-step sign-in. |
 
 The top bar shows the project, the gateway status and the egress mode.
 
@@ -129,9 +144,6 @@ cd ../evenbeam-ui && npm run gen:api
 |---|---|---|---|
 | `STUDIO_API_PROXY` | dev server | `http://localhost:8000` | studio-core for `/api`. |
 | `STUDIO_CORE_UPSTREAM` | container | `http://studio-core:8000` | studio-core for `/api` in nginx. |
-| `RAG_LAB_URL`, `PROMPTOPS_LAB_URL`, `SCHEMA_LAB_URL`, `REVIEW_LAB_URL`, `MEMORY_LAB_URL` | container | `http://localhost:800x` | URLs of the lab services for the lab pages. |
-
-In development, the `VITE_*_LAB_URL` variables in `.env` set the lab URLs.
 
 ## Tests
 
@@ -156,6 +168,8 @@ The tests use jsdom and a fetch stub (`src/test/render.tsx`). They need no backe
 
 `e2e/stage4.spec.ts` checks the nightly check, the run queue and the project quota: a new corpus version of one project runs the gate of that project only, a version with no changed input is skipped, the Nightly tab shows why a gate ran, and a project over its daily limit gets HTTP 429. Run it after `demo.spec.ts`. A new Ollama digest needs a new model download, so the unit tests of studio-core check it.
 
+`e2e/v11.spec.ts` checks the changes that need no restart: a password link, a server that an admin adds, pause and resume of a gate, a gate of a project, the nightly switch, the archive and the filters of the audit log. Run it after `demo.spec.ts`.
+
 The test needs the full stack with the demo data:
 
 ```bash
@@ -178,7 +192,7 @@ E2E_BASE_URL=http://localhost:5173 E2E_REAL=1 \
 
 ## Demo on GitHub Pages
 
-The workflow `.github/workflows/pages.yml` builds the UI with sample data and publishes it on GitHub Pages. The demo needs no server: `src/demo/DemoApi.ts` answers the API calls in the browser. Reads work. A change gets HTTP 403 with a short note. No model runs. The sign-in page has an **Open the demo** button: the demo needs no username or password.
+The workflow `.github/workflows/pages.yml` builds the UI with sample data and publishes it on GitHub Pages. The demo needs no server: `src/demo/DemoApi.ts` answers the API calls in the browser. You can try the flows: a gate, a trial and a comment give sample answers, and a reload starts again. No model runs, and the demo needs no username or password. **Try a scenario** shows a flow step by step.
 
 To build the demo on your computer:
 
@@ -191,7 +205,7 @@ To publish it, set **Settings → Pages → Source** to **GitHub Actions** in th
 
 ## Languages
 
-The UI has English and Turkish text. The browser language sets the first language. The **EN / TR** button in the top bar and on the sign-in page changes it, and the page loads again.
+The UI has English and Turkish text. The first language is English. The **EN / TR** button in the top bar and on the sign-in page changes it, and the page loads again.
 
 The English text is the key: `t('Fleet')` shows the Turkish text from `src/i18n/tr.ts`, or the English text when the dictionary has no entry. Values go in order: `t('Edit {0}', name)`.
 
@@ -226,10 +240,13 @@ api/openapi.json  # API document of studio-core
 
 ## Known limitations
 
-- The "API docs" link of a lab page opens the lab at its own port. The lab calls of the page go through the studio.
 - The workflow file has no node positions. An imported graph gets an automatic layout.
 - The canvas keeps one draft, in the browser.
 
 ## License
 
 Evenbeam is licensed under the Apache License 2.0. Versions released before 2026-12-21 were published under the MIT License. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Trademarks
+
+The Evenbeam name and logo are not licensed under Apache 2.0 and may not be used to endorse or name derived products without permission.

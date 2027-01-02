@@ -148,12 +148,14 @@ test.describe('stage 3: teams, projects and project roles', () => {
       const session = new DemoSession(page);
       await session.signIn('lena', DEMO_PASSWORD);
       await page.goto('/projects');
-      await page.getByRole('button', { name: `Members of Refund assistant ${STAMP}` }).click();
+      await page.getByRole('button', { name: `More for Refund assistant ${STAMP}` }).click();
+      await page.getByRole('menuitem', { name: 'Members' }).click();
       await expect(page.getByRole('heading', { name: `Members of Refund assistant ${STAMP}` })).toBeVisible();
       await expect(page.getByText('murat', { exact: true }).first()).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toBeHidden();
-      await page.getByRole('button', { name: `Activity of Refund assistant ${STAMP}` }).click();
+      await page.getByRole('button', { name: `More for Refund assistant ${STAMP}` }).click();
+      await page.getByRole('menuitem', { name: 'Activity' }).click();
       await expect(page.getByRole('heading', { name: `Activity of Refund assistant ${STAMP}` })).toBeVisible();
       await expect(page.getByRole('cell', { name: /project\.member/ }).first()).toBeVisible();
     });
@@ -175,7 +177,7 @@ test.describe('stage 3: teams, projects and project roles', () => {
     const session = new DemoSession(page);
     await session.signIn('ali', DEMO_PASSWORD);
     await page.goto('/projects');
-    await expect(page.getByText('You have no role in this project. Ask a project lead to add you.').first()).toBeVisible();
+    await expect(page.getByRole('row', { name: /Refund.*name only.*Ask for access/ }).first()).toBeVisible();
     // The picker offers only projects with a role.
     await page.getByRole('button', { name: /^Project: / }).click();
     await page.getByLabel('Search projects').fill(REFUND);
@@ -199,8 +201,8 @@ test.describe('stage 3: teams, projects and project roles', () => {
     await expect(page.getByRole('button', { name: 'Run gate' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Promote|Retire|Make candidate/ })).toHaveCount(0);
     await page.getByRole('tab', { name: 'Comments' }).click();
-    await expect(page.getByRole('heading', { name: 'Notes on the agent' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add note' })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Comments' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('button', { name: 'Comment', exact: true })).toHaveCount(0);
   });
 
   test('S11: another project of the team stays closed, also in the labs', async () => {
@@ -255,8 +257,8 @@ test.describe('stage 3: teams, projects and project roles', () => {
     });
 
     await test.step('v2 is gated; the lead may not override, the admin may', async () => {
-      // Any model but mock: the gate runs end to end. A small set
-      // (E2E_GATE_ROWS) ends with NOT_ENOUGH_DATA, which does not pass too.
+      // Any model but mock: the gate runs end to end. Its
+      // prompt does not know the policy, so it does not pass.
       if (MODEL !== 'mock') {
         await GateRows.apply(['ayse', DEMO_PASSWORD], HR, agent, 'chat');
         const gate = await ayse.ok('POST', `${base}/versions/${v2.number}/gates?project=${HR}`, { baseline: 'production' });
@@ -264,7 +266,7 @@ test.describe('stage 3: teams, projects and project roles', () => {
         const session = new DemoSession(page);
         await session.signIn('ayse', DEMO_PASSWORD);
         await page.goto(`/gates/${gate.id}?project=${HR}`);
-        await expect(page.getByText(/checks passed|checks did not pass|stopped with an error/)).toBeVisible({ timeout: GATE_TIMEOUT_MS });
+        await session.verdict(GATE_TIMEOUT_MS);
       }
       await ayse.ok('POST', stage(v2.number), { stage: 'candidate' });
       const record = await ayse.ok('GET', `${base}/versions/${v2.number}?project=${HR}`);
@@ -342,6 +344,7 @@ test.describe('stage 3: teams, projects and project roles', () => {
     test.skip(!REAL || GateRows.active, 'The verdicts need a real model and the full suite.');
     // refund-bot v1 is weaker than v2 in production (demo.spec). Against
     // production as the baseline, its gate is FAIL or NOT_ENOUGH_DATA.
+    await GateRows.apply([ADMIN, ADMIN_PASSWORD], TEAM, 'refund-bot', 'chat');
     const gate = await admin.ok('POST', `/api/v1/agents/refund-bot/versions/1/gates?project=${TEAM}`, { baseline: 'production' });
     await expect
       .poll(async () => (await admin.ok('GET', `/api/v1/gates/${gate.id}`)).verdict, { timeout: GATE_TIMEOUT_MS, intervals: [5000] })

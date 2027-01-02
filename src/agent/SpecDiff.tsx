@@ -1,13 +1,19 @@
+import { FlowDraft } from '../flow/FlowDraft';
+import { ModelName } from './ModelPlace';
 import type { Version } from '../api/types';
-import { Mono, Table, Td, Th } from '../components/ui';
+import { DiffText } from '../components/DiffText';
+import { Table, Td, Th } from '../components/ui';
 import { t } from '../i18n';
 import { cn } from '../lib/utils';
 
 /** The parts of a spec, by the names that the user sees. */
 export function specParts(): [string, (spec: Version['spec']) => string][] {
   return [
+    [t('Steps'), (spec) => FlowDraft.ofSpec(spec).steps.map((step) => step.name).join(' → ')],
+    [t('Step settings'), (spec) => spec.steps?.map((step) => (step.kind === 'search' ? `${step.name}: ${step.corpus_ref.slice(0, 12)} · ${step.chunk_size}/${step.chunk_overlap} · ${step.top_k}` : `${step.name}: ${step.model} · ${step.template}`)).join('\n') ?? t('none')],
     [t('Model'), (spec) => spec.model],
     [t('Prompt'), (spec) => `${spec.prompt.name}@${spec.prompt.version ?? '1'}`],
+    [t('System prompt'), (spec) => spec.prompt.system || t('none')],
     [t('Template'), (spec) => spec.prompt.template],
     [t('Params'), (spec) => JSON.stringify(spec.params ?? {})],
     [t('Tools'), (spec) => (spec.tools?.length ? t('{0} tools', spec.tools.length) : t('none'))],
@@ -42,14 +48,14 @@ export function SpecDiff({ version, production }: { version: Version; production
           const changed = compare !== undefined && read(compare.spec) !== value;
           return (
             <tr key={label}>
-              <Td className="text-ink-muted">{label}</Td>
+              <Td className="align-top text-ink-muted">{label}</Td>
               {compare && (
-                <Td>
-                  <Mono className="line-clamp-2 break-all">{read(compare.spec)}</Mono>
+                <Td className="align-top">
+                  {label === t('Model') ? <ModelName name={compare.spec.model} /> : <DiffText side="a" text={read(compare.spec)} other={value} />}
                 </Td>
               )}
-              <Td>
-                <Mono className={cn('line-clamp-2 break-all', changed && 'text-link')}>{value}</Mono>
+              <Td className="align-top">
+                {label === t('Model') ? <ModelName name={value} className={cn(changed && 'text-link')} /> : <DiffText side="b" text={value} other={compare ? read(compare.spec) : value} />}
                 {changed && <span className="sr-only"> {t('changed')}</span>}
               </Td>
             </tr>

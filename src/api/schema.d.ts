@@ -14,9 +14,258 @@ export interface paths {
         get?: never;
         /**
          * Set Egress
-         * @description Replace the egress allowlist of the gateway (audit: gateway.egress).
+         * @description Change the egress mode or the allowlist of the gateway (audit:
+         *     gateway.egress). It applies to the next request.
          */
         put: operations["set_egress_api_v1_admin_egress_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/keeping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get
+         * @description The days that archived things, runs and the audit log stay.
+         */
+        get: operations["get_api_v1_admin_keeping_get"];
+        /**
+         * Set
+         * @description Change them; the next night uses them (audit: keeping.settings).
+         */
+        put: operations["set_api_v1_admin_keeping_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/labs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Labs
+         * @description Each lab: when it runs, and if it runs now.
+         */
+        get: operations["labs_api_v1_admin_labs_get"];
+        /**
+         * Set Labs
+         * @description Always, when needed or off. It works at once. Audit: labs.power.
+         */
+        put: operations["set_labs_api_v1_admin_labs_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/model-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Models
+         * @description The tokens of each model today: by person and by hour (UTC), with
+         *     the limits. Platform admin only.
+         */
+        get: operations["models_api_v1_admin_model_tokens_get"];
+        /**
+         * Set Model
+         * @description The daily tokens of one model; null: no limit. Platform admin only
+         *     (audit: quota.set).
+         */
+        put: operations["set_model_api_v1_admin_model_tokens_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Model
+         * @description Give a model of a provider a name that agents can use.
+         */
+        post: operations["add_model_api_v1_admin_models_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/models/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Model */
+        delete: operations["remove_model_api_v1_admin_models__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ollama": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ollama
+         * @description The Ollama in use, and the ones found on this computer.
+         */
+        get: operations["ollama_api_v1_admin_ollama_get"];
+        /**
+         * Set Ollama
+         * @description Use the Ollama at an address, without a restart (audit:
+         *     gateway.ollama).
+         */
+        put: operations["set_ollama_api_v1_admin_ollama_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/operation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get
+         * @description The hour of the nightly check and the run limits.
+         */
+        get: operations["get_api_v1_admin_operation_get"];
+        /**
+         * Set
+         * @description Change them, without a restart (audit: operation.settings). With
+         *     higher limits, queued runs start now.
+         */
+        put: operations["set_api_v1_admin_operation_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/outbound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hosts
+         * @description Addresses that checks and messages want to use.
+         */
+        get: operations["hosts_api_v1_admin_outbound_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/outbound/{host}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Decide
+         * @description Allow or refuse one. Audit: outbound.allowed, outbound.refused.
+         */
+        put: operations["decide_api_v1_admin_outbound__host__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/person-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People
+         * @description The daily tokens of every person and their use today. Platform
+         *     admin only.
+         */
+        get: operations["people_api_v1_admin_person_tokens_get"];
+        /**
+         * Set Everybody
+         * @description The daily tokens of each person without a number of their own;
+         *     null: no limit. Platform admin only (audit: quota.set).
+         */
+        put: operations["set_everybody_api_v1_admin_person_tokens_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/person-tokens/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Person
+         * @description The daily tokens of one person; null: the number for everybody.
+         *     Platform admin only (audit: quota.set).
+         */
+        put: operations["set_person_api_v1_admin_person_tokens__username__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -107,6 +356,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/provider-projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Names
+         * @description The names of all projects, to choose who may use a provider.
+         */
+        get: operations["project_names_api_v1_admin_provider_projects_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/providers": {
         parameters: {
             query?: never;
@@ -119,6 +388,75 @@ export interface paths {
          * @description Providers of the gateway: key set or not (never the key), egress.
          */
         get: operations["providers_api_v1_admin_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add Provider
+         * @description Add an OpenAI-compatible server, for example vLLM or LM Studio.
+         */
+        put: operations["add_provider_api_v1_admin_providers__name__put"];
+        post?: never;
+        /**
+         * Remove Provider
+         * @description Remove an added server, with its key and its models.
+         */
+        delete: operations["remove_provider_api_v1_admin_providers__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/{name}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Key
+         * @description Enter the key of a provider. The gateway stores it encrypted; no
+         *     answer shows it again (audit: provider.key.set).
+         */
+        put: operations["set_key_api_v1_admin_providers__name__key_put"];
+        post?: never;
+        /**
+         * Remove Key
+         * @description Forget the key of the app. A key of the .env file is used again.
+         */
+        delete: operations["remove_key_api_v1_admin_providers__name__key_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/{name}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Upstream Models
+         * @description The models that a provider offers; this tests its key too.
+         */
+        get: operations["upstream_models_api_v1_admin_providers__name__models_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -162,7 +500,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update Agent */
+        patch: operations["update_agent_api_v1_agents__agent__patch"];
         trace?: never;
     };
     "/api/v1/agents/{agent}/datasets": {
@@ -179,12 +518,7 @@ export interface paths {
          */
         get: operations["of_agent_api_v1_agents__agent__datasets_get"];
         put?: never;
-        /**
-         * Create
-         * @description A new golden set for the agent: a copy of its suite's dataset in
-         *     the agent's project. The agent's gates read it from now on.
-         */
-        post: operations["create_api_v1_agents__agent__datasets_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -209,6 +543,46 @@ export interface paths {
          *     suite is refused with 422.
          */
         put: operations["put_settings_api_v1_agents__agent__gate_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{agent}/judge/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Judge Ask
+         * @description What a judge says about one of the samples.
+         */
+        post: operations["judge_ask_api_v1_agents__agent__judge_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{agent}/judge/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Judge Samples
+         * @description Answers of the agent's last gate, to compare a judge with a person.
+         */
+        get: operations["judge_samples_api_v1_agents__agent__judge_samples_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -293,6 +667,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All
+         * @description What is archived in ``?project=`` (without it, in every project).
+         */
+        get: operations["all_api_v1_archive_get"];
+        /**
+         * Change
+         * @description Archive one thing or bring it back. Nothing is deleted. 409: a live
+         *     version, a gate or an open project still uses it.
+         */
+        put: operations["change_api_v1_archive_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/archive/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove
+         * @description Delete one archived thing for good. It cannot come back.
+         */
+        post: operations["remove_api_v1_archive_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename
+         * @description A new name for a dataset or a corpus. 409: the name is in use, or a
+         *     version of an agent reads the corpus by its name.
+         */
+        put: operations["rename_api_v1_asset_names_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets": {
         parameters: {
             query?: never;
@@ -308,11 +748,35 @@ export interface paths {
         put?: never;
         /**
          * Create
-         * @description Upload a JSONL dataset or a PDF/TXT corpus as version 1 into
+         * @description Upload a JSONL dataset or a PDF/DOCX/TXT corpus as version 1 into
          *     ``?project=`` (default: the user's personal project). With ``suite``,
-         *     every row must have the fields of that suite.
+         *     every row must have the fields of that suite. ``fields`` names them
+         *     directly, for the questions of one agent. ``rules`` is JSON of
+         *     FieldRules: every row must fit. ``repairs`` is JSON of RowRepairs.
          */
         post: operations["create_api_v1_assets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check
+         * @description The checks of an upload without the upload: the first rows or the
+         *     first text, or what is wrong. ``rules`` is JSON of FieldRules to try
+         *     on the rows. Nothing is stored.
+         */
+        post: operations["check_api_v1_assets_check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -330,6 +794,52 @@ export interface paths {
         get: operations["get_asset_api_v1_assets__asset_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{asset_id}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fields
+         * @description What each field holds, and how many rows fit. Before somebody
+         *     saves rules, these are found in the rows.
+         */
+        get: operations["fields_api_v1_assets__asset_id__fields_get"];
+        /**
+         * Set Fields
+         * @description New rows must then fit, and a gate does not start on rows that do
+         *     not fit.
+         */
+        put: operations["set_fields_api_v1_assets__asset_id__fields_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{asset_id}/fields/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Fields
+         * @description How many rows would fit other rules. Nothing is saved.
+         */
+        post: operations["try_fields_api_v1_assets__asset_id__fields_try_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -439,6 +949,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/{asset_id}/versions/{number}/pieces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pieces
+         * @description The pieces that an agent would get for this question.
+         */
+        post: operations["pieces_api_v1_assets__asset_id__versions__number__pieces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/{asset_id}/versions/{number}/rows": {
         parameters: {
             query?: never;
@@ -456,6 +986,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/{asset_id}/versions/{number}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Text
+         * @description A part of the text of a document, and where ``find`` is in it.
+         */
+        post: operations["text_api_v1_assets__asset_id__versions__number__text_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit": {
         parameters: {
             query?: never;
@@ -466,11 +1016,53 @@ export interface paths {
         /**
          * List Audit
          * @description Newest first. ``before``: only entries older than this id, for
-         *     the next page.
+         *     the next page. ``actor``: a username. ``since`` and ``until``: a
+         *     time with its zone; ``until`` itself is not in the list.
          */
         get: operations["list_audit_api_v1_audit_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Alerts
+         * @description What to look at in the audit log of the last seven days.
+         */
+        get: operations["list_alerts_api_v1_audit_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search Audit
+         * @description Newest first. ``search``: a part of the person, the action or the
+         *     target.
+         */
+        post: operations["search_audit_api_v1_audit_search_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -572,6 +1164,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/descriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Describe
+         * @description The description of a dataset, a corpus, a prompt or a workflow.
+         */
+        put: operations["describe_api_v1_descriptions_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/estimates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate
+         * @description About how many tokens a gate, a run, a lab request or some
+         *     questions use, and what the limits of today still give. Nothing
+         *     starts.
+         */
+        post: operations["estimate_api_v1_estimates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fleet": {
         parameters: {
             query?: never;
@@ -652,6 +1286,27 @@ export interface paths {
         get: operations["get_gate_api_v1_gates__gate_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gates/{gate_id}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume
+         * @description Continue a gate that stopped or broke: a new gate uses the answers
+         *     that it has and asks for the others. 409 when an input changed.
+         */
+        post: operations["resume_api_v1_gates__gate_id__continue_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -760,24 +1415,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/invites/{token}": {
+    "/api/v1/imports/{import_id}/records": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Preview */
-        get: operations["preview_api_v1_invites__token__get"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Records
+         * @description One page of the records of an import, also the ones that are in a
+         *     dataset or rejected. ``search`` looks in the trace id and the fields.
+         */
+        post: operations["records_api_v1_imports__import_id__records_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/invites/{token}/accept": {
+    "/api/v1/invites/accept": {
         parameters: {
             query?: never;
             header?: never;
@@ -790,7 +1449,67 @@ export interface paths {
          * Accept
          * @description Sign up with the link, then sign in: the response sets the cookies.
          */
-        post: operations["accept_api_v1_invites__token__accept_post"];
+        post: operations["accept_api_v1_invites_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invites/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_api_v1_invites_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/{project}/{agent}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description The live version of the agent answers. Use an API key of the
+         *     project. 409: no version is live. 429: the project used its daily
+         *     limit. 503: a provider does not answer now. The texts are not
+         *     stored.
+         */
+        post: operations["ask_api_v1_live__project___agent__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/{project}/{agent}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Use
+         * @description Answers, errors and time of the live address today (UTC).
+         */
+        get: operations["use_api_v1_live__project___agent__use_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -811,7 +1530,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Change Profile */
+        patch: operations["change_profile_api_v1_me_patch"];
         trace?: never;
     };
     "/api/v1/me/api-keys": {
@@ -849,6 +1569,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Type the password again; sensitive actions then work for 15 minutes.
+         */
+        post: operations["confirm_api_v1_me_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/password": {
         parameters: {
             query?: never;
@@ -863,6 +1603,183 @@ export interface paths {
          */
         put: operations["change_password_api_v1_me_password_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/password-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Links
+         * @description The password links that an admin made for you, newest first.
+         */
+        get: operations["my_links_api_v1_me_password_links_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/password-links/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Link
+         * @description Stop the open link; your password stays.
+         */
+        post: operations["cancel_link_api_v1_me_password_links_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/password-links/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Links Seen
+         * @description You read that a link changed your password.
+         */
+        post: operations["links_seen_api_v1_me_password_links_seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sessions
+         * @description The browsers where you are signed in, this one first.
+         */
+        get: operations["sessions_api_v1_me_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End Session
+         * @description Sign one of your browsers out.
+         */
+        delete: operations["end_session_api_v1_me_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/tour-seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tour Seen
+         * @description The tour of the menus opened: it opens one time for each user.
+         */
+        post: operations["tour_seen_api_v1_me_tour_seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/two-step/off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Two Step Off */
+        post: operations["two_step_off_api_v1_me_two_step_off_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/two-step/on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Two Step On
+         * @description Turn the two-step sign-in on with the first code of the app.
+         */
+        post: operations["two_step_on_api_v1_me_two_step_on_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/two-step/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Two Step Start
+         * @description The secret for an authenticator app; it works after the first code.
+         */
+        post: operations["two_step_start_api_v1_me_two_step_start_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -920,8 +1837,11 @@ export interface paths {
         };
         /**
          * List Notes
-         * @description The notes of ``?project=``, oldest first; ``target_kind`` and
-         *     ``target`` narrow them to one agent, version, gate or dataset version.
+         * @description The notes of ``?project=`` (``*``: every project you read), oldest
+         *     first; ``target_kind`` and ``target`` narrow them to one agent,
+         *     version, gate or dataset version; ``open=true``: notes that need an
+         *     answer and have none; ``for_me=true``: notes that name you, until you
+         *     answer or have seen them.
          */
         get: operations["list_notes_api_v1_notes_get"];
         put?: never;
@@ -930,6 +1850,70 @@ export interface paths {
          * @description Add a note (reviewer or more). Audit: note.create.
          */
         post: operations["add_api_v1_notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove
+         * @description Delete an own note; a lead deletes every note. Audit: note.delete.
+         */
+        delete: operations["remove_api_v1_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change
+         * @description Change an own note. Audit: note.update.
+         */
+        patch: operations["change_api_v1_notes__note_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/notes/{note_id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Seen
+         * @description Take a talk that names you out of your inbox.
+         */
+        post: operations["seen_api_v1_notes__note_id__seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notes/{note_id}/solve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Solve
+         * @description Close a note that needs an answer, or open it again.
+         */
+        post: operations["solve_api_v1_notes__note_id__solve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -945,12 +1929,49 @@ export interface paths {
         };
         /**
          * Observability
-         * @description Gateway latency percentiles by key and model, token counts,
-         *     rejections and the run queue.
+         * @description The model use of the user's projects. Admins and auditors also get
+         *     the latency by key and model, the rejections and the run queue.
          */
         get: operations["observability_api_v1_observability_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/password-links/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link */
+        post: operations["link_api_v1_password_links_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/password-links/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Link
+         * @description Set the own password with a link, then sign in with it.
+         */
+        post: operations["use_link_api_v1_password_links_use_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -972,6 +1993,228 @@ export interface paths {
         put?: never;
         /** Create */
         post: operations["create_api_v1_projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/check-services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Services */
+        get: operations["services_api_v1_projects__project__check_services_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/check-services/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Service
+         * @description Add a check service (lead). The answer has the signing key, once.
+         *     No request goes out before an admin allows the address.
+         */
+        put: operations["save_service_api_v1_projects__project__check_services__name__put"];
+        post?: never;
+        /** Remove Service */
+        delete: operations["remove_service_api_v1_projects__project__check_services__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/check-services/{name}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Service
+         * @description Send one made-up answer to the service.
+         */
+        post: operations["test_service_api_v1_projects__project__check_services__name__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Project */
+        get: operations["project_api_v1_projects__project__messages_get"];
+        /**
+         * Save Project
+         * @description Team channel, own channel or inbox only (lead).
+         */
+        put: operations["save_project_api_v1_projects__project__messages_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/messages/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Project */
+        post: operations["test_project_api_v1_projects__project__messages_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/suites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suites
+         * @description The gates that the project made; ``*``: of every project you read.
+         */
+        get: operations["suites_api_v1_projects__project__suites_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/suites/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suite */
+        get: operations["suite_api_v1_projects__project__suites__name__get"];
+        /**
+         * Save Suite
+         * @description Make or change a draft (engineer or more). Audit: suite.save.
+         */
+        put: operations["save_suite_api_v1_projects__project__suites__name__put"];
+        post?: never;
+        /**
+         * Remove Suite
+         * @description Delete a gate that no agent uses (lead). Audit: suite.remove.
+         */
+        delete: operations["remove_suite_api_v1_projects__project__suites__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/suites/{name}/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose
+         * @description Ask a lead to publish the draft. Audit: suite.propose.
+         */
+        post: operations["propose_api_v1_projects__project__suites__name__propose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/suites/{name}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish
+         * @description Publish the draft as the next version (lead). Audit: suite.publish.
+         */
+        post: operations["publish_api_v1_projects__project__suites__name__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/suites/{name}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give Back
+         * @description Give a proposal back with a comment (lead). Audit: suite.give_back.
+         */
+        post: operations["give_back_api_v1_projects__project__suites__name__return_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/suites/{name}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trial
+         * @description The verdict of the last versions with the limits of the draft.
+         */
+        get: operations["trial_api_v1_projects__project__suites__name__trial_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1063,6 +2306,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{slug}/model-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Own Models
+         * @description What the signed-in person used and has left of each model today.
+         */
+        get: operations["own_models_api_v1_projects__slug__model_tokens_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{slug}/quota": {
         parameters: {
             query?: never;
@@ -1077,6 +2340,48 @@ export interface paths {
         get: operations["quota_api_v1_projects__slug__quota_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{slug}/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description Ask one model one question. The answer is not stored; it counts in
+         *     the daily limits of the project.
+         */
+        post: operations["ask_api_v1_projects__slug__try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{slug}/try-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Flow
+         * @description One question through a flow, with what every step gave. Nothing is
+         *     stored; the model calls count in the daily limit of the project.
+         */
+        post: operations["try_flow_api_v1_projects__slug__try_flow_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1255,6 +2560,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/revalidation/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Versions
+         * @description Each production version with its last checks, oldest first.
+         */
+        get: operations["versions_api_v1_revalidation_versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -1341,6 +2666,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue Run
+         * @description Start a new run with the answers of one that stopped or failed;
+         *     409 when it has none, or when its dataset changed.
+         */
+        post: operations["continue_run_api_v1_runs__run_id__continue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/events": {
         parameters: {
             query?: never;
@@ -1356,6 +2702,70 @@ export interface paths {
         get: operations["stream_events_api_v1_runs__run_id__events_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/nodes/{node_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Node Answers
+         * @description The answers of a node in a run that did not succeed (yet), after
+         *     the answer with the id ``after``. A run that succeeded has them in
+         *     the output of the node.
+         */
+        get: operations["node_answers_api_v1_runs__run_id__nodes__node_id__answers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause Run
+         * @description Hold a queued or running run; it keeps its answers. 409 when it
+         *     does not run.
+         */
+        post: operations["pause_run_api_v1_runs__run_id__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Run
+         * @description Let a paused run go on, with the same id; 409 when it is not
+         *     paused, or when its dataset changed.
+         */
+        post: operations["resume_run_api_v1_runs__run_id__resume_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1410,7 +2820,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Suites */
+        /**
+         * List Suites
+         * @description The built-in gates; with ``?project=`` its published ones too.
+         */
         get: operations["list_suites_api_v1_suites_get"];
         put?: never;
         post?: never;
@@ -1429,7 +2842,7 @@ export interface paths {
         };
         /**
          * Get Suite
-         * @description The suite file, parsed, with the hash that gate results carry.
+         * @description The suite, parsed, with the hash that gate results carry.
          */
         get: operations["get_suite_api_v1_suites__name__get"];
         put?: never;
@@ -1530,7 +2943,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update Agent */
+        patch: operations["update_agent_api_v1_teams__team__agents__agent__patch"];
         trace?: never;
     };
     "/api/v1/teams/{team}/agents/{agent}/datasets": {
@@ -1547,12 +2961,7 @@ export interface paths {
          */
         get: operations["of_agent_api_v1_teams__team__agents__agent__datasets_get"];
         put?: never;
-        /**
-         * Create
-         * @description A new golden set for the agent: a copy of its suite's dataset in
-         *     the agent's project. The agent's gates read it from now on.
-         */
-        post: operations["create_api_v1_teams__team__agents__agent__datasets_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1577,6 +2986,46 @@ export interface paths {
          *     suite is refused with 422.
          */
         put: operations["put_settings_api_v1_teams__team__agents__agent__gate_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team}/agents/{agent}/judge/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Judge Ask
+         * @description What a judge says about one of the samples.
+         */
+        post: operations["judge_ask_api_v1_teams__team__agents__agent__judge_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team}/agents/{agent}/judge/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Judge Samples
+         * @description Answers of the agent's last gate, to compare a judge with a person.
+         */
+        get: operations["judge_samples_api_v1_teams__team__agents__agent__judge_samples_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1714,6 +3163,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/teams/{team}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Team
+         * @description The channel of the team: its host only, never the full address.
+         */
+        get: operations["team_api_v1_teams__team__messages_get"];
+        /**
+         * Save Team
+         * @description Change the channel (lead). An admin must allow a new host once.
+         */
+        put: operations["save_team_api_v1_teams__team__messages_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team}/messages/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Team
+         * @description Send a test message; ``last_error`` says why it did not arrive.
+         */
+        post: operations["test_team_api_v1_teams__team__messages_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -1747,13 +3240,13 @@ export interface paths {
         head?: never;
         /**
          * Update User
-         * @description Deactivate or activate a user. Deactivation ends the sessions and
-         *     revokes the API keys of the user.
+         * @description Deactivate or activate a user, or give and take admin or auditor rights.
+         *     Deactivation ends the sessions and revokes the API keys.
          */
         patch: operations["update_user_api_v1_users__username__patch"];
         trace?: never;
     };
-    "/api/v1/users/{username}/password": {
+    "/api/v1/users/{username}/erase": {
         parameters: {
             query?: never;
             header?: never;
@@ -1761,12 +3254,73 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
         /**
-         * Reset Password
-         * @description A new password for another user. The sessions of the user end.
+         * Erase
+         * @description Delete the data of a deactivated user for good.
          */
-        put: operations["reset_password_api_v1_users__username__password_put"];
-        post?: never;
+        post: operations["erase_api_v1_users__username__erase_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{username}/password-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Password Link
+         * @description A link with which the user sets the own password. It works one
+         *     time, for 24 hours. The old password works until then.
+         */
+        post: operations["password_link_api_v1_users__username__password_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{username}/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Out
+         * @description End every session of a user. The password stays.
+         */
+        post: operations["sign_out_api_v1_users__username__sign_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{username}/two-step-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Two Step Off
+         * @description For a user without the phone and the recovery codes.
+         */
+        post: operations["two_step_off_api_v1_users__username__two_step_off_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1943,20 +3497,6 @@ export interface components {
             type: components["schemas"]["AgentType"];
         };
         /**
-         * AgentDatasetCreate
-         * @description A new golden set of an agent: a copy of its suite's dataset, then
-         *     the dataset of its gates.
-         */
-        AgentDatasetCreate: {
-            /**
-             * Description
-             * @default
-             */
-            description: string;
-            /** Name */
-            name: string;
-        };
-        /**
          * AgentDatasetUse
          * @description One dataset version that the gates of an agent read.
          */
@@ -1987,12 +3527,22 @@ export interface components {
         AgentDatasets: {
             /** Agent */
             agent: string;
+            /** Min Rows */
+            min_rows: number;
             /** Project */
             project: string;
             /** Suite */
             suite: string;
             /** Versions */
             versions: components["schemas"]["AgentDatasetUse"][];
+        };
+        /**
+         * AgentFlow
+         * @description The steps in their order. The last one gives the answer.
+         */
+        AgentFlow: {
+            /** Steps */
+            steps: (components["schemas"]["SearchStep"] | components["schemas"]["ModelStep"])[];
         };
         /** AgentRecord */
         AgentRecord: {
@@ -2020,6 +3570,18 @@ export interface components {
          * @enum {string}
          */
         AgentType: "extraction" | "rag" | "chat" | "tool" | "code" | "batch";
+        /**
+         * AgentUpdate
+         * @description Only the fields that change. The slug and the type stay.
+         */
+        AgentUpdate: {
+            /** Description */
+            description?: string | null;
+            /** On Call */
+            on_call?: string | null;
+            /** Owner */
+            owner?: string | null;
+        };
         /** ApiKeyCreate */
         ApiKeyCreate: {
             /**
@@ -2093,6 +3655,47 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        /** ArchiveChange */
+        ArchiveChange: {
+            /** Archived */
+            archived: boolean;
+            /** Key */
+            key: string;
+            kind: components["schemas"]["ArchiveKind"];
+            /** Project */
+            project?: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /**
+         * ArchiveKind
+         * @enum {string}
+         */
+        ArchiveKind: "agent" | "asset" | "prompt" | "workflow" | "team" | "suite" | "check_service" | "import";
+        /** ArchivedThing */
+        ArchivedThing: {
+            /** Archived At */
+            archived_at: string | null;
+            /** Archived By */
+            archived_by?: string | null;
+            /** Deleted On */
+            deleted_on?: string | null;
+            /** Key */
+            key: string;
+            kind: components["schemas"]["ArchiveKind"];
+            /** Name */
+            name: string;
+            /** Project */
+            project: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
         /** AssetDetail */
         AssetDetail: {
             /**
@@ -2114,6 +3717,8 @@ export interface components {
             official?: number | null;
             /** Project */
             project: string;
+            /** Used By */
+            used_by?: string[];
             /** Versions */
             versions: number;
         };
@@ -2141,6 +3746,8 @@ export interface components {
             official?: number | null;
             /** Project */
             project: string;
+            /** Used By */
+            used_by?: string[];
             /** Versions */
             versions: number;
         };
@@ -2213,6 +3820,12 @@ export interface components {
             /** Used By */
             used_by?: string[];
         };
+        /**
+         * AuditArea
+         * @description The groups of the log that a person looks for.
+         * @enum {string}
+         */
+        AuditArea: "releases" | "gates" | "access" | "providers";
         /** AuditEntry */
         AuditEntry: {
             /** Action */
@@ -2235,6 +3848,27 @@ export interface components {
             /** Target */
             target: string;
         };
+        /**
+         * AuditSearch
+         * @description What to find in the log. It is a body: an address stays in logs, and
+         *     the text can be the name of a person.
+         */
+        AuditSearch: {
+            area?: components["schemas"]["AuditArea"] | null;
+            /** Before */
+            before?: number | null;
+            /**
+             * Limit
+             * @default 100
+             */
+            limit: number;
+            /** Search */
+            search?: string | null;
+            /** Since */
+            since?: string | null;
+            /** Until */
+            until?: string | null;
+        };
         /** Body_add_file_api_v1_assets__asset_id__versions_post */
         Body_add_file_api_v1_assets__asset_id__versions_post: {
             /** File */
@@ -2247,6 +3881,18 @@ export interface components {
             /** Suite */
             suite?: string | null;
         };
+        /** Body_check_api_v1_assets_check_post */
+        Body_check_api_v1_assets_check_post: {
+            /** Fields */
+            fields?: string[] | null;
+            /** File */
+            file: string;
+            kind: components["schemas"]["AssetKind"];
+            /** Rules */
+            rules?: string | null;
+            /** Suite */
+            suite?: string | null;
+        };
         /** Body_create_api_v1_assets_post */
         Body_create_api_v1_assets_post: {
             /**
@@ -2254,11 +3900,17 @@ export interface components {
              * @default
              */
             description: string;
+            /** Fields */
+            fields?: string[] | null;
             /** File */
             file: string;
             kind: components["schemas"]["AssetKind"];
             /** Name */
             name: string;
+            /** Repairs */
+            repairs?: string | null;
+            /** Rules */
+            rules?: string | null;
             /** Suite */
             suite?: string | null;
         };
@@ -2325,6 +3977,55 @@ export interface components {
             /** Status */
             status?: ("pending" | "rejected") | null;
         };
+        /**
+         * ChannelWay
+         * @enum {string}
+         */
+        ChannelWay: "team" | "own" | "inbox";
+        /** CheckServiceCreated */
+        CheckServiceCreated: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Host */
+            host: string;
+            /** Name */
+            name: string;
+            /** Project */
+            project: string;
+            /** Secret */
+            secret?: string | null;
+            state: components["schemas"]["HostState"];
+        };
+        /**
+         * CheckServiceRecord
+         * @description A web service of the user that checks answers.
+         */
+        CheckServiceRecord: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Host */
+            host: string;
+            /** Name */
+            name: string;
+            /** Project */
+            project: string;
+            state: components["schemas"]["HostState"];
+        };
+        /** CheckServiceSave */
+        CheckServiceSave: {
+            /** Url */
+            url: string;
+        };
         /** CheckSummary */
         CheckSummary: {
             /** Difference */
@@ -2343,6 +4044,17 @@ export interface components {
             threshold?: number | null;
             /** Verdict */
             verdict: string;
+        };
+        /** DatasetFields */
+        DatasetFields: {
+            /** Fields */
+            fields: components["schemas"]["FieldReport"][];
+            /** Misfits */
+            misfits: components["schemas"]["FieldMisfit"][];
+            /** Rows */
+            rows: number;
+            /** Saved */
+            saved: boolean;
         };
         /** DatasetSample */
         DatasetSample: {
@@ -2378,6 +4090,19 @@ export interface components {
             suites: string[];
         };
         /**
+         * DayTokens
+         * @description The tokens of all people on one day (UTC).
+         */
+        DayTokens: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Tokens */
+            tokens: number;
+        };
+        /**
          * Decision
          * @description The latest stage change of a version, from the audit log.
          */
@@ -2395,6 +4120,30 @@ export interface components {
             reason: string;
             stage: components["schemas"]["Stage"];
         };
+        /**
+         * Described
+         * @description What is saved now.
+         */
+        Described: {
+            /** Description */
+            description: string;
+            /** Key */
+            key: string;
+            kind: components["schemas"]["DescribedKind"];
+        };
+        /**
+         * DescribedKind
+         * @enum {string}
+         */
+        DescribedKind: "asset" | "prompt" | "workflow";
+        /** DescriptionChange */
+        DescriptionChange: {
+            /** Description */
+            description: string;
+            /** Key */
+            key: string;
+            kind: components["schemas"]["DescribedKind"];
+        };
         /** DiffLine */
         DiffLine: {
             /**
@@ -2405,20 +4154,107 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** DocumentPieces */
+        DocumentPieces: {
+            /** Pieces */
+            pieces: string[];
+            /**
+             * Scores
+             * @default []
+             */
+            scores: number[];
+        };
+        /**
+         * DocumentText
+         * @description A part of the text of a document, from the character ``offset`` on.
+         */
+        DocumentText: {
+            /** Characters */
+            characters: number;
+            /** Offset */
+            offset: number;
+            /**
+             * Places
+             * @default []
+             */
+            places: number[];
+            /** Text */
+            text: string;
+        };
         /**
          * EgressChange
-         * @description The hosts of remote providers that the gateway may reach. In
-         *     local-only mode no remote host is reachable, whatever the list.
+         * @description The egress mode and the hosts of remote providers that the gateway
+         *     may reach. None: no change. In local-only mode no remote host is
+         *     reachable, whatever the list.
          */
         EgressChange: {
             /** Allowlist */
-            allowlist: string[];
+            allowlist?: string[] | null;
+            /** Mode */
+            mode?: ("local-only" | "allowlist") | null;
             /**
              * Reason
              * @default
              */
             reason: string;
         };
+        /** Estimate */
+        Estimate: {
+            /** Calls */
+            calls: number;
+            /** Cost */
+            cost: number | null;
+            /** Models */
+            models: components["schemas"]["ModelWork"][];
+            /** Most Tokens */
+            most_tokens: number | null;
+            /** Tokens */
+            tokens: number;
+            /** Tokens Left */
+            tokens_left: number | null;
+        };
+        /**
+         * EstimateRequest
+         * @description One kind of work.
+         */
+        EstimateRequest: {
+            gate?: components["schemas"]["GateWork"] | null;
+            lab?: components["schemas"]["LabWork"] | null;
+            /** Questions */
+            questions?: components["schemas"]["QuestionWork"][] | null;
+            /** Rest Of */
+            rest_of?: string | null;
+            workflow?: components["schemas"]["Workflow"] | null;
+        };
+        /**
+         * EverybodyTokens
+         * @description The daily tokens of each person without a number of their own. None:
+         *     no limit.
+         */
+        EverybodyTokens: {
+            /** Tokens Per Day */
+            tokens_per_day: number | null;
+        };
+        /**
+         * FailedVersion
+         * @description The newest version of an agent when its last gate says FAIL and it is
+         *     not live, also when it is a candidate.
+         */
+        FailedVersion: {
+            gate: components["schemas"]["GateRunRecord"];
+            /** Model */
+            model: string;
+            /** Number */
+            number: number;
+            /** Ref */
+            ref: string;
+            stage: components["schemas"]["Stage"];
+        };
+        /**
+         * FieldKind
+         * @enum {string}
+         */
+        FieldKind: "text" | "choice" | "number" | "boolean" | "date" | "json";
         /**
          * FieldMapping
          * @description Target field of the golden set → path in a trace record.
@@ -2432,14 +4268,129 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /**
+         * FieldMisfit
+         * @description One value that does not fit. ``row`` counts from 1.
+         */
+        FieldMisfit: {
+            /** Field */
+            field: string;
+            /** Problem */
+            problem: string;
+            /** Row */
+            row: number;
+        };
+        /**
+         * FieldReport
+         * @description How the rows of one version fit one rule.
+         */
+        FieldReport: {
+            /** Fits */
+            fits: number;
+            rule: components["schemas"]["FieldRule"];
+            /** Values */
+            values?: components["schemas"]["ValueCount"][];
+        };
+        /** FieldRule */
+        FieldRule: {
+            /**
+             * Case Sensitive
+             * @default true
+             */
+            case_sensitive: boolean;
+            /** @default text */
+            kind: components["schemas"]["FieldKind"];
+            /** Max Length */
+            max_length?: number | null;
+            /** Maximum */
+            maximum?: number | null;
+            /** Minimum */
+            minimum?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /**
+             * Unique
+             * @default false
+             */
+            unique: boolean;
+            /** @default none */
+            use: components["schemas"]["FieldUse"];
+            /** Values */
+            values?: string[];
+        };
+        /**
+         * FieldRules
+         * @description The rules of one dataset. A field without a rule takes every value.
+         */
+        FieldRules: {
+            /** Rules */
+            rules: components["schemas"]["FieldRule"][];
+        };
+        /**
+         * FieldUse
+         * @enum {string}
+         */
+        FieldUse: "question" | "answer" | "row_name" | "none";
+        /**
+         * FileCheck
+         * @description A file that passed the checks of an upload and is not stored yet. A
+         *     dataset has rows, a document has text. Neither: the text of this PDF
+         *     cannot be read now.
+         */
+        FileCheck: {
+            /** Characters */
+            characters?: number | null;
+            /**
+             * Fields
+             * @default []
+             */
+            fields: string[];
+            report?: components["schemas"]["DatasetFields"] | null;
+            /** Rows */
+            rows?: number | null;
+            /**
+             * Sample
+             * @default []
+             */
+            sample: {
+                [key: string]: unknown;
+            }[];
+            /** Text */
+            text?: string | null;
+            /**
+             * Wrong Rows
+             * @default []
+             */
+            wrong_rows: components["schemas"]["NumberedRow"][];
+        };
         /** FleetEntry */
         FleetEntry: {
             /** Agent */
             agent: string;
             agent_type: components["schemas"]["AgentType"];
+            /** Checked At */
+            checked_at?: string | null;
+            failed_newest?: components["schemas"]["FailedVersion"] | null;
+            /**
+             * Failing
+             * @default false
+             */
+            failing: boolean;
             gate: components["schemas"]["GateRunRecord"] | null;
+            /** Last Passed At */
+            last_passed_at?: string | null;
             /** Model */
             model: string;
+            /**
+             * Not Checked
+             * @default false
+             */
+            not_checked: boolean;
             /** Number */
             number: number;
             /** Project */
@@ -2449,6 +4400,39 @@ export interface components {
             stage: components["schemas"]["Stage"];
             /** Team */
             team: string | null;
+        };
+        /**
+         * FlowAnswer
+         * @description The answer of the last step; None when a step failed.
+         */
+        FlowAnswer: {
+            /** Error */
+            error?: string | null;
+            /** Latency S */
+            latency_s: number;
+            /**
+             * Load S
+             * @default 0
+             */
+            load_s: number;
+            /** Output */
+            output: string | null;
+            /** Steps */
+            steps: components["schemas"]["StepResult"][];
+            /** Ttft S */
+            ttft_s?: number | null;
+        };
+        /**
+         * FlowTrial
+         * @description A flow of the Studio, also one that nobody saved yet, and the fields
+         *     of one question.
+         */
+        FlowTrial: {
+            /** Fields */
+            fields: {
+                [key: string]: string;
+            };
+            flow: components["schemas"]["AgentFlow"];
         };
         /**
          * GateComparison
@@ -2486,6 +4470,11 @@ export interface components {
         GateRunRecord: {
             /** Baseline */
             baseline: string | null;
+            /**
+             * Can Continue
+             * @default false
+             */
+            can_continue: boolean;
             /** Changes */
             changes?: components["schemas"]["InputChange"][] | null;
             /**
@@ -2495,8 +4484,15 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string | null;
+            /** Dataset */
+            dataset?: string | null;
             /** Id */
             id: number;
+            /**
+             * Own Data
+             * @default true
+             */
+            own_data: boolean;
             resolved?: components["schemas"]["ResolvedInputs"] | null;
             /**
              * Reused
@@ -2510,6 +4506,8 @@ export interface components {
             /** Suite Hash */
             suite_hash: string;
             summary?: components["schemas"]["GateSummary"] | null;
+            /** Tries */
+            tries?: number | null;
             /** @default manual */
             trigger: components["schemas"]["GateTrigger"];
             usage?: components["schemas"]["RunUsage"] | null;
@@ -2528,6 +4526,8 @@ export interface components {
             dataset?: string | null;
             /** Dataset Version Id */
             dataset_version_id?: number | null;
+            judge?: components["schemas"]["JudgeCheck"] | null;
+            judge_agreement?: components["schemas"]["JudgeAgreement"] | null;
             /** Margin */
             margin?: number | null;
             /** P95 Max S */
@@ -2536,6 +4536,7 @@ export interface components {
             rates?: {
                 [key: string]: number;
             };
+            service?: components["schemas"]["ServiceCheck"] | null;
             /**
              * Suite
              * @default
@@ -2544,13 +4545,32 @@ export interface components {
         };
         /** GateSettingsView */
         GateSettingsView: {
+            /**
+             * Counts Lines
+             * @default false
+             */
+            counts_lines: boolean;
             /** Dataset */
-            dataset: string;
+            dataset: string | null;
+            /** Dataset Rows */
+            dataset_rows?: number | null;
+            /** Dataset Samples */
+            dataset_samples?: number | null;
+            /** Dataset Warnings */
+            dataset_warnings?: string[];
+            /** Min Rows */
+            min_rows: number;
             /** Required Fields */
             required_fields: string[];
             settings: components["schemas"]["GateSettings"];
+            /**
+             * Strictest
+             * @default 0
+             */
+            strictest: number;
             /** Suite */
             suite: string;
+            suite_judge?: components["schemas"]["JudgeCheck"] | null;
             /** Suite Margin */
             suite_margin?: number | null;
             /** Suite P95 Max S */
@@ -2559,6 +4579,7 @@ export interface components {
             suite_rates: {
                 [key: string]: number;
             };
+            suite_service?: components["schemas"]["ServiceCheck"] | null;
         };
         /**
          * GateSummary
@@ -2567,9 +4588,16 @@ export interface components {
         GateSummary: {
             /** Checks */
             checks: components["schemas"]["CheckSummary"][];
+            /**
+             * Cut Answers
+             * @default 0
+             */
+            cut_answers: number;
             latency: components["schemas"]["LatencySummary"] | null;
             /** Rates */
             rates: components["schemas"]["RateSummary"][];
+            /** Steps */
+            steps?: components["schemas"]["StepSummary"][];
         };
         /**
          * GateTrigger
@@ -2577,6 +4605,33 @@ export interface components {
          * @enum {string}
          */
         GateTrigger: "manual" | "ci" | "nightly";
+        /** GateWork */
+        GateWork: {
+            /** Agent */
+            agent: string;
+            /**
+             * Baseline
+             * @default production
+             */
+            baseline: string | number | null;
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /**
+             * Suite
+             * @default
+             */
+            suite: string;
+            /** Version */
+            version: number;
+        };
         /** GatewayStatus */
         GatewayStatus: {
             /** Egress Mode */
@@ -2609,6 +4664,49 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HostDecision */
+        HostDecision: {
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "allowed" | "refused";
+        };
+        /**
+         * HostState
+         * @enum {string}
+         */
+        HostState: "asked" | "allowed" | "refused";
+        /**
+         * HourTokens
+         * @description The tokens of one hour (UTC) of today.
+         */
+        HourTokens: {
+            /** Hour */
+            hour: number;
+            /** Tokens */
+            tokens: number;
+        };
+        /**
+         * HourUse
+         * @description The model use of one hour in the projects that the user opens.
+         */
+        HourUse: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Requests */
+            requests: number;
+            /** Tokens */
+            tokens: number;
+        };
         /**
          * ImportDetail
          * @description An import with what the mapping form needs: the paths that the
@@ -2623,6 +4721,11 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string | null;
+            /**
+             * Datasets
+             * @default []
+             */
+            datasets: string[];
             /** Filename */
             filename: string;
             format: components["schemas"]["TraceFormat"];
@@ -2631,6 +4734,13 @@ export interface components {
             mapping: components["schemas"]["FieldMapping"] | null;
             /** Paths */
             paths: string[];
+            /**
+             * Personal Data
+             * @default {}
+             */
+            personal_data: {
+                [key: string]: number;
+            };
             /** Project */
             project: string;
             /** Records */
@@ -2656,6 +4766,11 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string | null;
+            /**
+             * Datasets
+             * @default []
+             */
+            datasets: string[];
             /** Duplicates */
             duplicates: number;
             /** Filename */
@@ -2683,6 +4798,11 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string | null;
+            /**
+             * Datasets
+             * @default []
+             */
+            datasets: string[];
             /** Filename */
             filename: string;
             format: components["schemas"]["TraceFormat"];
@@ -2697,6 +4817,39 @@ export interface components {
             sha256: string;
             /** Skipped */
             skipped: number;
+        };
+        /** ImportedRecord */
+        ImportedRecord: {
+            /** Dataset Version Id */
+            dataset_version_id: number | null;
+            /** Fields */
+            fields: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: number;
+            /** Import Id */
+            import_id: number;
+            /** Missing */
+            missing: string[];
+            place?: components["schemas"]["RowPlace"] | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Reviewed By */
+            reviewed_by: string | null;
+            status: components["schemas"]["CandidateStatus"];
+            /** Trace Id */
+            trace_id: string;
+        };
+        /**
+         * ImportedRecords
+         * @description One page of the records of an import.
+         */
+        ImportedRecords: {
+            /** Records */
+            records: components["schemas"]["ImportedRecord"][];
+            /** Total */
+            total: number;
         };
         /**
          * InputChange
@@ -2719,6 +4872,8 @@ export interface components {
             display_name: string;
             /** Password */
             password: string;
+            /** Token */
+            token: string;
             /** Username */
             username: string;
         };
@@ -2801,6 +4956,168 @@ export interface components {
             /** Uses */
             uses: number;
         };
+        /**
+         * JudgeAgreement
+         * @description A judge counts only when it says the same as a person: at least
+         *     ``LEAST`` answers, ``SHARE`` of them alike, and a ``KAPPA`` that luck does
+         *     not explain. A judge that always says good agrees often when most answers
+         *     are good, but its kappa is 0.
+         */
+        JudgeAgreement: {
+            /** Good */
+            good?: number | null;
+            /** Missed */
+            missed?: number | null;
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
+            /** Same */
+            same: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * JudgeCheck
+         * @description A second model reads each answer and says good or bad.
+         */
+        JudgeCheck: {
+            /** Min Ci Lower */
+            min_ci_lower: number;
+            /** Model */
+            model: string;
+            /** Question */
+            question: string;
+        };
+        /** JudgeOpinion */
+        JudgeOpinion: {
+            /** Good */
+            good: boolean;
+            /** Item Id */
+            item_id: string;
+            /** Text */
+            text: string;
+        };
+        /** JudgeQuestion */
+        JudgeQuestion: {
+            /** Item Id */
+            item_id: string;
+            /** Model */
+            model: string;
+            /** Question */
+            question: string;
+        };
+        /** JudgeSample */
+        JudgeSample: {
+            /** Answer */
+            answer: string;
+            /** Expected */
+            expected: string | null;
+            /** Fields */
+            fields: {
+                [key: string]: unknown;
+            };
+            /** Item Id */
+            item_id: string;
+        };
+        /** JudgeSamples */
+        JudgeSamples: {
+            /** Gate Id */
+            gate_id: number | null;
+            /** Samples */
+            samples: components["schemas"]["JudgeSample"][];
+        };
+        /** KeepingChange */
+        KeepingChange: {
+            /** Archived Days */
+            archived_days: number;
+            /** Audit Days */
+            audit_days: number;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Run Days */
+            run_days: number;
+        };
+        /**
+         * KeepingSettings
+         * @description Days. 0: for ever.
+         */
+        KeepingSettings: {
+            /**
+             * Archived Days
+             * @default 30
+             */
+            archived_days: number;
+            /**
+             * Audit Days
+             * @default 365
+             */
+            audit_days: number;
+            /**
+             * Run Days
+             * @default 90
+             */
+            run_days: number;
+            /** Starts At */
+            starts_at?: string | null;
+        };
+        /**
+         * LabMode
+         * @enum {string}
+         */
+        LabMode: "always" | "needed" | "off";
+        /** LabPower */
+        LabPower: {
+            /** Installed */
+            installed: boolean;
+            /** Memory Mb */
+            memory_mb?: number | null;
+            mode: components["schemas"]["LabMode"];
+            /** Name */
+            name: string;
+            /**
+             * Needed By
+             * @default []
+             */
+            needed_by: string[];
+            /** Running */
+            running: boolean;
+            /** Switchable */
+            switchable: boolean;
+        };
+        /** LabPowerChange */
+        LabPowerChange: {
+            /** Modes */
+            modes?: {
+                [key: string]: components["schemas"]["LabMode"];
+            };
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Sleep After Min
+             * @default 15
+             */
+            sleep_after_min: number;
+        };
+        /** LabPowerReport */
+        LabPowerReport: {
+            /** Labs */
+            labs: components["schemas"]["LabPower"][];
+            /** Sleep After Min */
+            sleep_after_min: number;
+        };
         /** LabStatus */
         LabStatus: {
             /** Healthy */
@@ -2809,8 +5126,27 @@ export interface components {
             installed: boolean;
             /** Name */
             name: string;
+            /**
+             * Off
+             * @default false
+             */
+            off: boolean;
             /** Profile */
             profile: string;
+        };
+        /** LabWork */
+        LabWork: {
+            /**
+             * Body
+             * @default {}
+             */
+            body: {
+                [key: string]: unknown;
+            };
+            /** Lab */
+            lab: string;
+            /** Path */
+            path: string;
         };
         /** LatencyRow */
         LatencyRow: {
@@ -2833,6 +5169,11 @@ export interface components {
         };
         /** LatencySummary */
         LatencySummary: {
+            /**
+             * Load S
+             * @default 0
+             */
+            load_s: number;
             /** N */
             n: number;
             /** P50 */
@@ -2856,8 +5197,61 @@ export interface components {
             /** P95 Max S */
             p95_max_s: number;
         };
+        /**
+         * LinkToken
+         * @description The secret of an invite or a password link. It travels in the body: an
+         *     address stays in logs and in the history of the browser.
+         */
+        LinkToken: {
+            /** Token */
+            token: string;
+        };
+        /** LiveAnswer */
+        LiveAnswer: {
+            /** Answer */
+            answer: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * LiveQuestion
+         * @description The fields that the prompts of the agent use. Most agents need
+         *     ``question`` only.
+         * @example {
+         *       "question": "Can I return it?"
+         *     }
+         */
+        LiveQuestion: {
+            /** Question */
+            question?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * LiveUse
+         * @description What the live address did today (UTC). No text is kept, only counts.
+         */
+        LiveUse: {
+            /** Answers */
+            answers: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Errors */
+            errors: number;
+            /** P95 S */
+            p95_s: number | null;
+            /** Project Limit */
+            project_limit: number | null;
+            /** Project Requests */
+            project_requests: number;
+        };
         /** LoginRequest */
         LoginRequest: {
+            /** Code */
+            code?: string | null;
             /** Password */
             password: string;
             /** Username */
@@ -2867,14 +5261,31 @@ export interface components {
         MeResponse: {
             /** Admin Permissions */
             admin_permissions: string[];
+            /**
+             * Admins
+             * @default []
+             */
+            admins: string[];
             /** Display Name */
             display_name: string;
             /** Is Admin */
             is_admin: boolean;
+            /**
+             * Is Auditor
+             * @default false
+             */
+            is_auditor: boolean;
+            /**
+             * Own Projects
+             * @default []
+             */
+            own_projects: string[];
             /** Permissions */
             permissions: {
                 [key: string]: string[];
             };
+            /** Personal Project */
+            personal_project?: string | null;
             /**
              * Project Permissions
              * @default {}
@@ -2893,6 +5304,21 @@ export interface components {
             roles: {
                 [key: string]: components["schemas"]["Role"];
             };
+            /**
+             * Tour Seen
+             * @default true
+             */
+            tour_seen: boolean;
+            /**
+             * Two Step
+             * @default false
+             */
+            two_step: boolean;
+            /**
+             * Two Step Needed
+             * @default false
+             */
+            two_step_needed: boolean;
             /** User Id */
             user_id: number;
             /** Username */
@@ -2951,6 +5377,57 @@ export interface components {
              */
             rate: number;
         };
+        /**
+         * ModelAdd
+         * @description A model of a provider, and the name that agents use for it.
+         */
+        ModelAdd: {
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /** Provider */
+            provider: string;
+        };
+        /**
+         * ModelLimit
+         * @description The daily tokens of one model. None: no limit.
+         */
+        ModelLimit: {
+            /** Instead */
+            instead?: string | null;
+            /** People */
+            people?: {
+                [key: string]: number;
+            };
+            /** Projects */
+            projects?: {
+                [key: string]: number;
+            };
+            /** Tokens For All */
+            tokens_for_all?: number | null;
+            /** Tokens Per Person */
+            tokens_per_person?: number | null;
+        };
+        /** ModelLimitChange */
+        ModelLimitChange: {
+            /** Instead */
+            instead?: string | null;
+            /** Model */
+            model: string;
+            /** People */
+            people?: {
+                [key: string]: number;
+            };
+            /** Projects */
+            projects?: {
+                [key: string]: number;
+            };
+            /** Tokens For All */
+            tokens_for_all?: number | null;
+            /** Tokens Per Person */
+            tokens_per_person?: number | null;
+        };
         /** ModelList */
         ModelList: {
             /**
@@ -2976,6 +5453,81 @@ export interface components {
             provider?: string | null;
         };
         /**
+         * ModelStatus
+         * @description A model name of the gateway that is not one of the local Ollama.
+         */
+        ModelStatus: {
+            /** Added */
+            added: boolean;
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /** Provider */
+            provider: string;
+        };
+        /**
+         * ModelStep
+         * @description Asks a model.
+         */
+        ModelStep: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "model";
+            /**
+             * Max Tokens
+             * @default 512
+             */
+            max_tokens: number;
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /**
+             * System
+             * @default
+             */
+            system: string;
+            /**
+             * Temperature
+             * @default 0
+             */
+            temperature: number;
+            /** Template */
+            template: string;
+        };
+        /** ModelTokenReport */
+        ModelTokenReport: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Hours */
+            hours: components["schemas"]["HourTokens"][];
+            /** Models */
+            models: components["schemas"]["ModelTokens"][];
+        };
+        /**
+         * ModelTokens
+         * @description One model: its use today and its limits.
+         */
+        ModelTokens: {
+            limit: components["schemas"]["ModelLimit"] | null;
+            /** Model */
+            model: string;
+            /** People */
+            people: {
+                [key: string]: number;
+            };
+            /** Requests Today */
+            requests_today: number;
+            /** Tokens Today */
+            tokens_today: number;
+        };
+        /**
          * ModelUsage
          * @description The tokens of one model in a run, and their cost.
          */
@@ -2995,6 +5547,63 @@ export interface components {
              * @default
              */
             provider: string;
+        };
+        /**
+         * ModelWork
+         * @description The calls of one model.
+         */
+        ModelWork: {
+            /** Asleep */
+            asleep?: boolean | null;
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Completion Tokens
+             * @default 0
+             */
+            completion_tokens: number;
+            /** Cost */
+            cost?: number | null;
+            /** Model */
+            model: string;
+            /**
+             * Most Tokens
+             * @default 0
+             */
+            most_tokens: number;
+            /**
+             * Prompt Tokens
+             * @default 0
+             */
+            prompt_tokens: number;
+            /**
+             * Provider
+             * @default
+             */
+            provider: string;
+        };
+        /**
+         * NameChange
+         * @description A new name for a dataset or a corpus.
+         */
+        NameChange: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * Named
+         * @description What is saved now.
+         */
+        Named: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
         };
         /** NightReport */
         NightReport: {
@@ -3033,6 +5642,22 @@ export interface components {
             started_at: string;
             /** Started By */
             started_by: string | null;
+        };
+        /**
+         * NodeAnswer
+         * @description One answer of a node that still works: what the model said to one item.
+         */
+        NodeAnswer: {
+            /** Id */
+            id: number;
+            /** Item Id */
+            item_id: string;
+            /** Rerun */
+            rerun: number;
+            /** Row */
+            row: {
+                [key: string]: unknown;
+            };
         };
         /**
          * NodeDescription
@@ -3080,6 +5705,8 @@ export interface components {
         };
         /** NodeRunRecord */
         NodeRunRecord: {
+            /** Answered */
+            answered?: number | null;
             /** Attempts */
             attempts: number;
             /** Duration S */
@@ -3090,6 +5717,8 @@ export interface components {
             error_type: string | null;
             /** Finished At */
             finished_at: string | null;
+            /** Last Answer At */
+            last_answer_at?: string | null;
             /** Node Id */
             node_id: string;
             /** Node Type */
@@ -3101,53 +5730,123 @@ export interface components {
             /** Started At */
             started_at: string | null;
             status: components["schemas"]["NodeRunStatus"];
+            /** Total */
+            total?: number | null;
         };
         /**
          * NodeRunStatus
          * @enum {string}
          */
         NodeRunStatus: "pending" | "running" | "succeeded" | "failed" | "skipped";
+        /**
+         * NoteChange
+         * @description A field that is left out does not change.
+         */
+        NoteChange: {
+            /** Body */
+            body?: string | null;
+            /** Needs Answer */
+            needs_answer?: boolean | null;
+        };
         /** NoteCreate */
         NoteCreate: {
+            /** Answers */
+            answers?: number | null;
             /** Body */
             body: string;
+            /**
+             * Needs Answer
+             * @default false
+             */
+            needs_answer: boolean;
             /** Target */
             target: string;
             target_kind: components["schemas"]["NoteTarget"];
         };
         /** NoteRecord */
         NoteRecord: {
+            /** Answers */
+            answers: number | null;
             /** Author */
             author: string | null;
             /** Body */
             body: string;
+            /** Can Delete */
+            can_delete: boolean;
+            /** Can Edit */
+            can_edit: boolean;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /** Edited At */
+            edited_at: string | null;
             /** Id */
             id: number;
+            /** Mentions */
+            mentions: string[];
+            /** Needs Answer */
+            needs_answer: boolean;
             /** Project */
             project: string;
+            /** Solved At */
+            solved_at: string | null;
+            /** Solved By */
+            solved_by: string | null;
             /** Target */
             target: string;
             target_kind: components["schemas"]["NoteTarget"];
+        };
+        /** NoteSolve */
+        NoteSolve: {
+            /**
+             * Solved
+             * @default true
+             */
+            solved: boolean;
         };
         /**
          * NoteTarget
          * @enum {string}
          */
-        NoteTarget: "agent" | "version" | "gate" | "dataset_version";
-        /** ObservabilityReport */
+        NoteTarget: "agent" | "version" | "gate" | "dataset_version" | "suite";
+        /**
+         * NumberedRow
+         * @description One row of a file with its number, from 1.
+         */
+        NumberedRow: {
+            /** Fields */
+            fields: {
+                [key: string]: unknown;
+            };
+            /** Row */
+            row: number;
+        };
+        /**
+         * ObservabilityReport
+         * @description Platform admins and auditors read the whole platform. Another user
+         *     reads the use of the projects that they can open, and nothing of others.
+         */
         ObservabilityReport: {
+            /** Days */
+            days: number;
+            /**
+             * Hours
+             * @default []
+             */
+            hours: components["schemas"]["HourUse"][];
+            /** Platform */
+            platform: boolean;
+            /** Projects */
+            projects: components["schemas"]["ProjectUse"][];
             /** Reachable */
             reachable: boolean;
             /** Rejections */
             rejections: components["schemas"]["Rejection"][];
             /** Rows */
             rows: components["schemas"]["LatencyRow"][];
-            runs: components["schemas"]["RunCounts"];
+            runs: components["schemas"]["RunCounts"] | null;
             totals: components["schemas"]["GatewayTotals"] | null;
             /**
              * Window
@@ -3169,6 +5868,246 @@ export interface components {
             version?: number | null;
         };
         /**
+         * OllamaChange
+         * @description None: the first address of the installation.
+         */
+        OllamaChange: {
+            /** Url */
+            url?: string | null;
+        };
+        /**
+         * OllamaReport
+         * @description The Ollama in use, and the ones found on this computer.
+         */
+        OllamaReport: {
+            /** Changed */
+            changed: boolean;
+            /** Connected */
+            connected: boolean;
+            /** Found */
+            found: components["schemas"]["OllamaServer"][];
+            /** Url */
+            url: string;
+        };
+        /**
+         * OllamaServer
+         * @description An address with an answer from Ollama.
+         */
+        OllamaServer: {
+            /** Models */
+            models: string[];
+            /** This Computer */
+            this_computer: boolean;
+            /** Url */
+            url: string;
+        };
+        /**
+         * OpenSession
+         * @description A browser where the user is signed in.
+         */
+        OpenSession: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Device */
+            device: string;
+            /** Here */
+            here: boolean;
+            /** Id */
+            id: string;
+        };
+        /** OperationChange */
+        OperationChange: {
+            /**
+             * Admin Two Step
+             * @default false
+             */
+            admin_two_step: boolean;
+            /**
+             * Max Age Days
+             * @default 7
+             */
+            max_age_days: number;
+            /** Max Running */
+            max_running: number;
+            /** Max Running Per Project */
+            max_running_per_project: number;
+            /**
+             * Message Language
+             * @default en
+             * @enum {string}
+             */
+            message_language: "en" | "tr";
+            /**
+             * Morning Hour Utc
+             * @default 6
+             */
+            morning_hour_utc: number;
+            /** Nightly Hour Utc */
+            nightly_hour_utc: number;
+            /**
+             * Nightly On
+             * @default true
+             */
+            nightly_on: boolean;
+            /**
+             * Proof Hours
+             * @default 26
+             */
+            proof_hours: number;
+            /**
+             * Public Url
+             * @default
+             */
+            public_url: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** OperationSettings */
+        OperationSettings: {
+            /**
+             * Admin Two Step
+             * @default false
+             */
+            admin_two_step: boolean;
+            /**
+             * Max Age Days
+             * @default 7
+             */
+            max_age_days: number;
+            /** Max Running */
+            max_running: number;
+            /** Max Running Per Project */
+            max_running_per_project: number;
+            /**
+             * Message Language
+             * @default en
+             * @enum {string}
+             */
+            message_language: "en" | "tr";
+            /**
+             * Morning Hour Utc
+             * @default 6
+             */
+            morning_hour_utc: number;
+            /** Nightly Hour Utc */
+            nightly_hour_utc: number;
+            /**
+             * Nightly On
+             * @default true
+             */
+            nightly_on: boolean;
+            /**
+             * Proof Hours
+             * @default 26
+             */
+            proof_hours: number;
+            /**
+             * Public Url
+             * @default
+             */
+            public_url: string;
+        };
+        /** OutboundHost */
+        OutboundHost: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Asked By */
+            asked_by: string | null;
+            /** Decided By */
+            decided_by?: string | null;
+            /** Host */
+            host: string;
+            /** Purpose */
+            purpose: string;
+            state: components["schemas"]["HostState"];
+        };
+        /**
+         * OwnModelTokens
+         * @description What the signed-in person has left of one model today.
+         */
+        OwnModelTokens: {
+            /** Model */
+            model: string;
+            /** Tokens Left */
+            tokens_left: number | null;
+            /** Tokens Today */
+            tokens_today: number;
+        };
+        /**
+         * OwnSuite
+         * @description A gate that a project made itself.
+         */
+        OwnSuite: {
+            /** Base */
+            base: string;
+            base_suite: components["schemas"]["Suite"] | null;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /** Changed By */
+            changed_by: string | null;
+            /** Created By */
+            created_by: string | null;
+            draft: components["schemas"]["Suite"];
+            /** Name */
+            name: string;
+            /** Project */
+            project: string;
+            state: components["schemas"]["OwnSuiteState"];
+            /** Used By */
+            used_by: string[];
+            /** Versions */
+            versions: components["schemas"]["OwnSuiteVersion"][];
+        };
+        /** OwnSuiteReturn */
+        OwnSuiteReturn: {
+            /** Reason */
+            reason: string;
+        };
+        /** OwnSuiteSave */
+        OwnSuiteSave: {
+            /** Base */
+            base: string;
+            suite: components["schemas"]["Suite"];
+        };
+        /**
+         * OwnSuiteState
+         * @enum {string}
+         */
+        OwnSuiteState: "draft" | "proposed" | "published";
+        /** OwnSuiteVersion */
+        OwnSuiteVersion: {
+            /** Number */
+            number: number;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Published By */
+            published_by: string | null;
+            suite: components["schemas"]["Suite"];
+        };
+        /**
+         * OwnTokens
+         * @description The daily tokens of one person. None: the number for everybody.
+         */
+        OwnTokens: {
+            /** Tokens Per Day */
+            tokens_per_day: number | null;
+        };
+        /**
          * PairedSettings
          * @description Non-inferiority against the baseline: the candidate may be at most
          *     ``margin`` worse (one-sided lower bound at level 1 - alpha).
@@ -3176,7 +6115,7 @@ export interface components {
         PairedSettings: {
             /**
              * Alpha
-             * @default 0.05
+             * @default 0.025
              */
             alpha: number;
             /**
@@ -3195,13 +6134,70 @@ export interface components {
             /** Password */
             password: string;
         };
-        /**
-         * PasswordReset
-         * @description A new password that an admin gives to another user.
-         */
-        PasswordReset: {
+        /** PasswordConfirm */
+        PasswordConfirm: {
             /** Password */
             password: string;
+        };
+        /**
+         * PasswordLinkCreated
+         * @description The token is shown once. The page of the link is ``/password/<token>``.
+         */
+        PasswordLinkCreated: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Token */
+            token: string;
+        };
+        /** PasswordLinkPreview */
+        PasswordLinkPreview: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** First */
+            first: boolean;
+            /** Username */
+            username: string;
+        };
+        /**
+         * PasswordLinkRecord
+         * @description What a user sees of the links that an admin made for them.
+         */
+        PasswordLinkRecord: {
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Id */
+            id: number;
+            /** Open */
+            open: boolean;
+            /** Seen At */
+            seen_at: string | null;
+            /** Used At */
+            used_at: string | null;
+        };
+        /** PasswordLinkUse */
+        PasswordLinkUse: {
+            /** Password */
+            password: string;
+            /** Token */
+            token: string;
         };
         /**
          * PendingChange
@@ -3216,6 +6212,65 @@ export interface components {
             suite: string;
             /** Version */
             version: string;
+        };
+        /** PersonLimit */
+        PersonLimit: {
+            /** Display Name */
+            display_name: string;
+            /** Own */
+            own: number | null;
+            /** Tokens Today */
+            tokens_today: number;
+            /** Username */
+            username: string;
+        };
+        /**
+         * PersonLimits
+         * @description Everybody's daily tokens (platform admin).
+         */
+        PersonLimits: {
+            /**
+             * Days
+             * @default []
+             */
+            days: components["schemas"]["DayTokens"][];
+            /** People */
+            people: components["schemas"]["PersonLimit"][];
+            /** Tokens Per Day */
+            tokens_per_day: number | null;
+        };
+        /**
+         * PersonTokens
+         * @description The daily tokens of the signed-in person, all projects together.
+         */
+        PersonTokens: {
+            /** Tokens Per Day */
+            tokens_per_day: number | null;
+            /** Tokens Today */
+            tokens_today: number;
+        };
+        /**
+         * PieceQuestion
+         * @description A question to the document search, with the settings of an agent.
+         */
+        PieceQuestion: {
+            /**
+             * Chunk Overlap
+             * @default 30
+             */
+            chunk_overlap: number;
+            /**
+             * Chunk Size
+             * @default 300
+             */
+            chunk_size: number;
+            /** Question */
+            question: string;
+            /**
+             * Top K
+             * @default 2
+             */
+            top_k: number;
         };
         /** Port */
         Port: {
@@ -3251,6 +6306,70 @@ export interface components {
         PriceList: {
             /** Prices */
             prices: components["schemas"]["ProviderPrice"][];
+        };
+        /**
+         * ProfileUpdate
+         * @description What a user changes of the own account. The username stays: records
+         *     and API clients name the user with it.
+         */
+        ProfileUpdate: {
+            /** Display Name */
+            display_name: string;
+        };
+        /** ProjectChannel */
+        ProjectChannel: {
+            /**
+             * Also Team
+             * @default false
+             */
+            also_team: boolean;
+            /**
+             * Host
+             * @default
+             */
+            host: string;
+            /**
+             * Last Error
+             * @default
+             */
+            last_error: string;
+            /** Last Sent At */
+            last_sent_at?: string | null;
+            /**
+             * Morning
+             * @default false
+             */
+            morning: boolean;
+            /**
+             * On Action
+             * @default true
+             */
+            on_action: boolean;
+            /** Project */
+            project: string;
+            state?: components["schemas"]["HostState"] | null;
+            way: components["schemas"]["ChannelWay"];
+        };
+        /** ProjectChannelSave */
+        ProjectChannelSave: {
+            /**
+             * Also Team
+             * @default false
+             */
+            also_team: boolean;
+            /**
+             * Morning
+             * @default false
+             */
+            morning: boolean;
+            /**
+             * On Action
+             * @default true
+             */
+            on_action: boolean;
+            /** Url */
+            url?: string | null;
+            way: components["schemas"]["ChannelWay"];
         };
         /** ProjectCounts */
         ProjectCounts: {
@@ -3302,6 +6421,18 @@ export interface components {
             role: components["schemas"]["ProjectRole"];
         };
         /**
+         * ProjectName
+         * @description A project as an admin sees it in a choice: its name, no content.
+         */
+        ProjectName: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Team */
+            team?: string | null;
+        };
+        /**
          * ProjectQuota
          * @description The limits of a project and its use today (UTC).
          */
@@ -3311,6 +6442,7 @@ export interface components {
              * Format: date
              */
             day: string;
+            person: components["schemas"]["PersonTokens"];
             /** Project */
             project: string;
             /** Requests Per Day */
@@ -3326,6 +6458,11 @@ export interface components {
         ProjectRecord: {
             /** Archived */
             archived: boolean;
+            /**
+             * Ask
+             * @default []
+             */
+            ask: string[];
             counts: components["schemas"]["ProjectCounts"];
             /**
              * Created At
@@ -3366,6 +6503,18 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /**
+         * ProjectUse
+         * @description The model use of one project in the last days.
+         */
+        ProjectUse: {
+            /** Project */
+            project: string;
+            /** Requests */
+            requests: number;
+            /** Tokens */
+            tokens: number;
+        };
         /** PromptCreate */
         PromptCreate: {
             /**
@@ -3373,6 +6522,8 @@ export interface components {
              * @default
              */
             description: string;
+            /** Known Version */
+            known_version?: number | null;
             /** Name */
             name: string;
             /**
@@ -3406,6 +6557,8 @@ export interface components {
             name: string;
             /** Project */
             project: string;
+            /** Uses */
+            uses?: components["schemas"]["PromptUse"][];
             /** Versions */
             versions: number;
         };
@@ -3463,6 +6616,8 @@ export interface components {
             name: string;
             /** Project */
             project: string;
+            /** Uses */
+            uses?: components["schemas"]["PromptUse"][];
             /** Versions */
             versions: number;
         };
@@ -3485,6 +6640,8 @@ export interface components {
         };
         /** PromptText */
         PromptText: {
+            /** Known Version */
+            known_version?: number | null;
             /**
              * Note
              * @default
@@ -3497,6 +6654,17 @@ export interface components {
             system: string;
             /** Template */
             template: string;
+        };
+        /**
+         * PromptUse
+         * @description An agent version with a prompt text, and its last gate result.
+         */
+        PromptUse: {
+            /** Ref */
+            ref: string;
+            stage: components["schemas"]["Stage"];
+            /** Verdict */
+            verdict: string | null;
         };
         /** PromptVersionCreated */
         PromptVersionCreated: {
@@ -3523,6 +6691,8 @@ export interface components {
             template: string;
             /** Used By */
             used_by?: string[];
+            /** Uses */
+            uses?: components["schemas"]["PromptUse"][];
             /** Variables */
             variables: string[];
         };
@@ -3549,6 +6719,8 @@ export interface components {
             template: string;
             /** Used By */
             used_by?: string[];
+            /** Uses */
+            uses?: components["schemas"]["PromptUse"][];
             /** Variables */
             variables: string[];
         };
@@ -3571,6 +6743,25 @@ export interface components {
              * @default
              */
             reason: string;
+        };
+        /**
+         * ProviderAdd
+         * @description An OpenAI-compatible server, for example vLLM or LM Studio.
+         */
+        ProviderAdd: {
+            /** Base Url */
+            base_url: string;
+        };
+        /**
+         * ProviderKeyChange
+         * @description A key goes in only: no answer and no audit entry has it.
+         */
+        ProviderKeyChange: {
+            /**
+             * Key
+             * Format: password
+             */
+            key: string;
         };
         /**
          * ProviderPrice
@@ -3596,8 +6787,15 @@ export interface components {
         ProviderReport: {
             /** Allowlist */
             allowlist: string[];
+            /**
+             * Egress Locked
+             * @default false
+             */
+            egress_locked: boolean;
             /** Egress Mode */
             egress_mode: string;
+            /** Models */
+            models?: components["schemas"]["ModelStatus"][];
             /** Providers */
             providers: components["schemas"]["ProviderStatus"][];
         };
@@ -3606,6 +6804,11 @@ export interface components {
          * @description One provider of the gateway. The value of a key is never shown.
          */
         ProviderStatus: {
+            /**
+             * Added
+             * @default false
+             */
+            added: boolean;
             /** Allowed */
             allowed: boolean;
             /** Host */
@@ -3614,12 +6817,40 @@ export interface components {
             key_env: string;
             /** Key Set */
             key_set: boolean;
+            /**
+             * Key Source
+             * @default
+             */
+            key_source: string;
             /** Kind */
             kind: string;
             /** Local */
             local: boolean;
             /** Name */
             name: string;
+        };
+        /**
+         * QuestionWork
+         * @description A text for one model, asked ``times`` times.
+         */
+        QuestionWork: {
+            /**
+             * Max Tokens
+             * @default 512
+             */
+            max_tokens: number;
+            /** Model */
+            model: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Times
+             * @default 1
+             */
+            times: number;
         };
         /**
          * QueuedRun
@@ -3697,6 +6928,36 @@ export interface components {
             /** Min Ci Lower */
             min_ci_lower: number;
         };
+        /**
+         * RecordSearch
+         * @description Which records to read. The text is from users: it is never in an address.
+         */
+        RecordSearch: {
+            /**
+             * Limit
+             * @default 25
+             */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /**
+             * Search
+             * @default
+             */
+            search: string;
+            status?: components["schemas"]["CandidateStatus"] | null;
+        };
+        /**
+         * RecoveryCodes
+         * @description Each code replaces the phone one time. They are shown one time.
+         */
+        RecoveryCodes: {
+            /** Codes */
+            codes: string[];
+        };
         /** Rejection */
         Rejection: {
             /** Count */
@@ -3705,6 +6966,17 @@ export interface components {
             key: string;
             /** Reason */
             reason: string;
+        };
+        /**
+         * RemoveThing
+         * @description Delete one archived thing now and for good.
+         */
+        RemoveThing: {
+            /** Key */
+            key: string;
+            kind: components["schemas"]["ArchiveKind"];
+            /** Project */
+            project?: string | null;
         };
         /**
          * ResolvedInputs
@@ -3721,9 +6993,15 @@ export interface components {
             corpus_sha256?: string | null;
             /** Dataset Sha256 */
             dataset_sha256?: string | null;
+            /** Documents */
+            documents?: {
+                [key: string]: string;
+            };
             judge?: components["schemas"]["ResolvedModel"] | null;
             /** Prompt Ref */
             prompt_ref?: number | null;
+            /** Steps */
+            steps?: components["schemas"]["ResolvedModel"][];
         };
         /**
          * ResolvedModel
@@ -3767,10 +7045,24 @@ export interface components {
          */
         Role: "viewer" | "engineer" | "lead";
         /**
+         * RowPlace
+         * @description The dataset version that took a record.
+         */
+        RowPlace: {
+            /** Dataset Id */
+            dataset_id: number;
+            /** Name */
+            name: string;
+            /** Number */
+            number: number;
+        };
+        /**
          * RowsVersion
          * @description A new dataset version from rows, e.g. a golden set edited in the UI.
          */
         RowsVersion: {
+            /** Known Version */
+            known_version?: number | null;
             /**
              * Note
              * @default
@@ -3814,8 +7106,33 @@ export interface components {
             /** Waiting */
             waiting: number;
         };
+        /**
+         * RunFigure
+         * @description The first rate that the gate node of a run checked.
+         */
+        RunFigure: {
+            /** Lower */
+            lower: number;
+            /** Name */
+            name: string;
+            /** Proportion */
+            proportion: number;
+            /** Threshold */
+            threshold?: number | null;
+            /** Upper */
+            upper: number;
+            /** Verdict */
+            verdict: string;
+        };
         /** RunRecord */
         RunRecord: {
+            /** Answered */
+            answered?: number | null;
+            /**
+             * Can Continue
+             * @default false
+             */
+            can_continue: boolean;
             /**
              * Created At
              * Format: date-time
@@ -3823,8 +7140,11 @@ export interface components {
             created_at: string;
             /** Error */
             error: string | null;
+            figure?: components["schemas"]["RunFigure"] | null;
             /** Finished At */
             finished_at: string | null;
+            /** Gate Id */
+            gate_id?: number | null;
             /** Id */
             id: string;
             /** Nodes */
@@ -3833,10 +7153,20 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+            /** Problem */
+            problem?: string | null;
             /** Project */
             project?: string | null;
+            /** Started By */
+            started_by?: string | null;
+            /** Started From */
+            started_from?: string | null;
             status: components["schemas"]["RunStatus"];
+            /** Total */
+            total?: number | null;
             usage?: components["schemas"]["RunUsage"] | null;
+            /** Verdict */
+            verdict?: string | null;
             workflow: components["schemas"]["Workflow"];
             /** Workflow Id */
             workflow_id?: number | null;
@@ -3854,6 +7184,8 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+            /** Started From */
+            started_from?: string | null;
             workflow: components["schemas"]["Workflow"];
             /** Workflow Version Id */
             workflow_version_id?: number | null;
@@ -3862,21 +7194,36 @@ export interface components {
          * RunStatus
          * @enum {string}
          */
-        RunStatus: "queued" | "running" | "succeeded" | "failed" | "stopped";
+        RunStatus: "queued" | "running" | "succeeded" | "failed" | "paused" | "stopped";
         /** RunSummary */
         RunSummary: {
+            /** Answered */
+            answered?: number | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            figure?: components["schemas"]["RunFigure"] | null;
             /** Finished At */
             finished_at: string | null;
+            /** Gate Id */
+            gate_id?: number | null;
             /** Id */
             id: string;
+            /** Problem */
+            problem?: string | null;
             /** Project */
             project?: string | null;
+            /** Started By */
+            started_by?: string | null;
+            /** Started From */
+            started_from?: string | null;
             status: components["schemas"]["RunStatus"];
+            /** Total */
+            total?: number | null;
+            /** Verdict */
+            verdict?: string | null;
             /** Workflow Id */
             workflow_id?: number | null;
             /** Workflow Name */
@@ -3903,15 +7250,18 @@ export interface components {
          * ScorerConfig
          * @description Scorer choice and its options.
          *
-         *     - ``contains``: the expected output occurs in the answer (case-insensitive).
-         *     - ``exact``: the answer equals the expected output after trimming
-         *       whitespace (case-insensitive).
+         *     Texts compare as words (``AnswerText``): without case and punctuation,
+         *     and numbers by value.
+         *
+         *     - ``contains``: the expected output occurs in the answer as whole words.
+         *       It does not see a wrong answer that also names the right one.
+         *     - ``exact``: the answer equals the expected output.
          *     - ``label_set``: the expected label occurs in the answer and no other
-         *       label from ``labels`` occurs (case-insensitive, whole words).
+         *       label from ``labels`` occurs.
          *     - ``regex``: ``pattern`` matches the answer. If ``pattern`` is empty,
          *       the expected output is used as the pattern.
          *     - ``json_field``: the answer holds a JSON object and ``field`` equals
-         *       the expected output (compared as trimmed, case-insensitive strings).
+         *       the expected output.
          */
         ScorerConfig: {
             /**
@@ -3935,6 +7285,100 @@ export interface components {
              * @default
              */
             pattern: string;
+        };
+        /**
+         * SearchStep
+         * @description Finds the pieces of a document that fit a text.
+         */
+        SearchStep: {
+            /**
+             * Chunk Overlap
+             * @default 30
+             */
+            chunk_overlap: number;
+            /**
+             * Chunk Size
+             * @default 300
+             */
+            chunk_size: number;
+            /**
+             * Corpus Ref
+             * @description sha256 of one corpus version, or the name of a corpus
+             */
+            corpus_ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "search";
+            /** Name */
+            name: string;
+            /**
+             * Query
+             * @default {question}
+             */
+            query: string;
+            /**
+             * Top K
+             * @default 2
+             */
+            top_k: number;
+        };
+        /** SecurityAlert */
+        SecurityAlert: {
+            /** Action */
+            action: string;
+            /** Actor */
+            actor?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            kind: components["schemas"]["SecurityAlertKind"];
+            /**
+             * Target
+             * @default
+             */
+            target: string;
+        };
+        /**
+         * SecurityAlertKind
+         * @enum {string}
+         */
+        SecurityAlertKind: "burst" | "egress" | "rights" | "keeping" | "file";
+        /**
+         * ServiceCheck
+         * @description A web service of the project says good or bad for each answer.
+         */
+        ServiceCheck: {
+            /** Min Ci Lower */
+            min_ci_lower: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ServiceTrial
+         * @description One made-up answer for the service, to see that it works.
+         */
+        ServiceTrial: {
+            /**
+             * Answer
+             * @default Hello
+             */
+            answer: string;
+            /** Expected */
+            expected?: string | null;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
         };
         /**
          * SettingDiff
@@ -3984,6 +7428,73 @@ export interface components {
             stage: components["schemas"]["Stage"];
         };
         /**
+         * StepResult
+         * @description What one step gave for one question.
+         */
+        StepResult: {
+            /** Completion Tokens */
+            completion_tokens?: number | null;
+            /**
+             * Cut
+             * @default false
+             */
+            cut: boolean;
+            /** Error */
+            error?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "search" | "model";
+            /**
+             * Latency S
+             * @default 0
+             */
+            latency_s: number;
+            /**
+             * Load S
+             * @default 0
+             */
+            load_s: number;
+            /** Model */
+            model?: string | null;
+            /** Name */
+            name: string;
+            /** Output */
+            output?: string | null;
+            /** Pieces */
+            pieces?: string[];
+            /** Prompt Tokens */
+            prompt_tokens?: number | null;
+            /** Source Found */
+            source_found?: boolean | null;
+        };
+        /**
+         * StepSummary
+         * @description What one step did in all questions of a gate.
+         */
+        StepSummary: {
+            /** Errors */
+            errors: number;
+            /** Kind */
+            kind: string;
+            /** Model */
+            model?: string | null;
+            /** N */
+            n: number;
+            /** Name */
+            name: string;
+            /** P95 S */
+            p95_s?: number | null;
+            /**
+             * Wrong Answers
+             * @default 0
+             */
+            wrong_answers: number;
+            /** Wrong Here */
+            wrong_here?: number | null;
+        };
+        /**
          * Suite
          * @description A gate profile: data, scoring and thresholds. Versioned in git.
          */
@@ -4004,6 +7515,7 @@ export interface components {
             json_schema?: {
                 [key: string]: unknown;
             } | null;
+            judge?: components["schemas"]["JudgeCheck"] | null;
             /**
              * @default {
              *       "latency": 20,
@@ -4025,6 +7537,7 @@ export interface components {
              */
             review: boolean;
             scorer?: components["schemas"]["ScorerConfig"] | null;
+            service?: components["schemas"]["ServiceCheck"] | null;
             /**
              * Version
              * @default 1
@@ -4048,6 +7561,8 @@ export interface components {
         };
         /** SuiteDataset */
         SuiteDataset: {
+            /** Asks */
+            asks?: string[] | null;
             /** Expected Field */
             expected_field?: string | null;
             /** Fields */
@@ -4065,6 +7580,22 @@ export interface components {
             /** Suite Hash */
             suite_hash: string;
         };
+        /**
+         * SuiteTrialRow
+         * @description One version: its verdict, and the verdict with the changed gate.
+         */
+        SuiteTrialRow: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Gate Id */
+            gate_id: number;
+            /** Version */
+            version: string;
+            /** Why */
+            why: string;
+        };
         /** SystemStatus */
         SystemStatus: {
             /**
@@ -4078,13 +7609,61 @@ export interface components {
              * @default []
              */
             labs: components["schemas"]["LabStatus"][];
+            /**
+             * Nightly On
+             * @default true
+             */
+            nightly_on: boolean;
             runs: components["schemas"]["RunCounts"];
+        };
+        /** TeamChannel */
+        TeamChannel: {
+            /**
+             * Host
+             * @default
+             */
+            host: string;
+            /**
+             * Last Error
+             * @default
+             */
+            last_error: string;
+            /** Last Sent At */
+            last_sent_at?: string | null;
+            /**
+             * Morning
+             * @default false
+             */
+            morning: boolean;
+            /**
+             * On Action
+             * @default true
+             */
+            on_action: boolean;
+            state?: components["schemas"]["HostState"] | null;
+            /** Team */
+            team: string;
+        };
+        /** TeamChannelSave */
+        TeamChannelSave: {
+            /**
+             * Morning
+             * @default false
+             */
+            morning: boolean;
+            /**
+             * On Action
+             * @default true
+             */
+            on_action: boolean;
+            /** Url */
+            url?: string | null;
         };
         /** TeamCreate */
         TeamCreate: {
             /**
              * Lead
-             * @description Username of the first lead; none: no member
+             * @description Username of the first lead. None: no member
              */
             lead?: string | null;
             /** Name */
@@ -4105,10 +7684,37 @@ export interface components {
             /** Slug */
             slug: string;
         };
-        /** TeamUpdate */
+        /**
+         * TeamUpdate
+         * @description Only the fields that change.
+         */
         TeamUpdate: {
+            /** Name */
+            name?: string | null;
             /** Rollback Needs Gate */
-            rollback_needs_gate: boolean;
+            rollback_needs_gate?: boolean | null;
+        };
+        /**
+         * TextSearch
+         * @description A part of a document, and the words to find in it. A search is a POST:
+         *     its words can be personal data, and an address stays in logs.
+         */
+        TextSearch: {
+            /**
+             * Find
+             * @default
+             */
+            find: string;
+            /**
+             * Limit
+             * @default 4000
+             */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
         };
         /**
          * TraceFormat
@@ -4149,6 +7755,75 @@ export interface components {
             /** Trace Id */
             trace_id: string;
         };
+        /** TrialAnswer */
+        TrialAnswer: {
+            /** Completion Tokens */
+            completion_tokens?: number | null;
+            /** Latency S */
+            latency_s: number;
+            /**
+             * Load S
+             * @default 0
+             */
+            load_s: number;
+            /** Model */
+            model: string;
+            /** Output */
+            output: string;
+            /** Prompt Tokens */
+            prompt_tokens?: number | null;
+            /** Tokens Per S */
+            tokens_per_s?: number | null;
+            /** Ttft S */
+            ttft_s?: number | null;
+        };
+        /** TrialQuestion */
+        TrialQuestion: {
+            /**
+             * Max Tokens
+             * @default 512
+             */
+            max_tokens: number;
+            /** Model */
+            model: string;
+            /** Question */
+            question: string;
+            /**
+             * System
+             * @default
+             */
+            system: string;
+            /**
+             * Temperature
+             * @default 0
+             */
+            temperature: number;
+        };
+        /** TwoStepCode */
+        TwoStepCode: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * TwoStepStart
+         * @description For the authenticator app: the QR code shows ``address``.
+         */
+        TwoStepStart: {
+            /** Address */
+            address: string;
+            /** Secret */
+            secret: string;
+        };
+        /**
+         * UpstreamModels
+         * @description The models that a provider offers with its key.
+         */
+        UpstreamModels: {
+            /** Models */
+            models: string[];
+            /** Provider */
+            provider: string;
+        };
         /** UserCreate */
         UserCreate: {
             /**
@@ -4161,6 +7836,11 @@ export interface components {
              * @default false
              */
             is_admin: boolean;
+            /**
+             * Is Auditor
+             * @default false
+             */
+            is_auditor: boolean;
             /** Password */
             password?: string | null;
             /** Username */
@@ -4176,13 +7856,32 @@ export interface components {
             is_active: boolean;
             /** Is Admin */
             is_admin: boolean;
+            /**
+             * Is Auditor
+             * @default false
+             */
+            is_auditor: boolean;
+            /** Last Seen At */
+            last_seen_at?: string | null;
+            /**
+             * Two Step
+             * @default false
+             */
+            two_step: boolean;
             /** Username */
             username: string;
         };
-        /** UserUpdate */
+        /**
+         * UserUpdate
+         * @description What an admin changes of another user; only the fields that change.
+         */
         UserUpdate: {
             /** Is Active */
-            is_active: boolean;
+            is_active?: boolean | null;
+            /** Is Admin */
+            is_admin?: boolean | null;
+            /** Is Auditor */
+            is_auditor?: boolean | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -4218,6 +7917,78 @@ export interface components {
             /** Valid */
             valid: boolean;
         };
+        /** ValueCount */
+        ValueCount: {
+            /** Rows */
+            rows: number;
+            /** Value */
+            value: string;
+        };
+        /** Verdict */
+        Verdict: {
+            /** Completion Tokens */
+            completion_tokens?: number | null;
+            /** Good */
+            good: boolean;
+            /** Latency S */
+            latency_s?: number | null;
+            /** Prompt Tokens */
+            prompt_tokens?: number | null;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /**
+         * VersionCreate
+         * @description A new version. Without ``prompt.version`` the registry gives the number
+         *     of the prompt text; ``label`` is a name for people and changes nothing.
+         */
+        VersionCreate: {
+            /**
+             * Corpus Ref
+             * @description sha256 of one corpus version, or the name of a corpus: the gate then reads its official version, else its latest
+             */
+            corpus_ref?: string | null;
+            /**
+             * Judge
+             * @description Gateway model name of the judge
+             */
+            judge?: string | null;
+            /** Known Version */
+            known_version?: number | null;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Model
+             * @description Gateway model name or alias
+             */
+            model: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            prompt: components["schemas"]["PromptSpec"];
+            /**
+             * Prompt Ref
+             * @description Id of the saved prompt version of the prompt
+             */
+            prompt_ref?: number | null;
+            rag?: components["schemas"]["RagSpec"] | null;
+            /**
+             * Steps
+             * @description The steps before the answer, in order. The last step is ``model`` with ``prompt``: it gives the answer
+             */
+            steps?: (components["schemas"]["SearchStep"] | components["schemas"]["ModelStep"])[] | null;
+            /** Tools */
+            tools?: {
+                [key: string]: unknown;
+            }[];
+        };
         /** VersionCreated */
         VersionCreated: {
             /**
@@ -4237,6 +8008,11 @@ export interface components {
             /** Created By */
             created_by: string | null;
             decision?: components["schemas"]["Decision"] | null;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
             /** Last Gate */
             last_gate: string | null;
             /** Number */
@@ -4245,6 +8021,38 @@ export interface components {
             ref: string;
             spec: components["schemas"]["VersionSpec"];
             stage: components["schemas"]["Stage"];
+        };
+        /**
+         * VersionNight
+         * @description What one check did with one version.
+         */
+        VersionNight: {
+            /** Gate Id */
+            gate_id: number | null;
+            /** Night Id */
+            night_id: number;
+            outcome: components["schemas"]["RevalidationOutcome"];
+            /** Reason */
+            reason: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Verdict */
+            verdict: string | null;
+        };
+        /**
+         * VersionNights
+         * @description A production version and its last checks, oldest first.
+         */
+        VersionNights: {
+            /** Nights */
+            nights: components["schemas"]["VersionNight"][];
+            /** Project */
+            project: string;
+            /** Version */
+            version: string;
         };
         /** VersionRecord */
         VersionRecord: {
@@ -4263,6 +8071,11 @@ export interface components {
             /** Created By */
             created_by: string | null;
             decision?: components["schemas"]["Decision"] | null;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
             /** Last Gate */
             last_gate: string | null;
             /** Number */
@@ -4306,6 +8119,11 @@ export interface components {
              */
             prompt_ref?: number | null;
             rag?: components["schemas"]["RagSpec"] | null;
+            /**
+             * Steps
+             * @description The steps before the answer, in order. The last step is ``model`` with ``prompt``: it gives the answer
+             */
+            steps?: (components["schemas"]["SearchStep"] | components["schemas"]["ModelStep"])[] | null;
             /** Tools */
             tools?: {
                 [key: string]: unknown;
@@ -4355,6 +8173,8 @@ export interface components {
              * @default
              */
             description: string;
+            /** Known Version */
+            known_version?: number | null;
             /** Layout */
             layout?: {
                 [key: string]: unknown;
@@ -4439,6 +8259,8 @@ export interface components {
          * @description A workflow to save as a version.
          */
         WorkflowSave: {
+            /** Known Version */
+            known_version?: number | null;
             /** Layout */
             layout?: {
                 [key: string]: unknown;
@@ -4548,6 +8370,478 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_api_v1_admin_keeping_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepingSettings"];
+                };
+            };
+        };
+    };
+    set_api_v1_admin_keeping_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepingChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepingSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    labs_api_v1_admin_labs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabPowerReport"];
+                };
+            };
+        };
+    };
+    set_labs_api_v1_admin_labs_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabPowerChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabPowerReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    models_api_v1_admin_model_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTokenReport"];
+                };
+            };
+        };
+    };
+    set_model_api_v1_admin_model_tokens_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelLimitChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTokenReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_model_api_v1_admin_models_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_model_api_v1_admin_models__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ollama_api_v1_admin_ollama_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OllamaReport"];
+                };
+            };
+        };
+    };
+    set_ollama_api_v1_admin_ollama_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OllamaChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OllamaReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_api_v1_admin_operation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationSettings"];
+                };
+            };
+        };
+    };
+    set_api_v1_admin_operation_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperationChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hosts_api_v1_admin_outbound_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundHost"][];
+                };
+            };
+        };
+    };
+    decide_api_v1_admin_outbound__host__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                host: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundHost"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    people_api_v1_admin_person_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonLimits"];
+                };
+            };
+        };
+    };
+    set_everybody_api_v1_admin_person_tokens_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EverybodyTokens"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonLimits"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_person_api_v1_admin_person_tokens__username__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnTokens"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonLimits"];
                 };
             };
             /** @description Validation Error */
@@ -4704,6 +8998,26 @@ export interface operations {
             };
         };
     };
+    project_names_api_v1_admin_provider_projects_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectName"][];
+                };
+            };
+        };
+    };
     providers_api_v1_admin_providers_get: {
         parameters: {
             query?: never;
@@ -4720,6 +9034,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderReport"];
+                };
+            };
+        };
+    };
+    add_provider_api_v1_admin_providers__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_provider_api_v1_admin_providers__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_key_api_v1_admin_providers__name__key_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderKeyChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_key_api_v1_admin_providers__name__key_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upstream_models_api_v1_admin_providers__name__models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpstreamModels"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -4823,6 +9300,43 @@ export interface operations {
             };
         };
     };
+    update_agent_api_v1_agents__agent__patch: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: never;
+            path: {
+                agent: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     of_agent_api_v1_agents__agent__datasets_get: {
         parameters: {
             query?: {
@@ -4838,43 +9352,6 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentDatasets"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_api_v1_agents__agent__datasets_post: {
-        parameters: {
-            query?: {
-                project?: string | null;
-            };
-            header?: never;
-            path: {
-                agent: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AgentDatasetCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4963,6 +9440,76 @@ export interface operations {
             };
         };
     };
+    judge_ask_api_v1_agents__agent__judge_ask_post: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: never;
+            path: {
+                agent: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JudgeQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeOpinion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    judge_samples_api_v1_agents__agent__judge_samples_get: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: never;
+            path: {
+                agent: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeSamples"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_versions_api_v1_agents__agent__versions_get: {
         parameters: {
             query?: {
@@ -5009,7 +9556,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VersionSpec"];
+                "application/json": components["schemas"]["VersionCreate"];
             };
         };
         responses: {
@@ -5177,6 +9724,134 @@ export interface operations {
             };
         };
     };
+    all_api_v1_archive_get: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivedThing"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_v1_archive_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivedThing"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_v1_archive_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveThing"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_api_v1_asset_names_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Named"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_assets_api_v1_assets_get: {
         parameters: {
             query?: {
@@ -5244,6 +9919,41 @@ export interface operations {
             };
         };
     };
+    check_api_v1_assets_check_post: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_check_api_v1_assets_check_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_asset_api_v1_assets__asset_id__get: {
         parameters: {
             query?: never;
@@ -5262,6 +9972,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fields_api_v1_assets__asset_id__fields_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetFields"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_fields_api_v1_assets__asset_id__fields_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldRules"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetFields"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    try_fields_api_v1_assets__asset_id__fields_try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldRules"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetFields"];
                 };
             };
             /** @description Validation Error */
@@ -5447,6 +10258,42 @@ export interface operations {
             };
         };
     };
+    pieces_api_v1_assets__asset_id__versions__number__pieces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PieceQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPieces"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     rows_api_v1_assets__asset_id__versions__number__rows_get: {
         parameters: {
             query?: {
@@ -5482,18 +10329,110 @@ export interface operations {
             };
         };
     };
+    text_api_v1_assets__asset_id__versions__number__text_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextSearch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentText"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_audit_api_v1_audit_get: {
         parameters: {
             query?: {
                 limit?: number;
                 action?: string | null;
                 before?: number | null;
+                actor?: string | null;
+                since?: string | null;
+                until?: string | null;
             };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_alerts_api_v1_audit_alerts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAlert"][];
+                };
+            };
+        };
+    };
+    search_audit_api_v1_audit_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditSearch"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -5654,6 +10593,74 @@ export interface operations {
             };
         };
     };
+    describe_api_v1_descriptions_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DescriptionChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Described"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    estimate_api_v1_estimates_post: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Estimate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     fleet_api_v1_fleet_get: {
         parameters: {
             query?: {
@@ -5770,6 +10777,37 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateRunRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_api_v1_gates__gate_id__continue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gate_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5990,16 +11028,86 @@ export interface operations {
             };
         };
     };
-    preview_api_v1_invites__token__get: {
+    records_api_v1_imports__import_id__records_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                token: string;
+                import_id: number;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordSearch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportedRecords"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_api_v1_invites_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_v1_invites_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkToken"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -6021,28 +11129,61 @@ export interface operations {
             };
         };
     };
-    accept_api_v1_invites__token__accept_post: {
+    ask_api_v1_live__project___agent__post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                token: string;
+                project: string;
+                agent: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InviteAccept"];
+                "application/json": components["schemas"]["LiveQuestion"];
             };
         };
         responses: {
             /** @description Successful Response */
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MeResponse"];
+                    "application/json": components["schemas"]["LiveAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_api_v1_live__project___agent__use_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                agent: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveUse"];
                 };
             };
             /** @description Validation Error */
@@ -6072,6 +11213,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    change_profile_api_v1_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6158,6 +11332,37 @@ export interface operations {
             };
         };
     };
+    confirm_api_v1_me_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     change_password_api_v1_me_password_put: {
         parameters: {
             query?: never;
@@ -6185,6 +11390,213 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_links_api_v1_me_password_links_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordLinkRecord"][];
+                };
+            };
+        };
+    };
+    cancel_link_api_v1_me_password_links_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    links_seen_api_v1_me_password_links_seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sessions_api_v1_me_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenSession"][];
+                };
+            };
+        };
+    };
+    end_session_api_v1_me_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tour_seen_api_v1_me_tour_seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    two_step_off_api_v1_me_two_step_off_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoStepCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    two_step_on_api_v1_me_two_step_on_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoStepCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    two_step_start_api_v1_me_two_step_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoStepStart"];
                 };
             };
         };
@@ -6246,6 +11658,8 @@ export interface operations {
                 project?: string | null;
                 target_kind?: components["schemas"]["NoteTarget"] | null;
                 target?: string | null;
+                open?: boolean;
+                for_me?: boolean;
             };
             header?: never;
             path?: never;
@@ -6308,6 +11722,134 @@ export interface operations {
             };
         };
     };
+    remove_api_v1_notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_v1_notes__note_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    seen_api_v1_notes__note_id__seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    solve_api_v1_notes__note_id__solve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteSolve"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     observability_api_v1_observability_get: {
         parameters: {
             query?: never;
@@ -6324,6 +11866,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObservabilityReport"];
+                };
+            };
+        };
+    };
+    link_api_v1_password_links_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkToken"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordLinkPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_link_api_v1_password_links_use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordLinkUse"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6379,6 +11987,499 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    services_api_v1_projects__project__check_services_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckServiceRecord"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_service_api_v1_projects__project__check_services__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckServiceSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckServiceCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_service_api_v1_projects__project__check_services__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckServiceRecord"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_service_api_v1_projects__project__check_services__name__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceTrial"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Verdict"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_api_v1_projects__project__messages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectChannel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_project_api_v1_projects__project__messages_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectChannelSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectChannel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_project_api_v1_projects__project__messages_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectChannel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suites_api_v1_projects__project__suites_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnSuite"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suite_api_v1_projects__project__suites__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnSuite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_suite_api_v1_projects__project__suites__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnSuiteSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnSuite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_suite_api_v1_projects__project__suites__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_api_v1_projects__project__suites__name__propose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnSuite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_api_v1_projects__project__suites__name__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnSuite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_back_api_v1_projects__project__suites__name__return_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnSuiteReturn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnSuite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trial_api_v1_projects__project__suites__name__trial_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuiteTrialRow"][];
                 };
             };
             /** @description Validation Error */
@@ -6591,6 +12692,39 @@ export interface operations {
             };
         };
     };
+    own_models_api_v1_projects__slug__model_tokens_get: {
+        parameters: {
+            query?: {
+                model?: string[] | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnModelTokens"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     quota_api_v1_projects__slug__quota_get: {
         parameters: {
             query?: never;
@@ -6609,6 +12743,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectQuota"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_v1_projects__slug__try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    try_flow_api_v1_projects__slug__try_flow_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlowTrial"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowAnswer"];
                 };
             };
             /** @description Validation Error */
@@ -6932,6 +13136,37 @@ export interface operations {
             };
         };
     };
+    versions_api_v1_revalidation_versions_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionNights"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_runs_api_v1_runs_get: {
         parameters: {
             query?: {
@@ -6939,6 +13174,7 @@ export interface operations {
                 offset?: number;
                 workflow_id?: number | null;
                 project?: string | null;
+                status?: components["schemas"]["RunStatus"] | null;
             };
             header?: never;
             path?: never;
@@ -7095,6 +13331,37 @@ export interface operations {
             };
         };
     };
+    continue_run_api_v1_runs__run_id__continue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     stream_events_api_v1_runs__run_id__events_get: {
         parameters: {
             query?: never;
@@ -7112,6 +13379,103 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    node_answers_api_v1_runs__run_id__nodes__node_id__answers_get: {
+        parameters: {
+            query?: {
+                after?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeAnswer"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_run_api_v1_runs__run_id__pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_run_api_v1_runs__run_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunAccepted"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -7188,7 +13552,9 @@ export interface operations {
     };
     list_suites_api_v1_suites_get: {
         parameters: {
-            query?: never;
+            query?: {
+                project?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7204,11 +13570,22 @@ export interface operations {
                     "application/json": string[];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     get_suite_api_v1_suites__name__get: {
         parameters: {
-            query?: never;
+            query?: {
+                project?: string | null;
+            };
             header?: never;
             path: {
                 name: string;
@@ -7444,6 +13821,43 @@ export interface operations {
             };
         };
     };
+    update_agent_api_v1_teams__team__agents__agent__patch: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: never;
+            path: {
+                agent: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     of_agent_api_v1_teams__team__agents__agent__datasets_get: {
         parameters: {
             query?: {
@@ -7459,43 +13873,6 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentDatasets"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_api_v1_teams__team__agents__agent__datasets_post: {
-        parameters: {
-            query?: {
-                project?: string | null;
-            };
-            header?: never;
-            path: {
-                agent: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AgentDatasetCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7584,6 +13961,76 @@ export interface operations {
             };
         };
     };
+    judge_ask_api_v1_teams__team__agents__agent__judge_ask_post: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: never;
+            path: {
+                agent: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JudgeQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeOpinion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    judge_samples_api_v1_teams__team__agents__agent__judge_samples_get: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: never;
+            path: {
+                agent: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeSamples"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_versions_api_v1_teams__team__agents__agent__versions_get: {
         parameters: {
             query?: {
@@ -7630,7 +14077,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VersionSpec"];
+                "application/json": components["schemas"]["VersionCreate"];
             };
         };
         responses: {
@@ -7960,6 +14407,103 @@ export interface operations {
             };
         };
     };
+    team_api_v1_teams__team__messages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamChannel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_team_api_v1_teams__team__messages_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamChannelSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamChannel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_team_api_v1_teams__team__messages_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamChannel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_users_api_v1_users_get: {
         parameters: {
             query?: never;
@@ -8048,7 +14592,7 @@ export interface operations {
             };
         };
     };
-    reset_password_api_v1_users__username__password_put: {
+    erase_api_v1_users__username__erase_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -8057,11 +14601,96 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasswordReset"];
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
+    };
+    password_link_api_v1_users__username__password_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordLinkCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_out_api_v1_users__username__sign_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    two_step_off_api_v1_users__username__two_step_off_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {

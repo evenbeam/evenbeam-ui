@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { UserMinus } from 'lucide-react';
 import { api } from '../api/client';
 import { ApiError } from '../api/errors';
-import { keys, useProjectMembers, useProjects } from '../api/queries';
+import { keys, useProjectMembers, useProjects, useUsers } from '../api/queries';
 import type { Project, Role, Team } from '../api/types';
-import { Button, Card, CardHeader, Chips, Table, Td, TextField, Th, useToast } from '../components/ui';
+import { Card, Menu, Table, Td, Th, useToast } from '../components/ui';
+import { useAccess } from '../auth/session';
+import { formatAgo } from '../lib/format';
 import { cn } from '../lib/utils';
 import { t } from '../i18n';
 
@@ -14,8 +16,8 @@ const ROLES: Role[] = ['viewer', 'engineer', 'lead'];
 export function TeamMembers({ team, canManage }: { team: Team; canManage: boolean }) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [username, setUsername] = useState('');
-  const [role, setRole] = useState<Role>('engineer');
+  const admin = useAccess()?.canAdmin('user.manage') ?? false;
+  const seen = new Map((useUsers(admin).data ?? []).map((user) => [user.username, user.last_seen_at]));
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.teams });
   const fail = (error: Error) => toast(error instanceof ApiError ? error.message : t('The change failed.'), 'error');
@@ -28,10 +30,7 @@ export function TeamMembers({ team, canManage }: { team: Team; canManage: boolea
           body: { role: member.role },
         })
       ).data,
-    onSuccess: () => {
-      setUsername('');
-      void refresh();
-    },
+    onSuccess: () => void refresh(),
     onError: fail,
   });
   const removeMember = useMutation({
@@ -43,16 +42,10 @@ export function TeamMembers({ team, canManage }: { team: Team; canManage: boolea
   });
 
   const members = Object.entries(team.members).sort(([a], [b]) => a.localeCompare(b));
-  const add = (event: FormEvent) => {
-    event.preventDefault();
-    setMember.mutate({ username, role });
-  };
-
   const leads = members.filter(([, memberRole]) => memberRole === 'lead').length;
   return (
     <>
       <Card className="overflow-hidden">
-        <CardHeader title={t('Members')} note={t('a lead is lead in every project, the others need a role in it')} />
         {members.length === 0 ? (
           <p className="border-t border-line px-[18px] py-3 text-[13px] text-ink-muted">{t('No members.')}</p>
         ) : (
@@ -60,8 +53,9 @@ export function TeamMembers({ team, canManage }: { team: Team; canManage: boolea
             <thead>
               <tr>
                 <Th>{t('Name')}</Th>
-                <Th>{t('Team role')}</Th>
-                <Th>{t('Role in projects')}</Th>
+                <Th>{t('Role')}</Th>
+                <Th>{t('Works in')}</Th>
+                {admin && <Th>{t('Last seen')}</Th>}
                 <Th>
                   <span className="sr-only">{t('Actions')}</span>
                 </Th>
@@ -84,19 +78,20 @@ export function TeamMembers({ team, canManage }: { team: Team; canManage: boolea
                           className="h-[34px] w-32 rounded-lg border border-line-strong bg-well px-2 text-[13px] text-ink"
                         >
                           {ROLES.map((option) => (
-                            <option key={option}>{option}</option>
+                            <option key={option} value={option}>
+                              {t(option)}
+                            </option>
                           ))}
                         </select>
                       ) : (
                         memberRole
                       )}
                     </Td>
-                    <Td className="text-ink-muted">{memberRole === 'lead' ? t('lead in every project') : <ProjectRoles team={team.slug} member={member} />}</Td>
+                    <Td className="text-ink-muted">{memberRole === 'lead' ? t('every project') : <ProjectRoles team={team.slug} member={member} />}</Td>
+                    {admin && <Td className="whitespace-nowrap text-ink-muted">{seen.get(member) ? formatAgo(seen.get(member)!) : t('never')}</Td>}
                     <Td className="text-right">
                       {canManage && !last && (
-                        <Button size="sm" onClick={() => removeMember.mutate(member)} aria-label={t('Remove {0}', member)}>
-                          {t('Remove')}
-                        </Button>
+<Menu label={t('More for {0}', member)} items={[{ label: t('Take out of the team'), Icon: UserMinus, onSelect: () => removeMember.mutate(member), danger: true }]} />
                       )}
                     </Td>
                   </tr>
@@ -106,25 +101,6 @@ export function TeamMembers({ team, canManage }: { team: Team; canManage: boolea
           </Table>
         )}
       </Card>
-      {canManage && (
-        <Card>
-          <CardHeader title={t('Add a member')} />
-          <form onSubmit={add}>
-            <div className="flex flex-col gap-4 px-[18px] pb-4">
-              <TextField label={t('Username')} required value={username} onChange={(e) => setUsername(e.target.value)} />
-              <div className="flex flex-col gap-1.5">
-                <span className="text-[13px] text-ink-soft">{t('Role')}</span>
-                <Chips label={t('Role')} value={role} onChange={setRole} options={ROLES.map((option) => ({ value: option, label: option }))} />
-              </div>
-            </div>
-            <div className="flex justify-end border-t border-line px-[18px] py-3">
-              <Button type="submit" variant="primary" busy={setMember.isPending} disabled={!username.trim()}>
-                {t('Add')}
-              </Button>
-            </div>
-          </form>
-        </Card>
-      )}
     </>
   );
 }
@@ -145,5 +121,5 @@ function ProjectRoles({ team, member }: { team: string; member: string }) {
 function ProjectRoleOf({ project, member }: { project: Project; member: string }) {
   const members = useProjectMembers(project.slug);
   const role = members.data?.find((item) => item.username === member)?.role;
-  return role ? <span>{`${project.name}: ${role}`}</span> : null;
+  return role ? <span>{`${project.name}: ${t(role)}`}</span> : null;
 }

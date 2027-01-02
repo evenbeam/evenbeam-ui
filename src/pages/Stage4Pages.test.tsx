@@ -47,7 +47,7 @@ describe('nightly checks', () => {
     renderRoutes(routes, '/checks');
 
     expect(await screen.findByText('Check #3')).toBeInTheDocument();
-    const pending = (await screen.findByText('support/triage@v1', { selector: 'td > span' })).closest('tr')!;
+    const pending = (await screen.findByText('triage@v1', { selector: 'td > span' })).closest('tr')!;
     expect(within(pending).getByText(/^suite:/)).toBeInTheDocument();
     const ran = (await screen.findByText('suite: extraction@1 → extraction@2')).closest('tr')!;
     expect(within(ran).getByRole('link')).toHaveAttribute('href', '/gates/9');
@@ -86,6 +86,7 @@ describe('project quota', () => {
         tokens_per_day: null,
         requests_today: 40,
         tokens_today: 1200,
+        person: { tokens_today: 1200, tokens_per_day: null },
       })
       .on('PUT', '/api/v1/admin/projects/support/quota', 200, {
         project: 'support',
@@ -94,11 +95,13 @@ describe('project quota', () => {
         tokens_per_day: null,
         requests_today: 40,
         tokens_today: 1200,
+        person: { tokens_today: 1200, tokens_per_day: null },
       });
     fetch.install();
     renderRoutes(routes, '/projects');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Model use of Support' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More for Support' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Model use' }));
     expect(await screen.findByText('Model requests: 40 of 100')).toBeInTheDocument();
     expect(screen.getByText(/Tokens: 1,200 \(no limit\)/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Requests a day'), { target: { value: '50' } });

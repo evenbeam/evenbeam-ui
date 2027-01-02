@@ -1,6 +1,7 @@
 import type { GateRun, Stage, Version } from '../api/types';
 import { FAILED_GATE } from '../test/fixtures';
 import { NextStep } from './NextStep';
+import { OwnQuestions } from './OwnQuestions';
 
 const version = (stage: Stage, last_gate: string | null, can_roll_back = false) => ({ number: 2, stage, last_gate, can_roll_back }) as Version;
 const gate = (verdict: string | null) => ({ ...FAILED_GATE, id: 9, verdict }) as GateRun;
@@ -10,6 +11,14 @@ describe('NextStep', () => {
   it('starts with a gate', () => {
     expect(step(version('dev', null), undefined, 'gate.run').action).toEqual({ kind: 'gate' });
     expect(step(version('dev', null), undefined).action).toBeNull();
+  });
+
+  it('asks for questions before a gate that cannot give a verdict', () => {
+    const next = (questions: OwnQuestions, last: string | null = null) => NextStep.of({ version: version('dev', last), production: undefined, gate: undefined, can: () => true, questions });
+    expect(next(new OwnQuestions(null, 0, 30)).action).toEqual({ kind: 'questions' });
+    expect(next(new OwnQuestions('sorular@1', 8, 30)).text).toBe('8 of 30 questions.');
+    expect(next(new OwnQuestions('sorular@1', 30, 30)).action).toEqual({ kind: 'gate' });
+    expect(next(new OwnQuestions('sorular@1', 8, 30), 'FAIL').action).not.toEqual({ kind: 'questions' });
   });
 
   it('follows a gate that runs, whatever the last verdict was', () => {

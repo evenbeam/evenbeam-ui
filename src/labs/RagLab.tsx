@@ -1,43 +1,47 @@
 import { useMutation } from '@tanstack/react-query';
-import { Play, Upload } from 'lucide-react';
-import { useRef, useState } from 'react';
-import { CartesianGrid, Label, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts';
-import { Button, Card, CardHeader, EmptyState, ErrorState, Mono, Table, Td, Term, TextAreaField, TextField, Th } from '../components/ui';
-import { Kpi } from '../components/release';
-import { formatSeconds } from '../lib/format';
-import { cn } from '../lib/utils';
-import { CorpusPicker } from './CorpusPicker';
-import { parseNumbers, score } from './format';
-import { LABS } from './labApi';
-import { LabBar } from './LabBar';
-import { LabShell, type LabInfo } from './LabShell';
-import { ModelSelect } from './ModelSelect';
-import type { ExtractedDocument, RagBenchmark, RagRow } from './types';
+import { Play, Table2, TriangleAlert, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ServerText } from '../api/serverText';
+import { useAssetRows, useAssets } from '../api/queries';
+import { Button, Card, CardHeader, EmptyState, ErrorState, Facts, InfoBox, LongWait, Modal, SelectField, TextAreaField, TextField } from '../components/ui';
+import { AssetOptions } from '../data/AssetOptions';
 import { t } from '../i18n';
+import { formatPercent, formatSeconds } from '../lib/format';
+import { useWriteProject } from '../projects/ProjectContext';
+import { SpendButton } from '../spend/SpendButton';
+import { CorpusPicker } from './CorpusPicker';
+import { parseNumbers } from './format';
+import { LABS } from './labApi';
+import { LabShell, LabSides, type LabInfo } from './LabShell';
+import { ModelSelect } from './ModelSelect';
+import { RagHeat } from './RagHeat';
+import { RagNumbers } from './RagNumbers';
+import type { ExtractedDocument, RagBenchmark } from './types';
 
 const lab = LABS.rag;
 
 export const RAG_LAB: LabInfo = {
-  title: t('RAG lab'),
-  description: t('Grid-searches chunk size, overlap and model. A judge scores the answers; latency is shown as percentiles.'),
+  title: t('Documents lab'),
+  description: t('Which way of cutting a document finds the right answer?'),
   node: 'rag_benchmark',
   standalone: 'rag',
   api: lab,
 };
 
 const MAX_BYTES = 10_000_000;
-const KNOWLEDGE =
-  'Refund policy. A customer gets a full refund when they cancel within 14 days and made at most 500 API calls. After 14 days, or after more than 500 calls, no refund is given. Refunds go back to the original card within 5 business days.';
+/** Each question runs in each way, so a whole dataset would take too long. */
+const FROM_DATASET = 24;
 
 export function RagLab() {
   const file = useRef<HTMLInputElement>(null);
-  const [knowledge, setKnowledge] = useState(KNOWLEDGE);
-  const [source, setSource] = useState('sample policy text');
-  const [queries, setQueries] = useState('How long is the refund window?\nWhere does the refund money go?');
+  const [knowledge, setKnowledge] = useState('');
+  const [source, setSource] = useState('');
+  const [queries, setQueries] = useState('');
   const [model, setModel] = useState('');
   const [judge, setJudge] = useState('');
-  const [sizes, setSizes] = useState('200, 400');
-  const [overlaps, setOverlaps] = useState('20');
+  const [sizes, setSizes] = useState('200, 400, 800');
+  const [overlaps, setOverlaps] = useState('20, 80');
+  const [numbers, setNumbers] = useState(false);
 
   const chunkSizes = parseNumbers(sizes);
   const chunkOverlaps = parseNumbers(overlaps);
@@ -45,193 +49,150 @@ export function RagLab() {
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean);
-  const configs = chunkSizes.length * chunkOverlaps.length;
+  const ways = chunkSizes.length * chunkOverlaps.length;
 
   const upload = useMutation({
     mutationFn: ({ picked }: { picked: File; label?: string }) => {
-      if (picked.size > MAX_BYTES) throw new Error('The file is larger than 10 MB.');
+      if (picked.size > MAX_BYTES) throw new Error(t('The file is larger than 10 MB.'));
       return lab.upload<ExtractedDocument>('/extract-document', picked);
     },
     onSuccess: (document, { label }) => {
       setKnowledge(document.text);
-      setSource(`${label ?? document.filename} · ${document.characters.toLocaleString()} characters`);
+      setSource(t('{0} · {1} characters', label ?? document.filename, document.characters.toLocaleString()));
     },
   });
-  const benchmark = useMutation({
-    mutationFn: () =>
-      lab.post<RagBenchmark>('/benchmark', {
-        raw_text: knowledge,
-        test_queries: questions,
-        chunk_sizes: chunkSizes,
-        chunk_overlaps: chunkOverlaps,
-        models: [model],
-        judge_model: judge || null,
-      }),
-  });
-  const best = benchmark.data?.results.find((row) => row.run_name === benchmark.data?.best_run);
+  const project = useWriteProject();
+  const grid = { raw_text: knowledge, test_queries: questions, chunk_sizes: chunkSizes, chunk_overlaps: chunkOverlaps, models: [model], judge_model: judge || null };
+  const benchmark = useMutation({ mutationFn: () => lab.post<RagBenchmark>('/benchmark', grid) });
+  const report = benchmark.data;
+  const best = report?.results.find((row) => row.run_name === report.best_run);
+  const failed = Object.entries(report?.failed ?? {});
+  const missing = !knowledge.trim() ? t('choose a document') : !questions.length ? t('write a question') : !ways ? t('give a piece size and an overlap') : !model ? t('choose a model') : null;
 
   return (
-    <LabShell info={RAG_LAB}>
-      <LabBar
-        busy={benchmark.isPending}
-        missing={
-          !knowledge.trim()
-            ? t('The document is empty.')
-            : !questions.length
-              ? t('Write one question or more.')
-              : !configs
-                ? t('Give a chunk size and an overlap.')
-                : model
-                  ? null
-                  : t('Choose a model: the grid runs each configuration on it.')
-        }
-        result={best && { text: t('DONE'), tone: 'good', line: t('best: {0} / {1}, {2}', best.chunk_size, best.chunk_overlap, best.model) }}
-        ready={t('{0} ways to try', configs)}
-      >
-        <Button variant="primary" onClick={() => benchmark.mutate()} busy={benchmark.isPending} disabled={!model || !configs || !questions.length || !knowledge.trim()}>
-          <Play aria-hidden className="size-4" /> {configs === 1 ? t('Run grid · 1 config') : t('Run grid · {0} configs', configs)}
-        </Button>
-      </LabBar>
-      <div className="grid items-start gap-3.5 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-3.5">
+    <LabShell
+      info={RAG_LAB}
+      missing={missing}
+      actions={
+        <SpendButton
+          project={project?.slug ?? ''}
+          work={() => ({ lab: { lab: 'rag', path: '/benchmark', body: { ...grid, raw_text: '', model } } })}
+          title={t('Run {0} ways', ways)}
+          variant="primary"
+          onSpend={() => benchmark.mutate()}
+          busy={benchmark.isPending}
+          disabled={missing !== null}
+        >
+          <Play aria-hidden className="size-4" /> {ways === 1 ? t('Run 1 way') : t('Run {0} ways', ways)}
+        </SpendButton>
+      }
+    >
+      <LabSides
+        wide="right"
+        left={
           <Card>
-            <CardHeader title={t('Document')} note={`${t('Loaded:')} ${source}`} />
-            <div className="flex flex-col gap-4 px-[18px] pb-4">
-              <div className="space-y-1.5">
-                <input ref={file} type="file" accept=".pdf,.txt" hidden onChange={(event) => event.target.files?.[0] && upload.mutate({ picked: event.target.files[0] })} />
+            <CardHeader
+              title={t('Setup')}
+              actions={
                 <Button size="sm" onClick={() => file.current?.click()} busy={upload.isPending}>
-                  <Upload aria-hidden className="size-4" /> {t('Choose a file · PDF, TXT · max 10 MB')}
+                  <Upload aria-hidden className="size-4" /> {t('Choose a file')}
                 </Button>
-                <CorpusPicker onPick={(picked, label) => upload.mutate({ picked, label })} />
-                {upload.error && <ErrorState error={upload.error} />}
-              </div>
-              <TextAreaField label={t('Knowledge text')} rows={5} value={knowledge} onChange={(event) => setKnowledge(event.target.value)} />
-            </div>
-          </Card>
-          <Card>
-            <CardHeader title={t('Try')} />
-            <div className="flex flex-col gap-4 px-[18px] pb-4">
-              <TextAreaField label={t('Test questions (one per line)')} rows={4} value={queries} onChange={(event) => setQueries(event.target.value)} hint={t('{0} questions', questions.length)} />
-              <ModelSelect value={model} onChange={setModel} />
-              <ModelSelect value={judge} onChange={setJudge} label={t('Judge model')} />
+              }
+            />
+            <div className="flex flex-col gap-4 px-[18px] pb-[18px]">
+              <input ref={file} type="file" accept=".pdf,.txt" hidden aria-label={t('Document file')} onChange={(event) => event.target.files?.[0] && upload.mutate({ picked: event.target.files[0] })} />
+              <CorpusPicker onPick={(picked, label) => upload.mutate({ picked, label })} />
+              {upload.error && <ErrorState error={upload.error} />}
+              <TextAreaField label={t('Document')} rows={4} value={knowledge} onChange={(event) => setKnowledge(event.target.value)} hint={source || t('PDF or text, at most 10 MB. Or paste the text here.')} className="font-sans text-sm" />
+              <QuestionsOfDataset onPick={(rows) => setQueries(rows.join('\n'))} />
+              <TextAreaField label={t('Questions, one on each line')} rows={4} value={queries} onChange={(event) => setQueries(event.target.value)} hint={questions.length === 1 ? t('1 question') : t('{0} questions', questions.length)} className="font-sans text-sm" />
               <div className="grid gap-4 sm:grid-cols-2">
-                <TextField label={t('Chunk sizes')} value={sizes} onChange={(event) => setSizes(event.target.value)} />
-                <TextField label={t('Overlaps')} value={overlaps} onChange={(event) => setOverlaps(event.target.value)} />
+                <TextField label={t('Piece size, letters')} value={sizes} onChange={(event) => setSizes(event.target.value)} />
+                <TextField label={t('Overlap, letters')} value={overlaps} onChange={(event) => setOverlaps(event.target.value)} />
+                <ModelSelect value={model} onChange={setModel} empty={t('Choose a model')} />
+                <ModelSelect value={judge} onChange={setJudge} label={t('Judge')} empty={t('the same model')} />
               </div>
             </div>
           </Card>
-        </div>
-        <div className="flex min-w-0 flex-col gap-3.5">
-          {benchmark.error && <ErrorState error={benchmark.error} />}
-          {!benchmark.data && (
-            <Card className="overflow-hidden">
-              <CardHeader title={t('Result')} />
-              <p className="border-t border-line bg-well px-[18px] py-3 font-mono text-[13px] text-ink-muted">{t('nothing ran yet')}</p>
-            </Card>
-          )}
-          {benchmark.data &&
-            (benchmark.data.results.length === 0 ? (
-              <Card>
-                <EmptyState title={t('No configuration finished.')}>{t('Check the lab log: the model may be missing or out of memory.')}</EmptyState>
-              </Card>
-            ) : (
-              <>
-                {best && (
-                  <div className="grid gap-3.5 sm:grid-cols-3">
-                    <Kpi label={t('Best config')} value={`${best.chunk_size} / ${best.chunk_overlap}`} hint={best.model} />
-                    <Kpi label={t('Faithfulness')} value={score(best.avg_faithfulness)} hint={<Term name="faithfulness">{t('judge score')}</Term>} />
-                    <Kpi label={t('Answer p95')} value={formatSeconds(best.latency_p95)} hint={`p50 ${formatSeconds(best.latency_p50)} · n = ${best.latency_n}`} />
-                  </div>
-                )}
-                <RagLeaderboard rows={benchmark.data.results} best={benchmark.data.best_run} />
-                <TradeOffChart rows={benchmark.data.results} />
-              </>
+        }
+        right={
+          <>
+            {benchmark.error && <ErrorState error={benchmark.error} />}
+            {failed.map(([name, reason]) => (
+              <InfoBox key={name} Icon={TriangleAlert} tone="warn">
+                {t('{0} did not finish: {1}', name, ServerText.say(reason))}
+              </InfoBox>
             ))}
-        </div>
-      </div>
+            <Card className="overflow-hidden">
+              <CardHeader
+                title={t('Result')}
+                note={best && (best.latency_n === 1 ? t('1 question') : t('{0} questions each', best.latency_n))}
+                actions={
+                  report &&
+                  report.results.length > 0 && (
+                    <Button size="sm" onClick={() => setNumbers(true)}>
+                      <Table2 aria-hidden className="size-4" /> {t('All numbers')}
+                    </Button>
+                  )
+                }
+              />
+              {benchmark.isPending ? (
+                <LongWait />
+              ) : !report ? (
+                <EmptyState title={t('Nothing ran yet.')}>{t('Each way cuts the document, asks the questions, and a judge scores the answers.')}</EmptyState>
+              ) : !best ? (
+                <EmptyState title={t('No configuration finished.')}>{t('Choose another model and try again.')}</EmptyState>
+              ) : (
+                <>
+                  <RagHeat rows={report.results} best={best} />
+                  <div className="border-t border-line">
+                    <Facts
+                      plain
+                      facts={[
+                        { name: t('Best'), value: t('{0} letters, {1} overlap, {2} right', best.chunk_size, best.chunk_overlap, formatPercent(best.quality, 0)), end: <span className="text-xs text-ink-muted">p95 {formatSeconds(best.latency_p95)}</span> },
+                        { name: t('In a flow'), value: t('Give these two numbers to the search step of an agent.') },
+                      ]}
+                    />
+                  </div>
+                </>
+              )}
+            </Card>
+          </>
+        }
+      />
+      {numbers && report && (
+        <Modal title={t('All numbers')} note={t('sorted by quality, the mean of faithfulness and relevance')} onClose={() => setNumbers(false)}>
+          <RagNumbers rows={report.results} best={report.best_run} />
+        </Modal>
+      )}
     </LabShell>
   );
 }
 
-function RagLeaderboard({ rows, best }: { rows: RagRow[]; best: string | null }) {
+/** The questions of a saved dataset, so that nobody types them again. */
+function QuestionsOfDataset({ onPick }: { onPick: (questions: string[]) => void }) {
+  const datasets = useAssets('dataset').data ?? [];
+  const [id, setId] = useState<number | null>(null);
+  const [taken, setTaken] = useState<number | null>(null);
+  const dataset = datasets.find((item) => item.id === id);
+  const rows = useAssetRows(id, dataset?.latest?.number ?? null).data?.rows as Record<string, unknown>[] | undefined;
+  const found = (rows ?? []).flatMap((row) => (typeof row.question === 'string' ? [row.question.replaceAll('\n', ' ')] : []));
+  useEffect(() => {
+    if (!rows || id === taken) return;
+    setTaken(id);
+    if (found.length) onPick(found.slice(0, FROM_DATASET));
+  }, [rows, id, taken, found, onPick]);
+  if (datasets.length === 0) return null;
   return (
-    <Card>
-      <CardHeader title={t('Leaderboard')} />
-      <Table>
-        <thead>
-          <tr>
-            <Th>{t('Model')}</Th>
-            <Th>{t('Chunk / overlap')}</Th>
-            <Th>
-              <Term name="faithfulness">{t('Faithfulness')}</Term>
-            </Th>
-            <Th>{t('Relevance')}</Th>
-            <Th>
-              <Term name="p95">p50 / p95</Term>
-            </Th>
-            <Th>
-              <Term name="judge">{t('Judge p50 / p95 · tokens')}</Term>
-            </Th>
-            <Th>
-              <Term name="pareto">{t('Pareto')}</Term>
-            </Th>
-          </tr>
-        </thead>
-        <tbody>
-          {[...rows]
-            .sort((a, b) => b.quality - a.quality)
-            .map((row) => (
-              <tr key={row.run_name} className={cn(row.run_name === best && 'bg-primary-900/20')}>
-                <Td>
-                  <Mono>{row.model}</Mono>
-                </Td>
-                <Td>
-                  {row.chunk_size} / {row.chunk_overlap}
-                </Td>
-                <Td>{score(row.avg_faithfulness)}</Td>
-                <Td>{score(row.avg_relevance)}</Td>
-                <Td>
-                  {formatSeconds(row.latency_p50)} / {formatSeconds(row.latency_p95)}
-                </Td>
-                <Td>
-                  {row.judge_calls ? (
-                    <span title={t('{0} · {1} calls', row.judge_model, row.judge_calls)}>
-                      {formatSeconds(row.judge_latency_p50 ?? 0)} / {formatSeconds(row.judge_latency_p95 ?? 0)} ·{' '}
-                      {((row.judge_prompt_tokens ?? 0) + (row.judge_completion_tokens ?? 0)).toLocaleString()}
-                    </span>
-                  ) : (
-                    '—'
-                  )}
-                </Td>
-                <Td>{row.pareto ? t('yes') : '—'}</Td>
-              </tr>
-            ))}
-        </tbody>
-      </Table>
-    </Card>
-  );
-}
-
-function TradeOffChart({ rows }: { rows: RagRow[] }) {
-  const points = rows.map((row) => ({ x: row.latency_p95, y: row.quality, name: `${row.model} ${row.chunk_size}/${row.chunk_overlap}`, pareto: row.pareto }));
-  return (
-    <Card>
-      <CardHeader title={t('Trade-off: quality vs p95 latency')} />
-      <div className="h-72 p-4">
-        <ResponsiveContainer>
-          <ScatterChart margin={{ top: 8, right: 16, bottom: 24, left: 8 }}>
-            <CartesianGrid stroke="var(--color-line)" />
-            <XAxis type="number" dataKey="x" stroke="var(--color-ink-muted)" tickFormatter={(value: number) => `${value.toFixed(1)} s`}>
-              <Label value="p95 latency" position="bottom" fill="var(--color-ink-muted)" />
-            </XAxis>
-            <YAxis type="number" dataKey="y" domain={[0, 1]} stroke="var(--color-ink-muted)" />
-            <Tooltip formatter={(value) => Number(value).toFixed(2)} labelFormatter={() => ''} />
-            <Scatter data={points.filter((point) => point.pareto)} fill="var(--color-pass)" name="Pareto" />
-            <Scatter data={points.filter((point) => !point.pareto)} fill="var(--color-ink-muted)" name="Other" />
-          </ScatterChart>
-        </ResponsiveContainer>
-      </div>
-      <p className="border-t border-line px-4 py-2 text-xs text-ink-muted">{t('Quality is the mean of faithfulness and relevance. Up and to the left is better.')}</p>
-    </Card>
+    <SelectField
+      search
+      label={t('Questions of a dataset')}
+      value={id ?? ''}
+      onChange={(event) => setId(Number(event.target.value) || null)}
+      hint={rows && !found.length ? t('No row has the field question.') : rows ? t('{0} of {1} rows', Math.min(found.length, FROM_DATASET), found.length) : undefined}
+    >
+      <option value="">{t('None')}</option>
+      <AssetOptions assets={datasets} />
+    </SelectField>
   );
 }

@@ -16,6 +16,8 @@ interface SchemaFormProps {
   source?: (field: string) => string | undefined;
   /** The values that the workflow started with; Restore brings them back. */
   original?: Record<string, unknown>;
+  /** Two fields side by side, where there is place. */
+  wide?: boolean;
 }
 
 /**
@@ -23,7 +25,7 @@ interface SchemaFormProps {
  * booleans, enums, lists (one item per line) and JSON for other shapes.
  * The server checks the config again before the run starts.
  */
-export function SchemaForm({ schema, value, onChange, source, original }: SchemaFormProps) {
+export function SchemaForm({ schema, value, onChange, source, original, wide = false }: SchemaFormProps) {
   const root = schema as JsonSchema;
   const fields = Object.entries(root.properties ?? {});
   if (fields.length === 0) return <p className="text-xs text-ink-muted">{t('This node has no settings.')}</p>;
@@ -35,7 +37,7 @@ export function SchemaForm({ schema, value, onChange, source, original }: Schema
     onChange(copy);
   };
   return (
-    <div className="space-y-3">
+    <div className={wide ? 'grid gap-x-6 gap-y-4 md:grid-cols-2' : 'space-y-3'}>
       {fields.map(([name, field]) => (
         <SchemaField
           key={name}

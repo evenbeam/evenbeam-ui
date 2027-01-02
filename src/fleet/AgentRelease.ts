@@ -1,12 +1,19 @@
 import { t } from '../i18n';
+import { formatAgo } from '../lib/format';
 import type { CheckSummary, FleetEntry, GateSummary, RateSummary } from '../api/types';
 
 const RATE_NAMES: [name: string, label: string][] = [
-  ['match', 'Match rate'],
-  ['schema_valid', 'Schema compliance'],
-  ['json_valid', 'JSON valid'],
-  ['security_recall', 'Security recall'],
+  ['match', 'Accuracy'],
+  ['schema_valid', 'All fields there'],
+  ['json_valid', 'Valid JSON'],
+  ['security_recall', 'Problems found'],
 ];
+
+export interface HeadlineRate {
+  label: string;
+  rate: RateSummary;
+  check: CheckSummary | undefined;
+}
 
 export type AgentState = 'fails' | 'unchecked' | 'approve' | 'close' | 'running' | 'ok' | 'offline';
 const ORDER: AgentState[] = ['fails', 'unchecked', 'approve', 'close', 'running', 'ok', 'offline'];
@@ -39,6 +46,12 @@ export class AgentRelease {
     return [...groups.values()].map((versions) => new AgentRelease(versions));
   }
 
+  /** The newest version when its gate failed and it is not a candidate. */
+  get failedNewest(): FleetEntry | undefined {
+    const failed = this.versions.find((entry) => entry.failed_newest)?.failed_newest;
+    return failed ? { ...this.head, ...failed, failed_newest: null } : undefined;
+  }
+
   get key(): string {
     return `${this.head.project}/${this.head.agent}`;
   }
@@ -57,6 +70,21 @@ export class AgentRelease {
     return this.candidate ?? (this.head.stage === 'candidate' ? this.head : undefined);
   }
 
+  /** The version that the work is about: the candidate, a newer one that failed, or the live one. */
+  get next(): FleetEntry {
+    return this.waiting ?? this.failedNewest ?? this.head;
+  }
+
+  /** The version with the numbers to show: the next one, as soon as it has a result. */
+  get measured(): FleetEntry {
+    return AgentRelease.rateOf(this.next.gate?.summary) ? this.next : this.head;
+  }
+
+  /** The headline rate of that version. */
+  get measuredRate(): HeadlineRate | undefined {
+    return AgentRelease.rateOf(this.measured.gate?.summary);
+  }
+
   /** Needs a person now. */
   get waits(): boolean {
     return ['fails', 'unchecked', 'approve'].includes(this.state);
@@ -66,13 +94,19 @@ export class AgentRelease {
   get state(): AgentState {
     const live = this.head.stage === 'production';
     const { waiting } = this;
-    if (live && (this.verdict === 'FAIL' || this.verdict === 'ERROR')) return 'fails';
+    // An ERROR says nothing about the version: its last real result counts.
+    if (live && (this.verdict === 'FAIL' || (this.head.failing && this.verdict !== 'NOT_ENOUGH_DATA'))) return 'fails';
     if (this.verdict === null) return 'running';
-    if (live && this.verdict !== 'PASS') return 'unchecked';
+    if (live && (this.head.not_checked || this.verdict !== 'PASS')) return 'unchecked';
     if (waiting?.gate?.verdict === 'PASS') return 'approve';
     if (!live) return 'offline';
     const limit = this.rate?.check?.threshold;
     return this.rate && limit !== null && limit !== undefined && this.rate.rate.lower - limit < CLOSE ? 'close' : 'ok';
+  }
+
+  /** When the live version passed last, in words; undefined: it never did. */
+  get lastPassed(): string | undefined {
+    return this.head.last_passed_at ? t('last passed {0}', formatAgo(this.head.last_passed_at)) : undefined;
   }
 
   /** The agents that need a person first; the same state by name. */
@@ -81,10 +115,15 @@ export class AgentRelease {
   }
 
   /** The headline rate of the head gate and its check. */
-  get rate(): { label: string; rate: RateSummary; check: CheckSummary | undefined } | undefined {
+  get rate(): HeadlineRate | undefined {
+    return AgentRelease.rateOf(this.summary);
+  }
+
+  /** The first rate of a gate that says how good the version is, and its check. */
+  static rateOf(summary: GateSummary | null | undefined): HeadlineRate | undefined {
     for (const [name, label] of RATE_NAMES) {
-      const rate = this.summary?.rates.find((item) => item.name === name);
-      if (rate) return { label: t(label), rate, check: this.summary?.checks.find((check) => check.name === name) };
+      const rate = summary?.rates.find((item) => item.name === name);
+      if (rate) return { label: t(label), rate, check: summary?.checks.find((check) => check.name === name) };
     }
     return undefined;
   }

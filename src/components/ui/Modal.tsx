@@ -8,7 +8,7 @@ import { t } from '../../i18n';
  * A pop-up window over the page. It is in document.body, so no card hides it.
  * Escape, the close button and a click on the dark backdrop close it.
  */
-export function Modal({ title, onClose, children, wide = false, bare = false }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; bare?: boolean }) {
+export function Modal({ title, note, onClose, children, wide = false, size, bare = false }: { title: ReactNode; /** One line under the title. */ note?: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; size?: 'md' | 'xl'; bare?: boolean }) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -17,7 +17,10 @@ export function Modal({ title, onClose, children, wide = false, bare = false }: 
     const before = document.activeElement as HTMLElement | null;
     const first = box.current?.querySelector<HTMLElement>('input, select, textarea, button:not([data-close])');
     (first ?? box.current)?.focus();
-    const escape = (event: KeyboardEvent) => event.key === 'Escape' && closeRef.current();
+    const escape = (event: KeyboardEvent) => {
+      // A window can open another one: Escape closes only the one on top.
+      if (event.key === 'Escape' && [...document.querySelectorAll('[role=dialog]')].at(-1) === box.current) closeRef.current();
+    };
     document.addEventListener('keydown', escape);
     return () => {
       document.removeEventListener('keydown', escape);
@@ -38,7 +41,7 @@ export function Modal({ title, onClose, children, wide = false, bare = false }: 
         className={cn(
           'eb-pop relative flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-y-auto rounded-2xl outline-none',
           !bare && 'border border-line-strong bg-pop shadow-[0_24px_64px_rgba(2,6,23,.5)]',
-          wide ? 'max-w-4xl' : 'max-w-lg',
+          size === 'xl' ? 'max-w-6xl' : size === 'md' ? 'max-w-[640px]' : wide ? 'max-w-4xl' : 'max-w-lg',
         )}
       >
         {bare ? (
@@ -68,6 +71,7 @@ export function Modal({ title, onClose, children, wide = false, bare = false }: 
                 <X aria-hidden className="size-4" />
               </button>
             </div>
+            {note && <p className="-mt-1.5 px-5 pb-3 text-[13px] text-ink-muted">{note}</p>}
             <div className="px-5 pb-5">{children}</div>
           </>
         )}

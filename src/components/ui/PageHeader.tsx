@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
+import { usePageTitle } from '../../lib/usePageTitle';
 
 /** The title row of a page: where it is, its title, actions on the right. */
 export function PageHeader({ crumb, title, description, actions }: { crumb?: ReactNode; title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
+  usePageTitle(typeof title === 'string' ? title : undefined);
   return (
     <header className="flex flex-wrap items-end gap-3">
       <div className="flex min-w-0 flex-col gap-[3px]">

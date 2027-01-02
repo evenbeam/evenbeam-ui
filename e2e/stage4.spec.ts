@@ -117,7 +117,7 @@ class ProductionAgent {
     await GateRows.apply([ADMIN, ADMIN_PASSWORD], project, slug, 'chat');
     const version = await engineer.ok('POST', `/api/v1/agents/${slug}/versions?project=${project}`, {
       model: MODEL,
-      prompt: { name: slug, system: 'Answer from the policy with yes or no.', template: '{question}' },
+      prompt: { name: slug, system: 'Answer from the policy with yes or no.', template: 'Policy: {context}\n\nQuestion: {question}' },
       corpus_ref: corpus,
     });
     const stage = `/api/v1/agents/${slug}/versions/${version.number}/stage?project=${project}`;
@@ -138,7 +138,8 @@ class NightlyCheck {
       if (entry.gate_id === null) continue;
       await expect
         .poll(async () => (await this.admin.ok('GET', `/api/v1/gates/${entry.gate_id}`)).verdict, { timeout: GATE_TIMEOUT_MS, intervals: [3000] })
-        .not.toBeNull();
+        // An error is a fault of the stack, not a result of the version.
+        .toMatch(/^(PASS|FAIL|NOT_ENOUGH_DATA)$/);
     }
     return report;
   }
@@ -226,16 +227,19 @@ test.describe('stage 4: nightly check, queue and quota', () => {
 
     await page.goto('/checks');
     await expect(page.getByRole('heading', { level: 1, name: 'Nightly checks' })).toBeVisible();
-    await expect(page.getByText('Next check')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'State' }).getByText(/^Last check/)).toBeVisible();
     await expect(page.getByText(`Check #${nights[0].id}`)).toBeVisible();
 
     // The check before the last: the one that ran HR for the new corpus.
-    await page.getByRole('cell', { name: `#${nights[1].id}`, exact: true }).click();
+    await page.getByRole('button', { name: 'Earlier checks' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: `Check #${nights[1].id}`, exact: true }).click();
     const row = page.getByRole('row', { name: new RegExp(hr.ref) });
     await expect(row).toContainText('ran');
     await expect(row).toContainText('corpus_sha256');
     await row.getByRole('link').click();
+    await page.getByRole('tab', { name: 'Inputs' }).click();
     await expect(page.getByText('Changed inputs')).toBeVisible();
+    await page.getByRole('tab', { name: 'History' }).click();
     await expect(page.getByText(/^started gate #\d+ \(nightly\)$/)).toBeVisible();
   });
 
@@ -266,7 +270,8 @@ test.describe('stage 4: nightly check, queue and quota', () => {
       const session = new DemoSession(page);
       await session.signIn('burak', DEMO_PASSWORD);
       await page.goto('/projects');
-      await page.getByRole('button', { name: /Model use of IT helpdesk QA/ }).click();
+      await page.getByRole('button', { name: 'More for IT helpdesk QA' }).click();
+      await page.getByRole('menuitem', { name: 'Model use' }).click();
       await expect(page.getByText(/Model requests: [\d,]+ of 0/)).toBeVisible();
     } finally {
       await admin.ok('PUT', quota, { requests_per_day: null, tokens_per_day: null });

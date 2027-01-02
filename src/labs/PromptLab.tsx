@@ -1,333 +1,435 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Play, Repeat, Save } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { usePrompts, useSavePrompt } from '../api/queries';
-import { Button, Card, CardHeader, EmptyState, ErrorState, Mono, SelectField, Spinner, Table, Td, Term, TextAreaField, TextField, Th, useToast } from '../components/ui';
-import { formatSeconds } from '../lib/format';
+import { ArrowRight, History, Pencil, Play, Plus, Save } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { ModelName } from '../agent/ModelPlace';
+import { useAssetRows, useAssets, usePrompt, usePrompts, useSavePrompt } from '../api/queries';
+import type { PromptRecord } from '../api/types';
+import { BUTTON_BASE, BUTTON_SIZES, BUTTON_VARIANTS, Button, Card, CardHeader, EmptyState, ErrorState, LongWait, Modal, Mono, SelectField, Spinner, Table, Td, Term, TextAreaField, TextField, Th, useToast, WindowFoot } from '../components/ui';
+import { AssetOptions } from '../data/AssetOptions';
+import { t } from '../i18n';
+import { formatPercent, formatSeconds } from '../lib/format';
 import { cn } from '../lib/utils';
+import { useWriteProject } from '../projects/ProjectContext';
+import { SpendButton } from '../spend/SpendButton';
 import { rateWithInterval, score } from './format';
 import { LABS } from './labApi';
-import { LabBar } from './LabBar';
-import { LabShell, type LabInfo } from './LabShell';
+import { LabShell, LabSides, type LabInfo } from './LabShell';
 import { ModelSelect } from './ModelSelect';
-import type { LeaderboardRow, PromptDiff, PromptRun, PromptVersion } from './types';
-import { t } from '../i18n';
+import { PromptRanking, type Scored } from './PromptRanking';
+import type { LeaderboardRow, PromptScore } from './types';
 
 const lab = LABS.prompt;
 
 export const PROMPT_LAB: LabInfo = {
-  title: t('Prompt lab'),
-  description: t('Edits, versions and tests prompts. Run a prompt once or five times, compare two versions, and score versions on the golden set.'),
+  title: t('Prompts lab'),
+  description: t('Which prompt answers better?'),
   node: 'prompt_evaluate',
   standalone: 'prompt',
   api: lab,
 };
 
 const CUSTOM = 'custom';
-const keys = {
-  versions: ['lab', 'prompt', 'versions'] as const,
-  leaderboard: ['lab', 'prompt', 'leaderboard'] as const,
-};
+const leaderboardKey = ['lab', 'prompt', 'leaderboard'] as const;
+const MOST_QUESTIONS = 500;
+/** So many prompts are in the list before the search. */
+const SHOWN = 4;
+
+/** A prompt that can take part: a saved version, or the own text. */
+interface Entry {
+  key: string;
+  label: string;
+  template: string;
+}
+
+const asked = (count: number) => (count === 1 ? t('1 question') : t('{0} questions', count));
+
+/** The first field of a template that the lab has no value for. */
+function strangeField(template: string): string | null {
+  const names = [...template.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map((match) => match[1]);
+  return names.find((name) => name !== 'context' && name !== 'question') ?? null;
+}
 
 export function PromptLab() {
-  const versions = useQuery({ queryKey: keys.versions, queryFn: () => lab.get<PromptVersion[]>('/prompts') });
+  const saved = usePrompts();
+  return saved.data ? <Scores prompts={saved.data} /> : <LabShell info={PROMPT_LAB}>{saved.error ? <ErrorState error={saved.error} /> : <Spinner />}</LabShell>;
+}
+
+function Scores({ prompts }: { prompts: PromptRecord[] }) {
+  const queryClient = useQueryClient();
+  const project = useWriteProject();
+  const [own, setOwn] = useState('');
+  // Older versions that the user took into the comparison.
+  const [older, setOlder] = useState<Entry[]>([]);
+  const entries: Entry[] = [
+    ...prompts.map((prompt) => ({ key: `${prompt.name}@v${prompt.latest.number}`, label: `${prompt.name}@${prompt.latest.number}`, template: prompt.latest.template })),
+    ...older,
+    ...(own.trim() ? [{ key: CUSTOM, label: t('My text, not saved'), template: own }] : []),
+  ];
+  const [picked, setPicked] = useState<string[]>([]);
+  const [model, setModel] = useState('');
+  const [datasetId, setDatasetId] = useState<number | null>(null);
+  const [dialog, setDialog] = useState<'text' | 'save' | 'earlier' | 'add' | null>(null);
+  const [now, setNow] = useState(0);
+  const datasets = useAssets('dataset').data ?? [];
+  const dataset = datasets.find((item) => item.id === datasetId);
+  const rows = useAssetRows(datasetId, dataset?.latest?.number ?? null).data?.rows as Record<string, unknown>[] | undefined;
+  const questions = (rows ?? []).filter((row) => row.context && row.question).map((row) => ({ context: String(row.context), question: String(row.question) })).slice(0, MOST_QUESTIONS);
+  const chosen = entries.filter((entry) => picked.includes(entry.key));
+  const evaluate = useMutation({
+    mutationFn: async (): Promise<Scored[]> => {
+      const done: Scored[] = [];
+      for (const [index, { key, label, template }] of chosen.entries()) {
+        setNow(index + 1);
+        const answer = await lab.post<{ results: PromptScore }>('/evaluate', { prompt_version: key, custom_template: template, model: model || null, questions });
+        done.push({ key, label, rate: answer.results.avg_faithfulness, p95: answer.results.latency_p95_seconds, answers: answer.results.answers ?? [] });
+      }
+      return done;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: leaderboardKey }),
+  });
+  const turn = (key: string) => setPicked(picked.includes(key) ? picked.filter((item) => item !== key) : [...picked, key]);
+  const missing = chosen.length === 0 ? t('choose a prompt') : !datasetId ? t('choose a dataset') : questions.length === 0 ? t('no row has a context and a question') : null;
+  // The chosen ones stay in the short list.
+  const listed = entries.filter((entry, index) => index < SHOWN || older.includes(entry) || picked.includes(entry.key) || entry.key === CUSTOM);
+  const best = evaluate.data && [...evaluate.data].sort((a, b) => b.rate - a.rate)[0];
+  const bestPrompt = prompts.find((prompt) => `${prompt.name}@v${prompt.latest.number}` === best?.key);
   return (
-    <LabShell info={PROMPT_LAB}>
-      {versions.error ? (
-        <ErrorState error={versions.error} />
-      ) : versions.isPending ? (
-        <Spinner />
-      ) : (
-        <>
-          <Editor versions={versions.data} />
-          <DiffCard versions={versions.data} />
+    <LabShell
+      info={PROMPT_LAB}
+      missing={missing}
+      actions={
+        <SpendButton
+          project={project?.slug ?? ''}
+          work={() => ({ lab: { lab: 'prompt', path: '/evaluate', body: { questions: chosen.flatMap(() => questions), model: model || null } } })}
+          title={t('Score the prompts')}
+          variant="primary"
+          onSpend={() => evaluate.mutate()}
+          busy={evaluate.isPending}
+          disabled={missing !== null}
+        >
+          <Play aria-hidden className="size-4" /> {chosen.length === 0 ? t('Score the prompts') : chosen.length === 1 ? t('Score 1 prompt') : t('Score {0} prompts', chosen.length)}
+        </SpendButton>
+      }
+    >
+      <LabSides
+        wide="right"
+        left={
+          <Card>
+            <CardHeader title={t('Setup')} />
+            <div className="flex flex-col gap-3.5 px-[18px] pb-[18px]">
+              {listed.map((entry) => (
+                <PromptChoice key={entry.key} entry={entry} on={picked.includes(entry.key)} onTurn={() => turn(entry.key)} />
+              ))}
+              <span className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => setDialog('add')}>
+                  <Plus aria-hidden className="size-4" /> {t('Add a prompt')}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setDialog('text')}>
+                  <Pencil aria-hidden className="size-3.5" /> {own ? t('Change my text') : t('Write a text')}
+                </Button>
+              </span>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <ModelSelect value={model} onChange={setModel} />
+                <SelectField
+                  search
+                  label={t('Dataset')}
+                  value={datasetId ?? ''}
+                  onChange={(event) => setDatasetId(Number(event.target.value) || null)}
+                  hint={rows && !questions.length ? t('No row has the fields context and question.') : rows ? (questions.length === 1 ? t('1 question, with a judge model') : t('{0} questions, each one with a judge model', questions.length)) : t('Rows with the fields context and question.')}
+                >
+                  <option value="">{t('Choose a dataset…')}</option>
+                  <AssetOptions assets={datasets} />
+                </SelectField>
+              </div>
+            </div>
+          </Card>
+        }
+        right={
+          <>
+            {evaluate.error && <ErrorState error={evaluate.error} />}
+            <Card className="overflow-hidden">
+              <CardHeader
+                title={t('Ranking')}
+                note={evaluate.data && asked(evaluate.data[0]?.answers.length || questions.length)}
+                actions={
+                  <span className="flex items-center gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => setDialog('earlier')}>
+                      <History aria-hidden className="size-3.5" /> {t('Earlier scores')}
+                    </Button>
+                    {bestPrompt ? (
+                      <Link to={`/prompts/${bestPrompt.id}`} className={cn(BUTTON_BASE, BUTTON_SIZES.sm, BUTTON_VARIANTS.secondary)}>
+                        <ArrowRight aria-hidden className="size-4" /> {t('Open the best prompt')}
+                      </Link>
+                    ) : (
+                      best && (
+                        <Button size="sm" onClick={() => setDialog('save')}>
+                          <Save aria-hidden className="size-4" /> {t('Save my text')}
+                        </Button>
+                      )
+                    )}
+                  </span>
+                }
+              />
+              {evaluate.isPending ? (
+                <>
+                  <p className="px-[18px] text-[13px] text-ink-muted">{t('prompt {0} of {1}', now, chosen.length)}</p>
+                  <LongWait />
+                </>
+              ) : evaluate.data ? (
+                <PromptRanking scored={evaluate.data} questions={questions.length} />
+              ) : (
+                <EmptyState title={t('No scores yet.')}>{t('Each prompt answers the same questions, and a judge scores the answers.')}</EmptyState>
+              )}
+            </Card>
+          </>
+        }
+      />
+      {evaluate.data && evaluate.data.length > 1 && <ChangedQuestions scored={evaluate.data} />}
+      {dialog === 'text' && (
+        <OwnText
+          text={own}
+          onSave={(text) => {
+            setOwn(text);
+            setPicked((keys) => (text.trim() ? [...new Set([...keys, CUSTOM])] : keys.filter((key) => key !== CUSTOM)));
+            setDialog(null);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'save' && <SaveText text={own} onClose={() => setDialog(null)} />}
+      {dialog === 'earlier' && (
+        <Modal title={t('Earlier scores')} note={t('A release uses the gate, not this table.')} onClose={() => setDialog(null)}>
           <Leaderboard />
-        </>
+        </Modal>
+      )}
+      {dialog === 'add' && (
+        <AddPrompt
+          prompts={prompts}
+          taken={entries.map((entry) => entry.key)}
+          onAdd={(entry) => {
+            if (!entries.some((item) => item.key === entry.key)) setOlder([...older, entry]);
+            setPicked([...new Set([...picked, entry.key])]);
+            setDialog(null);
+          }}
+          onClose={() => setDialog(null)}
+        />
       )}
     </LabShell>
   );
 }
 
-/** A prompt to start from: a seed of the lab, or a prompt saved in studio. */
-interface Option {
-  key: string;
-  label: string;
-  template: string;
-  // The lab knows its seeds by version; studio prompts go as text.
-  labVersion: string | null;
-  // The name in the leaderboard, e.g. "v2" or "rag-answer@v3".
-  scoreName: string;
-}
-
-const SAVE_NAME = 'rag-answer';
-
-function Editor({ versions }: { versions: PromptVersion[] }) {
-  const queryClient = useQueryClient();
-  const toast = useToast();
-  const saved = usePrompts();
-  const savePrompt = useSavePrompt();
-  const options: Option[] = [
-    ...versions.map((item) => ({
-      key: `lab:${item.version}`,
-      label: t('{0}@{1} (lab seed)', item.name, item.version),
-      template: item.template,
-      labVersion: item.version,
-      scoreName: item.version,
-    })),
-    ...(saved.data ?? []).map((prompt) => ({
-      key: `studio:${prompt.id}`,
-      label: t('{0} v{1} (saved)', prompt.name, prompt.latest.number),
-      template: prompt.latest.template,
-      labVersion: null,
-      scoreName: `${prompt.name}@v${prompt.latest.number}`,
-    })),
-  ];
-  const [selected, setSelected] = useState(options.at(-1)?.key ?? CUSTOM);
-  const [model, setModel] = useState('');
-  const stored = options.find((item) => item.key === selected);
-  const [template, setTemplate] = useState(stored?.template ?? '');
-  const [name, setName] = useState(SAVE_NAME);
-  const [context, setContext] = useState('Refunds are accepted within 45 days of delivery with a receipt.');
-  const [question, setQuestion] = useState('Can I return an item after 60 days?');
-  const storedTemplate = stored?.template;
-
-  useEffect(() => {
-    if (storedTemplate !== undefined) setTemplate(storedTemplate);
-  }, [storedTemplate]);
-
-  const edited = !stored || template !== stored.template;
-  const asLabVersion = !edited && stored?.labVersion ? stored.labVersion : null;
-
-  const saveToPrompts = () =>
-    savePrompt.mutate(
-      {
-        name,
-        text: { system: '', template, note: 'Saved from the Prompt lab' },
-      },
-      {
-        onSuccess: async (version) => {
-          const list = await saved.refetch();
-          const prompt = list.data?.find((item) => item.name === name);
-          if (prompt) setSelected(`studio:${prompt.id}`);
-          toast(version.created ? t('Saved as {0} v{1} in Prompts.', name, version.number) : t('Same text as {0} v{1}: no new version.', name, version.number));
-        },
-      },
-    );
-  const run = useMutation({
-    mutationFn: (repeats: number) =>
-      lab.post<PromptRun>('/run', {
-        ...(asLabVersion ? { version: asLabVersion } : { template }),
-        context,
-        question,
-        model: model || null,
-        repeats,
-      }),
-  });
-  const evaluate = useMutation({
-    mutationFn: () =>
-      lab.post('/evaluate', {
-        prompt_version: asLabVersion ?? (edited ? CUSTOM : (stored?.scoreName ?? CUSTOM)),
-        custom_template: asLabVersion ? null : template,
-        model: model || null,
-      }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.leaderboard }),
-  });
-
-  const result = run.data;
+function PromptChoice({ entry, on, onTurn }: { entry: Entry; on: boolean; onTurn: () => void }) {
+  const strange = strangeField(entry.template);
   return (
-    <>
-      <LabBar
-        busy={run.isPending || evaluate.isPending}
-        missing={template.trim() ? null : t('The template is empty.')}
-        result={
-          result && {
-            text: result.identical === result.outputs.length ? t('STABLE') : t('NOT STABLE'),
-            tone: result.identical === result.outputs.length ? 'good' : 'wait',
-            line: t('{0} of {1} answers are the same', result.identical, result.outputs.length),
-          }
-        }
-        ready={edited ? t('Edited: runs use this text, not the stored version.') : t('Same text as {0}', stored?.label ?? '')}
-      >
-        <Button onClick={() => evaluate.mutate()} busy={evaluate.isPending}>
-          <Play aria-hidden className="size-4" /> {evaluate.isPending ? t('Scoring the golden set…') : t('Run suite')}
-        </Button>
-        <Button variant="primary" onClick={() => run.mutate(1)} busy={run.isPending && run.variables === 1}>
-          <Play aria-hidden className="size-4" /> {t('Run once')}
-        </Button>
-        <Button onClick={() => run.mutate(5)} busy={run.isPending && run.variables === 5}>
-          <Repeat aria-hidden className="size-4" /> {t('Run 5×')}
-        </Button>
-        <Term name="determinism">{t('determinism')}</Term>
-      </LabBar>
-      <div className="grid items-start gap-3.5 lg:grid-cols-2">
-        <Card>
-          <CardHeader title={t('Prompt under test')} />
-          <div className="space-y-4 px-[18px] pb-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <SelectField label={t('Version')} value={selected} onChange={(event) => setSelected(event.target.value)}>
-                {options.map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {item.label}
-                  </option>
-                ))}
-                <option value={CUSTOM}>{t('custom (unsaved)')}</option>
-              </SelectField>
-              <ModelSelect value={model} onChange={setModel} />
-            </div>
-            <TextAreaField
-              label={t('Template')}
-              rows={8}
-              value={template}
-              onChange={(event) => setTemplate(event.target.value)}
-              hint={edited ? t('Edited: runs use this text, not the stored version.') : t('Must contain {context} and {question}.')}
-            />
-            {savePrompt.error && <ErrorState error={savePrompt.error} />}
-            {evaluate.error && <ErrorState error={evaluate.error} />}
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="w-48">
-                <TextField label={t('Save as prompt')} value={name} onChange={(event) => setName(event.target.value)} />
-              </div>
-              <Button onClick={saveToPrompts} busy={savePrompt.isPending} disabled={!edited || !template.trim() || !name.trim()}>
-                <Save aria-hidden className="size-4" /> {t('Save to Prompts')}
-              </Button>
-            </div>
-            <p className="text-xs text-ink-muted">{t('Run suite scores every golden item with a judge model. It takes about a minute on a 3B model.')}</p>
-          </div>
-        </Card>
-        <Card>
-          <CardHeader title={t('Sandbox')} />
-          <div className="space-y-4 px-[18px] pb-4">
-            <TextAreaField label={t('Context')} rows={3} value={context} onChange={(event) => setContext(event.target.value)} />
-            <TextField label={t('Question')} value={question} onChange={(event) => setQuestion(event.target.value)} />
-            {run.error && <ErrorState error={run.error} />}
-            {run.data && (
-              <div className="space-y-2 rounded-lg border border-line bg-well p-3">
-                <p className="whitespace-pre-wrap text-sm text-ink">{run.data.outputs[0]}</p>
-                <p className="flex flex-wrap gap-3 text-xs text-ink-muted">
-                  <span className={cn(run.data.identical === run.data.outputs.length ? 'text-pass' : 'text-warn')}>
-                    {run.data.identical} / {run.data.outputs.length} {t('identical')}
-                  </span>
-                  <span>p50 {formatSeconds(run.data.latency_p50_s)}</span>
-                  <Mono>{run.data.model}</Mono>
-                </p>
-              </div>
-            )}
-          </div>
-        </Card>
-      </div>
-    </>
+    <label className={cn('flex items-start gap-3 rounded-xl border px-4 py-3', on ? 'border-primary-500' : 'border-line-strong', strange ? 'opacity-60' : 'cursor-pointer')}>
+      <input type="checkbox" aria-label={entry.label} checked={on} disabled={strange !== null} onChange={onTurn} className="mt-1 size-4 shrink-0 accent-primary-500" />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-sm font-semibold break-words text-strong">{entry.label}</span>
+        <span className="truncate text-xs text-ink-muted">{strange ? t('This lab cannot fill the field {{0}}.', strange) : entry.template}</span>
+      </span>
+    </label>
   );
 }
 
-function DiffCard({ versions }: { versions: PromptVersion[] }) {
-  const names = versions.map((item) => item.version);
-  const [base, setBase] = useState(names.at(-2) ?? names[0] ?? '');
-  const [head, setHead] = useState(names.at(-1) ?? '');
-  const diff = useQuery({
-    queryKey: ['lab', 'prompt', 'diff', base, head],
-    enabled: Boolean(base && head && base !== head),
-    queryFn: () => lab.get<PromptDiff>('/diff', { base, head }),
-  });
+/** Any version of any prompt: the newest one is not always the best one. */
+function AddPrompt({ prompts, taken, onAdd, onClose }: { prompts: PromptRecord[]; taken: string[]; onAdd: (entry: Entry) => void; onClose: () => void }) {
+  const [id, setId] = useState(prompts.find((prompt) => prompt.versions > 1)?.id ?? prompts[0]?.id ?? null);
+  const detail = usePrompt(id);
   return (
-    <Card>
-      <CardHeader
-        title={t('Diff {0} → {1}', base, head)}
-        actions={
-          <div className="flex gap-2">
-            <VersionPicker label={t('Base')} names={names} value={base} onChange={setBase} />
-            <VersionPicker label={t('Head')} names={names} value={head} onChange={setHead} />
-          </div>
-        }
-      />
-      {base === head ? (
-        <EmptyState title={t('Choose two different versions.')} />
-      ) : diff.error ? (
-        <div className="p-4">
-          <ErrorState error={diff.error} />
-        </div>
-      ) : !diff.data ? (
-        <Spinner />
-      ) : (
-        <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed">
-          {diff.data.lines.map((line, index) => (
-            <div key={index} className={cn(line.op === '+' && 'bg-pass-bg text-pass', line.op === '-' && 'bg-fail-bg text-fail')}>
-              {line.op} {line.text}
-            </div>
+    <Modal size="md" title={t('Add a prompt')} onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        <SelectField search label={t('Prompt')} value={id ?? ''} onChange={(event) => setId(Number(event.target.value))}>
+          {prompts.map((prompt) => (
+            <option key={prompt.id} value={prompt.id}>
+              {prompt.name}
+            </option>
           ))}
-        </pre>
-      )}
-    </Card>
+        </SelectField>
+        {detail.error ? (
+          <ErrorState error={detail.error} />
+        ) : !detail.data ? (
+          id !== null && <Spinner />
+        ) : (
+          <ul className="flex max-h-[45vh] flex-col gap-2 overflow-y-auto">
+            {detail.data.history.map((version) => {
+              const entry = { key: `${detail.data.name}@v${version.number}`, label: `${detail.data.name}@${version.number}`, template: version.template };
+              const strange = strangeField(version.template);
+              return (
+                <li key={version.number} className="flex items-center gap-3 rounded-xl border border-line-strong px-4 py-2.5">
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-sm font-semibold text-strong">{t('Version {0}', version.number)}</span>
+                    <span className="truncate text-xs text-ink-muted">{strange ? t('This lab cannot fill the field {{0}}.', strange) : version.note || version.template}</span>
+                  </span>
+                  <Button size="sm" disabled={strange !== null} aria-label={t('Add version {0}', version.number)} onClick={() => onAdd(entry)}>
+                    {taken.includes(entry.key) ? t('Choose') : t('Add')}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </Modal>
   );
 }
 
-function VersionPicker({ label, names, value, onChange }: { label: string; names: string[]; value: string; onChange: (name: string) => void }) {
-  return (
-    <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} className="h-8 rounded-lg border border-line-strong bg-canvas px-2 text-sm">
-      {names.map((name) => (
-        <option key={name}>{name}</option>
-      ))}
-    </select>
-  );
-}
+const FIRST_ROWS = 6;
 
-function Leaderboard() {
-  const rows = useQuery({ queryKey: keys.leaderboard, queryFn: () => lab.get<LeaderboardRow[]>('/leaderboard') });
+/** The questions where the prompts do not agree, one column for each prompt. */
+function ChangedQuestions({ scored }: { scored: Scored[] }) {
+  const [all, setAll] = useState(false);
+  const total = scored[0].answers.length;
+  const changed = scored[0].answers.flatMap(({ question }, index) => {
+    const answers = scored.map((prompt) => prompt.answers[index]);
+    return new Set(answers.map((answer) => answer?.hallucinates)).size > 1 ? [{ question, answers }] : [];
+  });
+  if (total === 0) return null;
   return (
-    <Card>
-      <CardHeader title={t('Leaderboard')} />
-      {rows.error ? (
-        <div className="p-4">
-          <ErrorState error={rows.error} />
-        </div>
-      ) : !rows.data ? (
-        <Spinner />
-      ) : rows.data.length === 0 ? (
-        <EmptyState title={t('No scores yet.')}>{t('Choose a version and press Run suite. Each version and model gets one row.')}</EmptyState>
+    <Card className="overflow-hidden">
+      <CardHeader title={t('Questions that changed')} note={t('{0} of {1}', changed.length, total)} />
+      {changed.length === 0 ? (
+        <EmptyState title={t('The prompts agree on each question.')} />
       ) : (
         <Table>
           <thead>
             <tr>
-              <Th>{t('Version')}</Th>
-              <Th>{t('Model')}</Th>
-              <Th>
-                <Term name="faithfulness">{t('Faithfulness')}</Term>
-              </Th>
-              <Th>
-                <Term name="hallucination">{t('Hallucination rate (experimental)')}</Term>
-              </Th>
-              <Th>
-                <Term name="determinism">{t('Determinism')}</Term>
-              </Th>
-              <Th>
-                <Term name="p95">p95</Term>
-              </Th>
-              <Th>
-                <Term name="n">n</Term>
-              </Th>
+              <Th>{t('Question')}</Th>
+              {scored.map((prompt) => (
+                <Th key={prompt.key}>{prompt.label}</Th>
+              ))}
             </tr>
           </thead>
           <tbody>
-            {rows.data.map((row) => (
-              <tr key={`${row.prompt_version}-${row.model}`}>
-                <Td>
-                  <Mono>{row.prompt_version}</Mono>
+            {(all ? changed : changed.slice(0, FIRST_ROWS)).map(({ question, answers }, index) => (
+              <tr key={index}>
+                <Td className="max-w-md">
+                  <span className="line-clamp-2">{question}</span>
                 </Td>
-                <Td>
-                  <Mono>{row.model}</Mono>
-                </Td>
-                <Td>{score(row.avg_faithfulness)}</Td>
-                <Td>{rateWithInterval(row.avg_hallucination, row.hallucination_ci_lower, row.hallucination_ci_upper)}</Td>
-                <Td>{rateWithInterval(row.determinism_rate, row.determinism_rate_ci_lower, row.determinism_rate_ci_upper)}</Td>
-                <Td>{formatSeconds(row.latency_p95_seconds)}</Td>
-                <Td>{row.n}</Td>
+                {answers.map((answer, column) => (
+                  <Td key={column} className={cn('max-w-64', answer?.hallucinates && 'text-fail')}>
+                    <span className="line-clamp-2" title={answer?.response}>
+                      {answer?.response}
+                    </span>
+                  </Td>
+                ))}
               </tr>
             ))}
           </tbody>
         </Table>
       )}
-      <p className="border-t border-line px-4 py-2 text-xs text-ink-muted">
-        {t('The leaderboard lives in the lab process and resets when the lab restarts. Release decisions use the gate, not this table.')}
-      </p>
+      {!all && changed.length > FIRST_ROWS && (
+        <div className="border-t border-line px-[18px] py-3">
+          <Button size="sm" onClick={() => setAll(true)}>
+            {t('Show all {0}', changed.length)}
+          </Button>
+        </div>
+      )}
     </Card>
+  );
+}
+
+function OwnText({ text, onSave, onClose }: { text: string; onSave: (text: string) => void; onClose: () => void }) {
+  const [draft, setDraft] = useState(text || '{question}');
+  const strange = strangeField(draft);
+  return (
+    <Modal size="md" title={t('My text')} note={t('{question} is the question, {context} is a text to read.')} onClose={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSave(draft);
+        }}
+      >
+        <TextAreaField label={t('Template')} rows={9} value={draft} onChange={(event) => setDraft(event.target.value)} error={strange ? t('This lab cannot fill the field {{0}}.', strange) : undefined} />
+        <WindowFoot onCancel={onClose}>
+          <Button type="submit" variant="primary" disabled={strange !== null}>
+            {t('Use this text')}
+          </Button>
+        </WindowFoot>
+      </form>
+    </Modal>
+  );
+}
+
+function SaveText({ text, onClose }: { text: string; onClose: () => void }) {
+  const toast = useToast();
+  const save = useSavePrompt();
+  const [name, setName] = useState('');
+  return (
+    <Modal size="md" title={t('Save my text')} note={t('It becomes a prompt of the project.')} onClose={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate(
+            { name: name.trim(), text: { system: '', template: text, note: t('Saved from the Prompt lab') } },
+            {
+              onSuccess: (version) => {
+                toast(t('{0} v{1} saved.', name.trim(), version.number), 'success');
+                onClose();
+              },
+            },
+          );
+        }}
+      >
+        <TextField label={t('Name')} required autoFocus value={name} onChange={(event) => setName(event.target.value)} error={save.error?.message} />
+        <WindowFoot onCancel={onClose}>
+          <Button type="submit" variant="primary" busy={save.isPending} disabled={!name.trim()}>
+            {t('Save')}
+          </Button>
+        </WindowFoot>
+      </form>
+    </Modal>
+  );
+}
+
+/** What the lab measured before, one line for each version and model. */
+function Leaderboard() {
+  const rows = useQuery({ queryKey: leaderboardKey, queryFn: () => lab.get<LeaderboardRow[]>('/leaderboard') });
+  if (rows.error) return <ErrorState error={rows.error} />;
+  if (!rows.data) return <Spinner />;
+  if (rows.data.length === 0) return <EmptyState title={t('No scores yet.')} />;
+  return (
+    <Table>
+        <thead>
+          <tr>
+            <Th>{t('Version')}</Th>
+            <Th>{t('Model')}</Th>
+            <Th>
+              <Term name="faithfulness">{t('Faithfulness')}</Term>
+            </Th>
+            <Th>
+              <Term name="hallucination">{t('Hallucination rate (experimental)')}</Term>
+            </Th>
+            <Th>
+              <Term name="determinism">{t('Determinism')}</Term>
+            </Th>
+            <Th>
+              <Term name="p95">p95</Term>
+            </Th>
+            <Th>
+              <Term name="n">n</Term>
+            </Th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.data.map((row) => (
+            <tr key={`${row.prompt_version}-${row.model}`}>
+              <Td>
+                <Mono>{row.prompt_version}</Mono>
+              </Td>
+              <Td>
+                <ModelName name={row.model} />
+              </Td>
+              <Td>{score(row.avg_faithfulness)}</Td>
+              <Td>{rateWithInterval(row.avg_hallucination, row.hallucination_ci_lower, row.hallucination_ci_upper)}</Td>
+              <Td>{rateWithInterval(row.determinism_rate, row.determinism_rate_ci_lower, row.determinism_rate_ci_upper)}</Td>
+              <Td>{formatSeconds(row.latency_p95_seconds)}</Td>
+              <Td>{row.n}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
   );
 }

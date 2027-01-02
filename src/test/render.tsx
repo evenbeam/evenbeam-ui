@@ -7,8 +7,7 @@ import { ProjectContext } from '../projects/ProjectContext';
 import { PROJECTS } from './fixtures';
 
 /** Renders routes with a fresh query cache, as the app does. */
-export function renderRoutes(routes: RouteObject[], path: string) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+export function renderRoutes(routes: RouteObject[], path: string, queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   // A page without the app frame sees the project "support" selected.
   const wrap = (children: ReactNode) => (

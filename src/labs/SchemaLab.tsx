@@ -1,47 +1,42 @@
 import { useMutation } from '@tanstack/react-query';
-import { CheckCircle2, Plus, ShieldQuestion, Sparkles, Trash2, XCircle } from 'lucide-react';
+import { ArrowRight, Check, Play, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import { Button, Card, CardHeader, ErrorState, Mono, Table, Td, Term, TextAreaField, Th } from '../components/ui';
-import { Kpi } from '../components/release';
+import { Button, Card, CardHeader, EmptyState, ErrorState, LongWait, Modal, Mono, Table, Td, TextAreaField, Th } from '../components/ui';
+import { t } from '../i18n';
 import { formatSeconds } from '../lib/format';
 import { cn } from '../lib/utils';
-import { rateWithInterval } from './format';
+import { useCanWrite, useWriteProject } from '../projects/ProjectContext';
+import { CostNote } from '../spend/CostNote';
 import { LABS } from './labApi';
-import { LabBar } from './LabBar';
-import { LabShell, type LabInfo } from './LabShell';
+import { LabShell, LabSides, type LabInfo } from './LabShell';
 import { ModelSelect } from './ModelSelect';
 import { SchemaChecker } from './schemaCheck';
+import { SuiteFromSchema } from './SuiteFromSchema';
 import type { Extraction, FieldType, ProbeReport, SchemaField } from './types';
-import { t } from '../i18n';
 
 const lab = LABS.schema;
 
 export const SCHEMA_LAB: LabInfo = {
   title: t('Schema lab'),
-  description: t('Extracts structured data against a schema you build, enums included. The empty-input probe shows whether the model refuses or invents data.'),
+  description: t('Does the model fill the fields that you need?'),
   node: 'schema_extract',
   standalone: 'schema',
   api: lab,
 };
 
-const TYPES: FieldType[] = ['string', 'enum', 'integer', 'number', 'boolean', 'array'];
+const TYPES: FieldType[] = ['string', 'enum', 'boolean', 'integer', 'number', 'array'];
+const KINDS: Record<FieldType, string> = { string: t('text'), enum: t('one of a list'), boolean: t('yes or no'), integer: t('whole number'), number: t('number'), array: t('a list') };
 
 interface FieldRow extends SchemaField {
   id: number;
   allowed: string;
 }
 
-const START: FieldRow[] = [
-  { id: 1, name: 'customer', type: 'string', description: t('Full name of the customer'), required: true, allowed: '' },
-  { id: 2, name: 'priority', type: 'enum', description: t('How urgent the ticket is'), required: true, allowed: 'low, medium, high' },
-  { id: 3, name: 'order_id', type: 'string', description: t('Order number, e.g. ORD-12345'), required: true, allowed: '' },
-];
-
-const TICKET = 'Hi, this is Dana Kim. Order ORD-88213 arrived broken and I need a replacement this week.';
-
 export function SchemaLab() {
-  const [fields, setFields] = useState<FieldRow[]>(START);
-  const [text, setText] = useState(TICKET);
+  const [window, setWindow] = useState<'probe' | 'gate' | null>(null);
+  const canDraft = useCanWrite('version.create');
+  const [fields, setFields] = useState<FieldRow[]>([{ id: 1, name: '', type: 'string', description: '', required: true, allowed: '' }]);
+  const [text, setText] = useState('');
   const [model, setModel] = useState('');
 
   const schema: SchemaField[] = fields.map(({ name, type, description, required, allowed }) => ({
@@ -68,44 +63,41 @@ export function SchemaLab() {
   });
 
   const update = (id: number, patch: Partial<FieldRow>) => setFields((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+  const project = useWriteProject();
+  const body = { raw_text: text, model: model || null };
   const check = extract.data ? new SchemaChecker(schema).check(extract.data.extracted_data) : null;
 
+
   return (
-    <LabShell info={SCHEMA_LAB}>
-      <LabBar
-        busy={extract.isPending || probe.isPending}
-        missing={invalid ? t('Names must be unique identifiers; an enum needs allowed values.') : text.trim() ? null : t('Paste some text.')}
-        result={
-          check &&
-          (check.wrong.length
-            ? { text: t('DOES NOT FIT'), tone: 'wait', line: t('{0} of {1} fields fit', check.present - check.wrong.length > 0 ? check.present - check.wrong.length : 0, check.total) }
-            : { text: t('FITS'), tone: 'good', line: t('{0} of {1} fields fit', check.present, check.total) })
-        }
-        ready={t('Change the text or the fields.')}
-      >
-        <Button onClick={() => probe.mutate()} busy={probe.isPending} disabled={invalid}>
-          <ShieldQuestion aria-hidden className="size-4" /> {t('Empty-input probe')}
-        </Button>
-        <Button variant="primary" onClick={() => extract.mutate()} busy={extract.isPending} disabled={invalid || !text.trim()}>
-          <Sparkles aria-hidden className="size-4" /> {t('Extract')}
-        </Button>
-      </LabBar>
-      <div className="grid items-start gap-3.5 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-3.5">
-          <Card>
-            <CardHeader title={t('Text')} />
-            <div className="flex flex-col gap-4 px-[18px] pb-4">
-              <TextAreaField label={t('Input text')} rows={5} value={text} onChange={(event) => setText(event.target.value)} />
-              <ModelSelect value={model} onChange={setModel} />
-            </div>
-          </Card>
+    <LabShell
+      info={SCHEMA_LAB}
+      missing={invalid ? t('name each field, and give a list its values') : text.trim() ? null : t('write a text to read')}
+      actions={
+        <>
+          <CostNote project={project?.slug ?? ''} work={invalid || !text.trim() ? null : { lab: { lab: 'schema', path: '/extract', body } }} />
+          <Button variant="primary" onClick={() => extract.mutate()} busy={extract.isPending} disabled={invalid || !text.trim()}>
+            <Play aria-hidden className="size-4" /> {t('Extract')}
+          </Button>
+        </>
+      }
+    >
+      <LabSides
+        wide="left"
+        left={
           <Card className="overflow-hidden">
-            <CardHeader title={t('Fields')} />
+            <CardHeader
+              title={t('Fields')}
+              actions={
+                <Button size="sm" onClick={() => setFields((rows) => [...rows, { id: Math.max(...rows.map((row) => row.id)) + 1, name: '', type: 'string', description: '', required: true, allowed: '' }])}>
+                  <Plus aria-hidden className="size-4" /> {t('Add a field')}
+                </Button>
+              }
+            />
             <Table>
               <thead>
                 <tr>
                   <Th>{t('Field')}</Th>
-                  <Th>{t('Type')}</Th>
+                  <Th>{t('Kind')}</Th>
                   <Th>{t('Allowed values')}</Th>
                   <Th>
                     <span className="sr-only">{t('Remove')}</span>
@@ -128,10 +120,12 @@ export function SchemaLab() {
                         aria-label={t('Field type')}
                         value={row.type}
                         onChange={(event) => update(row.id, { type: event.target.value as FieldType })}
-                        className="h-[34px] rounded-lg border border-line-strong bg-well px-2 text-xs"
+                        className="h-[34px] rounded-lg border border-line-strong bg-well px-2 text-[13px]"
                       >
                         {TYPES.map((type) => (
-                          <option key={type}>{type}</option>
+                          <option key={type} value={type}>
+                            {KINDS[type]}
+                          </option>
                         ))}
                       </select>
                     </Td>
@@ -139,7 +133,7 @@ export function SchemaLab() {
                       <input
                         aria-label={t('Allowed values')}
                         disabled={row.type !== 'enum'}
-                        placeholder={row.type === 'enum' ? 'a, b, c' : '—'}
+                        placeholder={row.type === 'enum' ? 'a, b, c' : ''}
                         value={row.type === 'enum' ? row.allowed : ''}
                         onChange={(event) => update(row.id, { allowed: event.target.value })}
                         className="w-full h-[34px] rounded-lg border border-line-strong bg-well px-2 font-mono text-xs disabled:opacity-40"
@@ -160,71 +154,73 @@ export function SchemaLab() {
                 ))}
               </tbody>
             </Table>
-            <div className="flex items-center justify-between gap-4 border-t border-line px-[18px] py-3">
-              <Button
-                size="sm"
-                onClick={() => setFields((rows) => [...rows, { id: Math.max(...rows.map((row) => row.id)) + 1, name: '', type: 'string', description: '', required: true, allowed: '' }])}
-              >
-                <Plus aria-hidden className="size-4" /> {t('Add field')}
-              </Button>
-              {invalid && <p className="text-xs text-fail">{t('Names must be unique identifiers; an enum needs allowed values.')}</p>}
+            <div className="flex flex-col gap-4 border-t border-line px-[18px] py-4">
+              <TextAreaField label={t('Text to read')} rows={4} value={text} onChange={(event) => setText(event.target.value)} className="font-sans text-sm" />
+              <ModelSelect value={model} onChange={setModel} />
             </div>
           </Card>
-        </div>
-        <div className="flex min-w-0 flex-col gap-3.5">
-          {extract.error && <ErrorState error={extract.error} />}
-          {!extract.data && !probe.data && (
+        }
+        right={
+          <>
+            {extract.error && <ErrorState error={extract.error} />}
+            {probe.error && <ErrorState error={probe.error} />}
             <Card className="overflow-hidden">
-              <CardHeader title={t('Result')} />
-              <p className="border-t border-line bg-well px-[18px] py-3 font-mono text-[13px] text-ink-muted">{t('nothing ran yet')}</p>
-            </Card>
-          )}
-          {extract.data && check && (
-            <>
-              <div className="grid gap-3.5 sm:grid-cols-3">
-                <Kpi label={t('JSON valid')} value={<Verdict ok />} hint={t('The lab parsed and validated the answer.')} />
-                <Kpi
-                  label={t('Schema valid')}
-                  value={<Verdict ok={check.wrong.length === 0} />}
-                  hint={check.wrong.length ? t('Wrong or missing: {0}', check.wrong.join(', ')) : t('{0} / {1} fields', check.present, check.total)}
-                />
-                <Kpi label={t('Latency')} value={formatSeconds(extract.data.latency_s)} hint={t('single call · {0}', extract.data.model)} />
+              <CardHeader title={t('Result')} note={extract.data && formatSeconds(extract.data.latency_s)} />
+              {extract.isPending ? (
+                <LongWait />
+              ) : extract.data && check ? (
+                <dl className="text-[13px]">
+                  {schema.map((field) => {
+                    const fits = !check.wrong.includes(field.name);
+                    return (
+                      <div key={field.name} className="eb-enter flex min-h-11 items-center gap-3 border-t border-line px-[18px] py-2.5">
+                        <dt className="w-32 shrink-0 truncate font-mono text-xs text-ink-muted">{field.name}</dt>
+                        <dd className="min-w-0 flex-1 break-words text-ink">{say(extract.data.extracted_data[field.name])}</dd>
+                        <dd className={cn('flex shrink-0 items-center gap-1.5 text-xs', fits ? 'text-pass' : 'text-fail')}>
+                          {fits ? <Check aria-hidden className="size-3.5" /> : <X aria-hidden className="size-3.5" />}
+                          {fits ? t('fits') : t('does not fit')}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              ) : (
+                <EmptyState title={t('Nothing ran yet.')} />
+              )}
+              <div className="flex flex-col items-start gap-3 border-t border-line px-[18px] py-4">
+                <span className="flex flex-wrap items-center gap-3">
+                  <Button size="sm" onClick={() => probe.mutate(undefined, { onSuccess: () => setWindow('probe') })} busy={probe.isPending} disabled={invalid}>
+                    {t('Test with an empty text')}
+                  </Button>
+                  <span className="text-xs text-ink-muted">{t('does it invent a value?')}</span>
+                </span>
+                {canDraft && (
+                  <Button size="sm" disabled={invalid} onClick={() => setWindow('gate')}>
+                    <ArrowRight aria-hidden className="size-4" /> {t('Use this schema in a gate')}
+                  </Button>
+                )}
               </div>
-              <Card className="overflow-hidden">
-                <CardHeader title={t('Result')} />
-                <pre className="overflow-x-auto border-t border-line bg-well px-[18px] py-3 font-mono text-[13px] text-ink">{JSON.stringify(extract.data.extracted_data, null, 2)}</pre>
-              </Card>
-            </>
-          )}
-
-          {probe.error && <ErrorState error={probe.error} />}
-          {probe.data && <ProbeCard report={probe.data} />}
-        </div>
-      </div>
+            </Card>
+          </>
+        }
+      />
+      {window === 'probe' && probe.data && <ProbeWindow report={probe.data} onClose={() => setWindow(null)} />}
+      {window === 'gate' && <SuiteFromSchema fields={schema} invalid={invalid} onClose={() => setWindow(null)} />}
     </LabShell>
   );
 }
 
-function Verdict({ ok }: { ok: boolean }) {
-  return ok ? <CheckCircle2 aria-label={t('yes')} className="size-6 text-pass" /> : <XCircle aria-label={t('no')} className="size-6 text-fail" />;
+/** A value in words: an empty field says so. */
+function say(value: unknown): string {
+  if (value === null || value === undefined || value === '') return t('empty');
+  if (typeof value === 'boolean') return value ? t('yes') : t('no');
+  return Array.isArray(value) ? value.join(', ') : String(value);
 }
 
-function ProbeCard({ report }: { report: ProbeReport }) {
+function ProbeWindow({ report, onClose }: { report: ProbeReport; onClose: () => void }) {
   return (
-    <Card>
-      <CardHeader
-        title={t('Empty-input probe')}
-        actions={
-          <span className="text-xs text-ink-muted">
-            <Term name="n">n</Term> = {report.n} · <Mono>{report.model}</Mono>
-          </span>
-        }
-      />
-      <p className="px-4 pt-3 text-sm text-ink-soft">
-        {t('Refusal rate')} <strong className={cn(report.ci_lower >= 0.9 ? 'text-pass' : 'text-fail')}>{rateWithInterval(report.refusal_rate, report.ci_lower, report.ci_upper)}</strong> (
-        <Term name="wilson">{t('Wilson 95%')}</Term>
-        {t('). Inputs with no data must give empty fields; an invented value is a failure.')}
-      </p>
+    <Modal title={t('Texts with no data')} note={t('{0} of {1} stayed empty', report.refused, report.n)} onClose={onClose}>
+      <p className="pb-3 text-[13px] text-ink-soft">{t('A text with no data must give empty fields. A value here is invented.')}</p>
       <Table>
         <thead>
           <tr>
@@ -247,6 +243,6 @@ function ProbeCard({ report }: { report: ProbeReport }) {
           ))}
         </tbody>
       </Table>
-    </Card>
+    </Modal>
   );
 }

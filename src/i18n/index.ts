@@ -5,7 +5,7 @@ export type Language = 'en' | 'tr';
 /**
  * The language of the UI. English text is the key; a language other than
  * English shows its entry for that text, or the English text when it has
- * none. The choice is in local storage; without one, the browser language.
+ * none. It is English until the user chooses; the choice stays in local storage.
  * A change reloads the page, so text made when a module loads changes too.
  */
 export class I18n {
@@ -15,6 +15,9 @@ export class I18n {
     { code: 'tr', name: 'Türkçe' },
   ];
   private static readonly DICTIONARIES: Record<Language, Record<string, string> | null> = { en: null, tr: TR };
+  private static readonly NOUNS = new Set(
+    'answers calls candidates checks days facts findings gates lines links models nodes people pieces points projects questions records rows runs steps turns versions ways'.split(' '),
+  );
   static readonly language: Language = I18n.detect();
 
   /** Sets the lang attribute of the page, for screen readers and hyphens. */
@@ -27,9 +30,9 @@ export class I18n {
       const stored = window.localStorage.getItem(I18n.KEY);
       if (stored === 'en' || stored === 'tr') return stored;
     } catch {
-      // No storage: use the browser language.
+      // No storage: English.
     }
-    return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('tr') ? 'tr' : 'en';
+    return 'en';
   }
 
   /** The text in the UI language; {0}, {1} ... take the values in order. */
@@ -41,7 +44,17 @@ export class I18n {
       const found = dictionary[text] ?? dictionary[core];
       if (found !== undefined) out = dictionary[text] !== undefined ? found : text.slice(0, text.indexOf(core)) + found + text.slice(text.indexOf(core) + core.length);
     }
+    if (!dictionary && values.includes(1)) out = I18n.singular(out, values);
     return values.length ? out.replace(/\{(\d+)\}/g, (match, index: string) => (Number(index) < values.length ? String(values[Number(index)]) : match)) : out;
+  }
+
+  /** English only: "{0} rows" with the value 1 is "1 row", and "were" after it is "was". */
+  private static singular(text: string, values: unknown[]): string {
+    return text.replace(/(^|[^#\w])\{(\d+)\} (\w+)( (?:are|were|have))?/g, (match, before: string, index: string, noun: string, verb: string | undefined) => {
+      if (values[Number(index)] !== 1 || !I18n.NOUNS.has(noun)) return match;
+      const one = noun === 'people' ? 'person' : noun.slice(0, -1);
+      return `${before}{${index}} ${one}${verb ? { ' are': ' is', ' were': ' was', ' have': ' has' }[verb] : ''}`;
+    });
   }
 
   static change(language: Language): void {

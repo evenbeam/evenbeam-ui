@@ -1,9 +1,9 @@
 import { Archive, ArchiveRestore, Gauge, History, Pencil, Users } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useProjectQuota, useTeams, useUpdateProject } from '../api/queries';
 import type { Project } from '../api/types';
 import { useAccess } from '../auth/session';
-import { Button, Modal, Mono, Progress, Table, Td, TextField, Th, useToast } from '../components/ui';
+import { Button, Menu, Modal, Mono, Progress, Table, Td, TextField, Th, useToast, WindowFoot, type MenuItem } from '../components/ui';
 import { t } from '../i18n';
 import { cn } from '../lib/utils';
 import { ProjectQuotaCard } from './ProjectQuotaCard';
@@ -31,7 +31,7 @@ export function ProjectTable({ label, projects, chosen, onChoose }: ProjectTable
             <Th>{t('Your role')}</Th>
             <Th>{t('People')}</Th>
             <Th>{t('In it')}</Th>
-            <Th className="min-w-44">{t('Model requests today')}</Th>
+            <Th className="min-w-44">{t('Requests today')}</Th>
             <Th>
               <span className="sr-only">{t('Actions')}</span>
             </Th>
@@ -64,11 +64,11 @@ function ProjectRow({ project, chosen, onChoose, onOpen }: { project: Project; c
   const role = personal ? 'owner' : (project.role ?? t('name only'));
   const { agents, datasets, corpora, prompts, workflows } = project.counts;
   const inside = [
-    [agents, t('agents')],
-    [datasets, t('datasets')],
-    [corpora, t('corpora')],
-    [prompts, t('prompts')],
-    [workflows, t('workflows')],
+    [agents, agents === 1 ? t('agent') : t('agents')],
+    [datasets, datasets === 1 ? t('dataset') : t('datasets')],
+    [corpora, corpora === 1 ? t('document') : t('documents')],
+    [prompts, prompts === 1 ? t('prompt') : t('prompts')],
+    [workflows, workflows === 1 ? t('workflow') : t('workflows')],
   ].filter(([count]) => count);
   const archive = () =>
     update.mutate(
@@ -78,6 +78,21 @@ function ProjectRow({ project, chosen, onChoose, onOpen }: { project: Project; c
         onError: (error) => toast(error.message, 'error'),
       },
     );
+  const items: MenuItem[] = [
+    ...(project.member ? [{ label: t('Model use'), Icon: Gauge, onSelect: () => onOpen('quota') }] : []),
+    ...(!personal && project.member
+      ? [
+          { label: t('Members'), Icon: Users, onSelect: () => onOpen('members') },
+          { label: t('Activity'), Icon: History, onSelect: () => onOpen('activity') },
+        ]
+      : []),
+    ...(canEdit
+      ? [
+          { label: t('Edit'), Icon: Pencil, onSelect: () => setEditing(true) },
+          { label: project.archived ? t('Restore') : t('Archive it'), Icon: project.archived ? ArchiveRestore : Archive, onSelect: archive },
+        ]
+      : []),
+  ];
   return (
     <tr className={cn(chosen && 'bg-amber-soft/45', project.archived && 'opacity-70')}>
       <Td className="min-w-52">
@@ -85,56 +100,23 @@ function ProjectRow({ project, chosen, onChoose, onOpen }: { project: Project; c
           {project.name}
         </button>
         <span className="block text-xs text-ink-muted">
-          {personal ? t('{0} (personal)', project.owner) : t('team {0}', project.team)} · <Mono className="text-xs">{project.slug}</Mono>
+          {project.description || (personal ? t('personal') : <Mono className="text-xs">{project.slug}</Mono>)}
           {project.archived && t(' · archived')}
         </span>
-        {project.description && <span className="block text-xs text-ink-muted">{project.description}</span>}
         {editing && <EditProject project={project} onClose={() => setEditing(false)} />}
       </Td>
-      <Td className={cn(['lead', 'owner'].includes(role) && 'text-link')}>{role}</Td>
+      <Td className={cn(['lead', 'owner'].includes(role) && 'text-link')}>{t(role)}</Td>
       <Td title={members.join(', ')}>{members.length}</Td>
       <Td className="text-xs text-ink-muted">
-        {inside.length ? inside.map(([count, name]) => `${count} ${name}`).join(' · ') : t('empty')}
+        {inside.length ? inside.map(([count, name]) => `${count} ${name}`).join(', ') : t('empty')}
       </Td>
-      <Td>{project.member ? <Use project={project} /> : <span className="text-xs text-warn">{t('You have no role in this project. Ask a project lead to add you.')}</span>}</Td>
+      <Td>{project.member ? <Use project={project} /> : <span className="text-xs text-warn">{project.ask?.length ? t('Ask for access: {0}', project.ask.join(', ')) : t('You have no role in this project. Ask a project lead to add you.')}</span>}</Td>
       <Td>
         <span className="flex justify-end">
-          {project.member && (
-            <Icon label={t('Model use of {0}', project.name)} onClick={() => onOpen('quota')}>
-              <Gauge aria-hidden className="size-4" />
-            </Icon>
-          )}
-          {!personal && project.member && (
-            <>
-              <Icon label={t('Members of {0}', project.name)} onClick={() => onOpen('members')}>
-                <Users aria-hidden className="size-4" />
-              </Icon>
-              <Icon label={t('Activity of {0}', project.name)} onClick={() => onOpen('activity')}>
-                <History aria-hidden className="size-4" />
-              </Icon>
-            </>
-          )}
-          {canEdit && (
-            <>
-              <Icon label={t('Edit {0}', project.name)} onClick={() => setEditing(true)}>
-                <Pencil aria-hidden className="size-4" />
-              </Icon>
-              <Icon label={project.archived ? t('Restore {0}', project.name) : t('Archive {0}', project.name)} busy={update.isPending} onClick={archive}>
-                {project.archived ? <ArchiveRestore aria-hidden className="size-4" /> : <Archive aria-hidden className="size-4" />}
-              </Icon>
-            </>
-          )}
+          <Menu label={t('More for {0}', project.name)} items={items} />
         </span>
       </Td>
     </tr>
-  );
-}
-
-function Icon({ label, busy, onClick, children }: { label: string; busy?: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <Button size="sm" variant="ghost" busy={busy} onClick={onClick} aria-label={label} title={label}>
-      {children}
-    </Button>
   );
 }
 
@@ -152,14 +134,11 @@ function EditProject({ project, onClose }: { project: Project; onClose: () => vo
       <form onSubmit={save} className="grid gap-4">
         <TextField label={t('Name')} required value={name} onChange={(event) => setName(event.target.value)} />
         <TextField label={t('Description')} value={description} onChange={(event) => setDescription(event.target.value)} />
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {t('Cancel')}
-          </Button>
+        <WindowFoot onCancel={onClose}>
           <Button type="submit" variant="primary" busy={update.isPending}>
             {t('Save')}
           </Button>
-        </div>
+        </WindowFoot>
       </form>
     </Modal>
   );
@@ -173,7 +152,7 @@ function Use({ project }: { project: Project }) {
   const share = limit ? used / limit : 0;
   return (
     <span className="flex flex-col gap-1.5 text-xs">
-      {limit ? t('{0} of {1}', used.toLocaleString(), limit.toLocaleString()) : t('{0} · no limit', used.toLocaleString())}
+      {limit ? t('{0} of {1}', used.toLocaleString(), limit.toLocaleString()) : used ? t('{0}, no limit', used.toLocaleString()) : t('no limit')}
       {limit ? <Progress value={share} tone={share >= 0.9 ? 'fail' : 'amber'} label={t('Model requests today of {0}', project.name)} /> : null}
     </span>
   );

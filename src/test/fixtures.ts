@@ -5,10 +5,12 @@ export const ME: Me = {
   user_id: 2,
   username: 'lead',
   display_name: 'Lead',
-  is_admin: false,
+  is_admin: false, is_auditor: false,
   roles: { support: 'lead' },
   permissions: { support: ['agent.read', 'gate.read', 'gate.run', 'version.promote'] },
+  tour_seen: true, two_step: false, two_step_needed: false, admins: [],
   admin_permissions: [],
+  own_projects: [],
   project_roles: {},
   project_permissions: {},
 };
@@ -23,14 +25,17 @@ export const FAILED_GATE: GateRun = {
   verdict: 'FAIL',
   created_by: 'lead',
   created_at: '2026-12-05T10:42:36Z',
+  own_data: true,
   reused: false,
+  can_continue: false,
   trigger: 'manual',
   summary: {
+    cut_answers: 0,
     rates: [
       { name: 'json_valid', k: 40, n: 40, proportion: 1, lower: 0.912, upper: 1 },
       { name: 'match', k: 24, n: 40, proportion: 0.6, lower: 0.446, upper: 0.737 },
     ],
-    latency: { n: 40, p50: 0.61, p95: 1.71, ttft_n: 0 },
+    latency: { n: 40, p50: 0.61, p95: 1.71, ttft_n: 0, load_s: 0 },
     checks: [
       { name: 'json_valid', kind: 'rate', verdict: 'PASS', n: 40, observed: 0.912, threshold: 0.9 },
       { name: 'match', kind: 'rate', verdict: 'FAIL', n: 40, observed: 0.446, threshold: 0.7 },
@@ -42,6 +47,7 @@ export const FAILED_GATE: GateRun = {
 
 export const RUN: Run = {
   id: 'run-7',
+  can_continue: false,
   workflow_name: 'gate',
   status: 'succeeded',
   params: {},
@@ -75,6 +81,8 @@ export const FLEET: FleetEntry[] = [
     number: 1,
     stage: 'production',
     model: 'llama3.2:3b',
+    failing: false,
+    not_checked: false,
     gate: { ...FAILED_GATE, id: 5, version: 'support/triage@v1', baseline: null, verdict: 'PASS' },
   },
   {
@@ -86,6 +94,8 @@ export const FLEET: FleetEntry[] = [
     number: 2,
     stage: 'candidate',
     model: 'qwen2.5:7b',
+    failing: false,
+    not_checked: false,
     gate: FAILED_GATE,
   },
 ];
@@ -99,7 +109,7 @@ export const PROJECTS: Project[] = [
     kind: 'team',
     team: 'support',
     owner: null,
-    archived: false,
+    ask: [], archived: false,
     created_at: '2026-12-15T10:00:00Z',
     counts: { agents: 1, datasets: 0, corpora: 0, prompts: 0, workflows: 0 },
     member: true,

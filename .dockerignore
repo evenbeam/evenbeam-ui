@@ -13,9 +13,7 @@ coverage
 .gitignore
 .env
 .env.*
-!.env.example
 *.log
 .DS_Store
 .vscode
 .idea
-package-lock.json

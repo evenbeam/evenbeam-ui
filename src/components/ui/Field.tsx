@@ -1,5 +1,6 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { cn } from '../../lib/utils';
+import { Select } from './Select';
 
 const CONTROL =
   'h-9 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink placeholder:text-ink-muted/70 focus:border-primary-400 focus:outline-none';
@@ -47,11 +48,12 @@ export function TextField({ label, hint, error, className, ...rest }: FieldProps
   );
 }
 
-export function SelectField({ label, hint, error, className, children, ...rest }: FieldProps & SelectHTMLAttributes<HTMLSelectElement>) {
+export function SelectField({ label, hint, error, className, children, ...rest }: FieldProps & { search?: boolean } & SelectHTMLAttributes<HTMLSelectElement>) {
   const id = useId();
   return (
     <FieldFrame id={id} label={label} hint={hint} error={error}>
-      <select
+      <Select
+        label={label}
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
@@ -59,9 +61,14 @@ export function SelectField({ label, hint, error, className, children, ...rest }
         {...rest}
       >
         {children}
-      </select>
+      </Select>
     </FieldFrame>
   );
+}
+
+/** A list to choose from inside a table, where the column has the label. */
+export function SelectInput({ label, className, ...rest }: { label: string } & SelectHTMLAttributes<HTMLSelectElement>) {
+  return <Select label={label} aria-label={label} className={cn(CONTROL, 'h-9 min-w-32 text-[13px]', className)} {...rest} />;
 }
 
 export function TextAreaField({ label, hint, error, className, ...rest }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {

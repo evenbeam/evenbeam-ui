@@ -33,6 +33,8 @@ export interface RagBenchmark {
   experiment_name: string;
   best_run: string | null;
   results: RagRow[];
+  /** The models that did not finish, with the reason. */
+  failed?: Record<string, string>;
 }
 
 export interface ExtractedDocument {
@@ -42,15 +44,6 @@ export interface ExtractedDocument {
 }
 
 // Prompt lab
-export interface PromptVersion {
-  version: string;
-  name: string;
-  description: string;
-  input_variables: string[];
-  template: string;
-  source: 'builtin' | 'saved';
-}
-
 export interface PromptRun {
   outputs: string[];
   identical: number;
@@ -58,10 +51,19 @@ export interface PromptRun {
   model: string;
 }
 
-export interface PromptDiff {
-  base: string;
-  head: string;
-  lines: { op: ' ' | '-' | '+'; text: string }[];
+/** One question of a score, with the answer of the prompt. */
+export interface PromptAnswer {
+  question: string;
+  response: string;
+  faithfulness: number;
+  hallucinates: boolean;
+}
+
+export interface PromptScore {
+  avg_faithfulness: number;
+  latency_p95_seconds: number;
+  /** Not there in the answer of an older lab. */
+  answers?: PromptAnswer[];
 }
 
 export interface LeaderboardRow {

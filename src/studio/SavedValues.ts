@@ -1,4 +1,4 @@
-import type { DatasetSummary, ModelList, SuiteDetail } from '../api/types';
+import type { ModelList, SuiteDetail } from '../api/types';
 import type { StudioEdge, StudioNode } from './model';
 import { WorkflowStart } from './WorkflowStart';
 
@@ -24,7 +24,6 @@ interface SavedPrompt {
 export class SavedValues {
   constructor(
     private readonly assets: SavedAsset[],
-    private readonly builtIn: DatasetSummary[],
     private readonly models: ModelList | undefined,
     private readonly prompts: SavedPrompt[],
     private readonly suite: SuiteDetail['suite'] | undefined,
@@ -87,15 +86,26 @@ export class SavedValues {
     return { rates, ...(timed && !gate.data.config.p95_max_s ? { p95_max_s: known.p95 } : {}) };
   }
 
+  /** How many questions an uploaded version has; undefined: it is not known here. */
+  rows(sha256: string): number | undefined {
+    return this.assets.find((asset) => asset.latest?.sha256 === sha256)?.latest?.rows ?? undefined;
+  }
+
+  /** The first dataset of the project with the fields that a suite reads. */
+  datasetFor({ dataset }: SuiteDetail['suite']): Config | undefined {
+    const needs = [...(dataset.fields ?? []), ...(dataset.expected_field ? [dataset.expected_field] : [])];
+    const found = this.assets.find(({ latest }) => latest && needs.every((field) => latest.fields.includes(field)));
+    return found?.latest ? { sha256: found.latest.sha256, name: found.name, version: String(found.latest.number) } : undefined;
+  }
+
+  /** Only what the project uploaded: a sample file says nothing about its agents. */
   private datasets(): SavedValue[] {
-    const expected = new Set(this.builtIn.map((item) => item.expected_field));
-    const uploaded = this.assets.flatMap(({ name, latest }): SavedValue[] =>
+    const expected = this.suite?.dataset.expected_field;
+    return this.assets.flatMap(({ name, latest }): SavedValue[] =>
       latest
-        ? [{ key: latest.sha256 + name, label: `${name}@${latest.number}`, config: { path: '', sha256: latest.sha256, name, version: String(latest.number), expected_field: latest.fields.find((field) => expected.has(field)) ?? null, fields: [] } }]
+        ? [{ key: latest.sha256 + name, label: `${name}@${latest.number}`, config: { path: '', sha256: latest.sha256, name, version: String(latest.number), expected_field: latest.fields.find((field) => field === expected) ?? null, fields: [] } }]
         : [],
     );
-    const files = this.builtIn.map((item): SavedValue => ({ key: item.path, label: item.path.split('/').pop()!, config: { path: item.path, sha256: null, name: '', version: '1', expected_field: item.expected_field, fields: item.fields } }));
-    return [...uploaded, ...files];
   }
 
   /** A model of this machine is the first choice: it costs nothing and no data leaves. */

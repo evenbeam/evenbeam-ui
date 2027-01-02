@@ -46,7 +46,7 @@ export function RoleTable() {
           <Th>{t('What')}</Th>
           {ROLES.map((role) => (
             <Th key={role} className="normal-case">
-              {role}
+              {t(role)}
             </Th>
           ))}
         </tr>

@@ -1,36 +1,31 @@
-import { Check, ChevronDown, Plus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { ChevronDown, Layers, Plus, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useProjects } from '../api/queries';
+import type { Project } from '../api/types';
+import { t } from '../i18n';
+import { PANEL, PANEL_ROW, PanelLine, PanelText } from '../layout/BarPanel';
+import { usePopover } from '../layout/usePopover';
 import { cn } from '../lib/utils';
+import { PageOfProject } from './pageOfProject';
 import { useProjectChoice } from './ProjectContext';
 import { ProjectSelection } from './selection';
-import { t } from '../i18n';
 
-/** The project of every page, in the header: search, "All projects", new project. */
+/** The project of every page, next to the mark: search, "All projects", new project. */
 export function ProjectPicker() {
   const { selected, select } = useProjectChoice();
   const projects = useProjects();
-  const [open, setOpen] = useState(false);
+  const { box, open, setOpen } = usePopover();
   const [search, setSearch] = useState('');
-  const panel = useRef<HTMLDivElement>(null);
-
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
   useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !panel.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', close);
-    };
+    if (!open) setSearch('');
   }, [open]);
 
   const all = selected === ProjectSelection.ALL;
   const current = projects.data?.find((project) => project.slug === selected);
-  const label = all ? 'All projects' : (current?.name ?? selected ?? 'No project');
+  const label = all ? t('All projects') : (current?.name ?? selected ?? t('No project'));
   const term = search.trim().toLowerCase();
   // A project without a role of the user shows on the Projects page only.
   const shown = (projects.data ?? [])
@@ -39,73 +34,63 @@ export function ProjectPicker() {
     .sort((a, b) => Number(b.slug === term) - Number(a.slug === term));
   const choose = (project: string) => {
     select(project);
+    const list = project === selected ? null : PageOfProject.listFor(pathname);
+    if (list !== null) void navigate(list);
     setOpen(false);
-    setSearch('');
   };
 
   return (
-    <div ref={panel} className="relative">
+    <div ref={box} className="relative min-w-0">
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(!open)}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={t('Project: {0}', label)}
-        title={current?.kind === 'team' ? t('team {0}', current.team) : undefined}
-        className="flex min-h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-transparent px-3 text-[13px] text-ink transition-colors hover:bg-raised"
+        title={current?.kind === 'team' ? `${label} · ${t('team {0}', current.team)}` : label}
+        className="flex h-9 max-w-full items-center gap-2 rounded-lg px-2 text-sm text-strong transition-colors hover:bg-raised"
       >
-        <span className="max-w-44 truncate">{label}</span>
-        <ChevronDown aria-hidden className="size-3.5 text-ink-muted" />
+        <span className="truncate font-semibold sm:max-w-44">{label}</span>
+        <ChevronDown aria-hidden className={cn('size-[13px] shrink-0 text-ink-muted transition-transform duration-200', open && 'rotate-180')} />
       </button>
       {open && (
-        <div className="eb-pop absolute right-0 z-50 mt-1 w-80 rounded-lg border border-line-strong bg-pop p-2 shadow-lg">
+        <div className={cn(PANEL, 'absolute top-full left-0 mt-2 w-[300px]')}>
           <input
             autoFocus
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder={t('Search projects')}
+            placeholder={t('Find a project')}
             aria-label={t('Search projects')}
-            className="mb-2 h-8 w-full rounded-md border border-line bg-canvas px-2 text-sm text-ink outline-none focus:border-primary-500"
+            className="mb-1.5 h-9 w-full rounded-lg border border-line bg-canvas px-3 text-sm text-ink outline-none placeholder:text-ink-muted focus:border-primary-500"
           />
-          <ul role="listbox" aria-label={t('Projects')} className="max-h-72 overflow-y-auto">
+          <ul role="listbox" aria-label={t('Projects')} className="max-h-80 overflow-y-auto">
             {shown.map((project) => (
               <li key={project.slug}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={project.slug === selected}
-                  onClick={() => choose(project.slug)}
-                  className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-raised', project.slug === selected && 'text-link')}
-                >
-                  <Check aria-hidden className={cn('size-4', project.slug !== selected && 'invisible')} />
-                  <span className="min-w-0 flex-1 truncate">{project.name}</span>
-                  <span className="text-xs text-ink-muted">{project.kind === 'team' ? t('team {0}', project.team) : t('personal')}</span>
+                <button type="button" role="option" aria-selected={project.slug === selected} onClick={() => choose(project.slug)} className={cn(PANEL_ROW, 'min-h-12', project.slug === selected && 'bg-raised')}>
+                  <PanelText icon={project.kind === 'team' ? Layers : Users} name={project.name} note={ProjectLine.of(project)} end={t(project.kind === 'personal' ? 'owner' : (project.role ?? ''))} />
                 </button>
               </li>
             ))}
-            {shown.length === 0 && <li className="px-2 py-1.5 text-sm text-ink-muted">{t('No project matches.')}</li>}
+            {shown.length === 0 && <li className="px-2.5 py-2 text-sm text-ink-muted">{t('No project matches.')}</li>}
           </ul>
-          <div className="mt-2 border-t border-line pt-2">
-            <button
-              type="button"
-              role="option"
-              aria-selected={all}
-              onClick={() => choose(ProjectSelection.ALL)}
-              className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-raised', all && 'text-link')}
-            >
-              <Check aria-hidden className={cn('size-4', !all && 'invisible')} />
-              {t('All projects')}
-            </button>
-            <Link
-              to={`/projects?new=1&${ProjectSelection.PARAM}=${encodeURIComponent(selected ?? '')}`}
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink hover:bg-raised"
-            >
-              <Plus aria-hidden className="size-4" /> {t('New project')}
-            </Link>
-          </div>
+          <PanelLine />
+          <button type="button" role="option" aria-selected={all} onClick={() => choose(ProjectSelection.ALL)} className={cn(PANEL_ROW, 'min-h-[38px]', all && 'bg-raised')}>
+            <PanelText icon={Layers} name={t('All projects')} />
+          </button>
+          <Link to={`/projects?new=1&${ProjectSelection.PARAM}=${encodeURIComponent(selected ?? '')}`} onClick={() => setOpen(false)} className={cn(PANEL_ROW, 'min-h-[38px]')}>
+            <PanelText icon={Plus} name={t('New project')} />
+          </Link>
         </div>
       )}
     </div>
   );
+}
+
+/** What is in a project, in a few words. */
+class ProjectLine {
+  static of(project: Project): string {
+    const agents = project.counts?.agents ?? 0;
+    const size = agents === 0 ? t('empty') : agents === 1 ? t('1 agent') : t('{0} agents', agents);
+    return project.kind === 'personal' ? `${t('personal')} · ${size}` : size;
+  }
 }

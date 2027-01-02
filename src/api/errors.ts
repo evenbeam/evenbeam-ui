@@ -1,3 +1,5 @@
+import { ServerText } from './serverText';
+
 /** The error body of the studio API: `{error: {code, message, details}}`. */
 export interface ApiErrorBody {
   error?: { code?: string; message?: string; details?: unknown };
@@ -11,7 +13,7 @@ export class ApiError extends Error {
 
   constructor(status: number, body: ApiErrorBody | undefined) {
     const error = body?.error;
-    super(error?.message ?? ApiError.fallbackMessage(status, body));
+    super(ServerText.say(error?.message ?? ApiError.fallbackMessage(status, body)));
     this.name = 'ApiError';
     this.status = status;
     this.code = error?.code ?? `http_${status}`;

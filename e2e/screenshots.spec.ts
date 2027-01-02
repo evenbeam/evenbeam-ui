@@ -42,7 +42,7 @@ test.describe('README screenshots', () => {
     // The demo data is in the project of the team "support".
     const project = 'project=support';
     await shoot(`/fleet?${project}`, title('Fleet'), 'fleet.png');
-    await shoot(`/gates/${pass!.id}?${project}`, page.getByText(/checks passed/), 'gate-run.png');
+    await shoot(`/gates/${pass!.id}?${project}`, page.getByText(/checks passed|of \d+ right/), 'gate-run.png');
     await shoot(`/gates/compare?a=${fail!.id}&b=${pass!.id}&${project}`, page.getByText('Results'), 'gate-compare.png');
     await shoot(`/studio?run=${pass!.run_id}&${project}`, page.getByLabel('status succeeded'), 'studio.png');
     await shoot(`/datasets?${project}`, title('Datasets'), 'datasets.png');

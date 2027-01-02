@@ -1,11 +1,15 @@
+import { ModelPlace, useModelPlace } from '../agent/ModelPlace';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { cn } from '../lib/utils';
 import { portColor, type StudioNode } from './model';
 import { NODE_WIDTH, nodeHeight, portTop } from './nodeSize';
+import { NodeNames } from './NodeNames';
 import { nodeTag } from './nodeTag';
 import { nodeValue } from './nodeValue';
 import { NodePicture } from './NodePicture';
 import { t } from '../i18n';
+
+const TONE = { good: 'text-pass', bad: 'text-fail', wait: 'text-run', late: 'text-late', none: 'text-ink' } as const;
 
 const STATUS: Record<string, string> = {
   succeeded: 'bg-pass-bar',
@@ -22,9 +26,10 @@ export function StudioNodeCard({ data, selected }: NodeProps<StudioNode>) {
   return (
     <div
       className={cn(
-        'eb-art-host rounded-xl border bg-pop text-left shadow-[0_6px_16px_rgba(2,6,23,.3)] transition-colors',
-        (selected || status === 'running') && 'eb-art-play',
-        issues.length ? 'border-fail-bar' : selected || status === 'running' ? 'border-primary-500' : 'border-line-strong',
+        'eb-loop-host eb-art-play relative rounded-xl border bg-pop text-left shadow-[0_6px_16px_rgba(2,6,23,.3)] transition-[border-color,translate] hover:-translate-y-[3px]',
+        status === 'running' && 'eb-loop eb-stage',
+        spec.type === 'gate' && result?.tone === 'good' && 'eb-won',
+        issues.length ? 'border-fail-bar' : selected || status === 'running' ? 'border-primary-500' : 'border-[var(--eb-node-line)]',
       )}
       style={{ width: NODE_WIDTH, height: nodeHeight(spec) }}
     >
@@ -41,8 +46,16 @@ export function StudioNodeCard({ data, selected }: NodeProps<StudioNode>) {
           {unused && <span className="shrink-0 text-[11px] text-link">{t('not used')}</span>}
         </span>
         <NodePicture type={spec.type} className="my-0.5" />
-        <span className={cn('truncate font-mono text-[11px] leading-[15px]', result ? (result === 'FAIL' ? 'text-fail' : 'text-pass') : 'text-ink-muted')}>{result ?? nodeValue(spec.type, config)}</span>
+        <span className="flex h-[15px] min-w-0 items-center gap-1.5">
+          {spec.type === 'model_ref' && <NodePlace alias={String(config.alias ?? '')} />}
+          <span className={cn('truncate font-mono text-[11px] leading-[15px]', result ? TONE[result.tone] : 'text-ink-muted')}>{result?.text ?? nodeValue(spec.type, config)}</span>
+        </span>
       </div>
+      {result?.done !== undefined && (
+        <span aria-hidden className="absolute inset-x-3 bottom-1.5 h-1 overflow-hidden rounded-[3px] bg-track">
+          <span className="block h-1 rounded-[3px] bg-primary-500 transition-[width] duration-500" style={{ width: `${result.done * 100}%` }} />
+        </span>
+      )}
       {spec.inputs.map((port, index) => (
         <PortHandle key={`in-${port.name}`} kind="target" name={port.name} type={port.type} index={index} />
       ))}
@@ -51,6 +64,10 @@ export function StudioNodeCard({ data, selected }: NodeProps<StudioNode>) {
       ))}
     </div>
   );
+}
+
+function NodePlace({ alias }: { alias: string }) {
+  return <ModelPlace bare place={useModelPlace(alias)} />;
 }
 
 function PortHandle({ kind, name, type, index }: { kind: 'source' | 'target'; name: string; type: string; index: number }) {
@@ -64,8 +81,8 @@ function PortHandle({ kind, name, type, index }: { kind: 'source' | 'target'; na
         style={{ top: portTop(index), background: portColor(type), width: 12, height: 12, border: '2px solid var(--eb-pop)' }}
         title={`${name}: ${type}`}
       />
-      <span className={cn('pointer-events-none absolute max-w-[78px] truncate font-mono text-[11px] leading-4 text-ink-soft', left ? 'left-3.5' : 'right-3.5')} style={{ top: portTop(index) - 8 }}>
-        {name}
+      <span className={cn('pointer-events-none absolute max-w-[92px] truncate font-mono text-[11px] leading-4 text-ink-soft', left ? 'left-3.5' : 'right-3.5')} style={{ top: portTop(index) - 8 }}>
+        {NodeNames.port(name)}
       </span>
     </>
   );
